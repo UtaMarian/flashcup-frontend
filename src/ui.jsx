@@ -1,0 +1,1252 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Shield, ChevronDown, AlertTriangle, Check, X, Info, Globe,
+  Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins,
+} from "lucide-react";
+import { useI18n } from "./i18n.jsx";
+import trofeuCampionat from "./img_background/trofee/trofeu_campionat.png";
+import trofeuCupaInterna from "./img_background/trofee/trofeu_cupainterna.png";
+import trofeuCupaCampionilor from "./img_background/trofee/trofeu_cupacampionilor.png";
+import trofeuCupaInternationala from "./img_background/trofee/trofeu_cupainternationala.png";
+import trofeuSupercupaNationala from "./img_background/trofee/supercupa_nationala.png";
+import trofeuSupercupaInternationala from "./img_background/trofee/supercupa_inter.png";
+import trofeuGheataAur from "./img_background/trofee/golden_boot.png";
+import resurseSprite from "./img_background/trofee/resurse.png";
+import coverCampionat from "./img_background/covers/campionat_cover.png";
+import coverCupaCampionilor from "./img_background/covers/cupacampionilor_cover.png";
+import coverEchipa from "./img_background/covers/echipa_cover.png";
+import coverPredictii from "./img_background/covers/predictii_cover.png";
+import coverStadion from "./img_background/covers/stadion_cover.png";
+import choreoStickerSheet from "./img_background/coregrafii.png";
+import levelUpArt from "./img_background/levelup.png";
+import tutorialStickerSheet from "./img_background/stickere_tutorial.png";
+import mvpLigaSheet from "./img_background/mvp_liga.png";
+import evErling from "./img_background/events/erling.jpg";
+import evMessi from "./img_background/events/messi.jpeg";
+import evWall from "./img_background/events/wall.jpg";
+import evBall from "./img_background/events/wp8255680.jpg";
+import evPitch from "./img_background/events/photo-1434648957308-5e6a859697e8.avif";
+import iconCash from "./img_background/cash.png";
+import iconToken from "./img_background/token.png";
+import iconLevel from "./img_background/level.png";
+
+/** Full-bleed artwork for the level-up celebration card. */
+export const LEVELUP_ART = levelUpArt;
+export const MVP_LIGA_ART = mvpLigaSheet;
+
+// mvp_liga.png is a 3-across sheet: silver | gold | bronze.
+// Podium rank → horizontal background-position: 1 = gold (centre).
+const MVP_LIGA_COL_X = { 1: "50%", 2: "0%", 3: "100%" };
+
+/**
+ * One full trophy from the mvp_liga sheet (3 trophies side by side), picked
+ * by podium `tier` (1 = gold/centre, 2 = silver/left, 3 = bronze/right).
+ * The container keeps the sheet cell's 1:2 aspect so the trophy shows whole,
+ * never cropped.
+ */
+export function MvpLigaTrophy({ tier = 1, width = 46 }) {
+  return (
+    <div
+      title={`Locul ${tier}`}
+      style={{
+        width,
+        height: width * 2,
+        backgroundImage: `url(${mvpLigaSheet})`,
+        backgroundSize: "300% auto",
+        backgroundPosition: `${MVP_LIGA_COL_X[tier] || "50%"} center`,
+        backgroundRepeat: "no-repeat",
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+/** Full-bleed banner artwork per app section — see CoverHeader. */
+export const COVERS = {
+  campionat: coverCampionat,
+  cupaCampionilor: coverCupaCampionilor,
+  echipa: coverEchipa,
+  predictii: coverPredictii,
+  stadion: coverStadion,
+};
+
+/* ---------------------------------------------------------
+   DESIGN TOKENS
+--------------------------------------------------------- */
+export const C = {
+  ink: "#0B1420",
+  pitch: "#0F3D2A",
+  pitchDeep: "#0A2A1C",
+  turf: "#1F6F4A",
+  amber: "#F2A93B",
+  amberDeep: "#D98F1F",
+  chalk: "#F5F7F2",
+  paper: "#FFFFFF",
+  mist: "#8FA097",
+  slate: "#5B6660",
+  line: "#E4E7E0",
+  lineDark: "#1C3B2C",
+  red: "#C4483C",
+};
+
+export const font = { fontFamily: "'Arial Narrow', Arial, sans-serif" };
+export const mono = { fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace" };
+/** Distinct voice for the club feed — posts + comments only. */
+export const postFont = { fontFamily: "'Space Grotesk', 'Arial Narrow', Arial, sans-serif" };
+
+/* ---------------------------------------------------------
+   DOMAIN HELPERS
+--------------------------------------------------------- */
+export const VALID_POSITIONS = ["GK", "DC", "LB", "RB", "DMC", "MC", "ML", "MR", "AMC", "AML", "AMR", "ST", "LW", "RW"];
+export const POSITION_LABELS = {
+  GK: "Portar", DC: "Fundaș central", LB: "Fundaș stânga", RB: "Fundaș dreapta",
+  DMC: "Mijlocaș defensiv", MC: "Mijlocaș central", ML: "Mijlocaș stânga", MR: "Mijlocaș dreapta",
+  AMC: "Mijlocaș ofensiv", AML: "Extremă stânga (ofensiv)", AMR: "Extremă dreapta (ofensiv)",
+  ST: "Atacant central", LW: "Extremă stânga", RW: "Extremă dreapta",
+};
+export const POSITION_GROUPS = {
+  GK: ["GK"],
+  DEF: ["DC", "LB", "RB"],
+  MID: ["DMC", "MC", "ML", "MR", "AMC", "AML", "AMR"],
+  FWD: ["ST", "LW", "RW"],
+};
+export function positionGroup(pos) {
+  for (const [g, list] of Object.entries(POSITION_GROUPS)) if (list.includes(pos)) return g;
+  return "MID";
+}
+
+/** On-field role colours — goalkeeper blue, defence green, midfield yellow,
+ *  attack red. Used by <PositionBadge> everywhere a position code shows. */
+export const POSITION_GROUP_COLOR = {
+  GK:  { bg: "#2E74C9", fg: "#FFFFFF", label: "Portar" },
+  DEF: { bg: "#3E9E52", fg: "#FFFFFF", label: "Apărare" },
+  MID: { bg: "#E7B23C", fg: "#3A2D05", label: "Mijloc" },
+  FWD: { bg: "#D8483D", fg: "#FFFFFF", label: "Atac" },
+};
+export function positionColor(pos) {
+  return POSITION_GROUP_COLOR[positionGroup(pos)] || POSITION_GROUP_COLOR.MID;
+}
+
+/**
+ * Orders a squad: the saved Prim 11 first — in formation slot order, so the
+ * goalkeeper leads — then the rest of the lot as reserves, highest level
+ * first. `lineup` is `{ formation, playerIds }` from the team payload (or
+ * null, in which case everyone is a reserve). Each returned player carries
+ * `_starter` (bool) and, for starters, `_slot` (0-based slot index).
+ */
+export function orderSquad(players = [], lineup = null) {
+  const byId = new Map(players.map(p => [p.id, p]));
+  const starterIds = (lineup?.playerIds || []).filter(id => id && byId.has(id));
+  const starterSet = new Set(starterIds);
+  const starters = starterIds.map((id, i) => ({ ...byId.get(id), _starter: true, _slot: i }));
+  const bench = players
+    .filter(p => !starterSet.has(p.id))
+    .sort((a, b) => (b.level - a.level) || `${a.lastName}`.localeCompare(`${b.lastName}`))
+    .map(p => ({ ...p, _starter: false }));
+  return { starters, bench, all: [...starters, ...bench] };
+}
+
+/** Solid colour-coded position chip (GK/DC/ST…). `size`: "xs" | "sm" | "md". */
+export function PositionBadge({ pos, size = "sm", title, className = "", style = {} }) {
+  const { t } = useI18n();
+  if (!pos) return null;
+  const c = positionColor(pos);
+  const dim = {
+    xs: { fontSize: 9,  padding: "1px 4px", minWidth: 22 },
+    sm: { fontSize: 11, padding: "2px 6px", minWidth: 28 },
+    md: { fontSize: 13, padding: "3px 9px", minWidth: 36 },
+  }[size] || {};
+  return (
+    <span
+      title={title ?? (VALID_POSITIONS.includes(pos) ? t(`pos.${pos}`) : pos)}
+      className={`inline-flex items-center justify-center font-bold rounded uppercase leading-none shrink-0 ${className}`}
+      style={{ background: c.bg, color: c.fg, letterSpacing: 0.4, ...dim, ...font, ...style }}
+    >
+      {pos}
+    </span>
+  );
+}
+
+/** Account-role chip — player green, manager blue, admin red. Shows just the
+ *  role word (Jucător / Manager / Admin), same visual family as PositionBadge. */
+const ROLE_BADGE = {
+  PLAYER:  { bg: "#3E9E52", fg: "#FFFFFF" },
+  MANAGER: { bg: "#2E74C9", fg: "#FFFFFF" },
+  ADMIN:   { bg: "#D8483D", fg: "#FFFFFF" },
+};
+export function RoleBadge({ role, className = "", style = {} }) {
+  const { t } = useI18n();
+  const key = String(role || "PLAYER").toUpperCase();
+  const c = ROLE_BADGE[key] || ROLE_BADGE.PLAYER;
+  return (
+    <span
+      className={`inline-flex items-center justify-center font-bold rounded uppercase leading-none shrink-0 ${className}`}
+      style={{ background: c.bg, color: c.fg, fontSize: 11, padding: "3px 9px", letterSpacing: 0.5, ...font, ...style }}
+    >
+      {t(`role.${ROLE_BADGE[key] ? key : "PLAYER"}`)}
+    </span>
+  );
+}
+
+/** Last-5 form as consecutive coloured squares — W green, D amber, L red.
+ *  `results` is oldest→newest; pass fewer than 5 and the strip is shorter. */
+export function FormStrip({ results = [], size = 20 }) {
+  const tone = { W: { bg: "#3E9E52", fg: "#fff" }, D: { bg: "#E7B23C", fg: "#3A2D05" }, L: { bg: "#D8483D", fg: "#fff" } };
+  if (!results.length) return <span className="text-xs" style={{ color: C.mist, ...font }}>—</span>;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {results.map((r, i) => {
+        const t = tone[r] || { bg: "#E4E7E0", fg: C.slate };
+        return (
+          <span key={i}
+            className="inline-flex items-center justify-center font-bold"
+            style={{ width: size, height: size, borderRadius: 4, background: t.bg, color: t.fg, fontSize: Math.round(size * 0.55), ...font }}
+            title={r === "W" ? "Victorie" : r === "D" ? "Egal" : r === "L" ? "Înfrângere" : ""}
+          >
+            {r}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
+ * Slot templates for the Prim 11 builder, grouped into rows for pitch
+ * rendering (row 0 = GK, last row = forwards). Kept in sync with
+ * flashleague-backend/src/utils/formations.js — flattening a formation's
+ * rows in order reproduces the exact backend slot sequence.
+ */
+export const FORMATIONS = {
+  "4-4-2": [["GK"], ["LB", "DC", "DC", "RB"], ["ML", "MC", "MC", "MR"], ["ST", "ST"]],
+  "4-3-3": [["GK"], ["LB", "DC", "DC", "RB"], ["MC", "MC", "MC"], ["LW", "ST", "RW"]],
+  "3-5-2": [["GK"], ["DC", "DC", "DC"], ["ML", "MC", "MC", "MC", "MR"], ["ST", "ST"]],
+  "4-2-3-1": [["GK"], ["LB", "DC", "DC", "RB"], ["DMC", "DMC"], ["AML", "AMC", "AMR"], ["ST"]],
+  "3-4-3": [["GK"], ["DC", "DC", "DC"], ["ML", "MC", "MC", "MR"], ["LW", "ST", "RW"]],
+  "5-3-2": [["GK"], ["LB", "DC", "DC", "DC", "RB"], ["MC", "MC", "MC"], ["ST", "ST"]],
+};
+
+export const TACTIC_STYLE_LABELS = { ECHILIBRAT: "Echilibrat", OFENSIV: "Ofensiv", DEFENSIV: "Defensiv", POSESIE: "Posesie", CONTRAATAC: "Contraatac" };
+export const TACTIC_MARKING_LABELS = { ZONAL: "Zonal", OM_LA_OM: "Om la om" };
+export const TACTIC_PRESSING_LABELS = { SCAZUT: "Scăzut", MEDIU: "Mediu", RIDICAT: "Ridicat" };
+
+/** Attributes are trained one point at a time, up to this ceiling. */
+export const ATTRIBUTE_MAX = 1000;
+
+export const TRAIT_LIST = [
+  { key: "viteza", field: "attrSpeed", label: "Viteză" },
+  { key: "tehnica", field: "attrTechnique", label: "Tehnică" },
+  { key: "pase", field: "attrPassing", label: "Pase" },
+  { key: "fizic", field: "attrPhysical", label: "Fizic" },
+  { key: "aparare", field: "attrDefense", label: "Apărare" },
+  { key: "atac", field: "attrAttack", label: "Atac" },
+];
+
+export function initials(name = "") {
+  return name.split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+}
+
+export function normalizeTeam(team) {
+  if (!team) return null;
+  return {
+    ...team,
+    color: team.colorHex || C.turf,
+    letter: initials(team.name),
+    players: team.players || [],
+  };
+}
+
+export function fmtDate(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString("ro-RO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Time only — "HH:MM", no date. */
+export function fmtTime(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Compact resource formatting for money / influence / tokens:
+ *   935 → "935"        1_234 → "1.23k"       5_430 → "5.43k"
+ *   2_340_000 → "2.34M"   4_330_000_000 → "4.33B"   …T beyond that.
+ * Up to 2 decimals, trailing zeros trimmed. Use fmtExact() for the
+ * full grouped number (e.g. in a hover tooltip).
+ */
+export function fmtCompact(n) {
+  const num = Number(n);
+  if (!isFinite(num)) return "0";
+  const sign = num < 0 ? "-" : "";
+  let v = Math.abs(num);
+  if (v < 1000) return sign + String(Math.round(v));
+  const units = ["k", "M", "B", "T"];
+  let i = -1;
+  while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
+  let s = v.toFixed(2).replace(/\.?0+$/, "");
+  if (parseFloat(s) >= 1000 && i < units.length - 1) { v /= 1000; i++; s = v.toFixed(2).replace(/\.?0+$/, ""); }
+  return sign + s + units[i];
+}
+
+/** Full grouped number, e.g. 1234567 → "1.234.567" — for tooltips/exact reads. */
+export function fmtExact(n) {
+  const num = Number(n);
+  if (!isFinite(num)) return "0";
+  return Math.round(num).toLocaleString("ro-RO");
+}
+
+/** Kept in sync with flashleague-backend/src/jobs/dailyBonusJob.js. */
+export function dailyCashForLevel(level) {
+  return 20 + level * 5;
+}
+
+/** Flat cash stake per prediction, scaled by level. Kept in sync with flashleague-backend/src/utils/predictions.js. */
+export function betAmountForLevel(level) {
+  return Math.max(1, level) * 10;
+}
+
+/** Trophy artwork + blurb per League.type, for the trophy showcase and the club-feed trophy banner. */
+export const TROPHY_META = {
+  LIGA: {
+    image: trofeuCampionat,
+    label: "Campionat",
+    description: "Trofeul campioanei — acordat echipei de pe locul 1 la finalul sezonului regulat.",
+  },
+  CUPA_INTERNA: {
+    image: trofeuCupaInterna,
+    label: "Cupă Națională",
+    description: "Trofeul competiției eliminatorii naționale a ligii.",
+  },
+  CUPA_CAMPIONILOR: {
+    image: trofeuCupaCampionilor,
+    label: "Cupa Campionilor",
+    description: "Trofeul competiției continentale rezervate echipelor calificate din fiecare ligă.",
+  },
+  CUPA_INTERNATIONALA: {
+    image: trofeuCupaInternationala,
+    label: "Cupa Internațională",
+    description: "Trofeul celei de-a doua competiții continentale a sezonului.",
+  },
+  SUPERCUPA_NATIONALA: {
+    image: trofeuSupercupaNationala,
+    label: "Supercupa Națională",
+    description: "Meci unic între campioana ligii și câștigătoarea Cupei Naționale din sezonul precedent.",
+  },
+  SUPERCUPA_INTERNATIONALA: {
+    image: trofeuSupercupaInternationala,
+    label: "Supercupa Internațională",
+    description: "Meci unic între câștigătoarele Cupei Campionilor și Cupei Internaționale din sezonul precedent.",
+  },
+  MVP_LIGA: {
+    image: mvpLigaSheet,
+    label: "MVP Ligă — Influență",
+    description: "Podium al clasamentului de influență al ligii, la final de sezon.",
+  },
+  GHETA_AUR: {
+    image: trofeuGheataAur,
+    label: "Gheata de Aur",
+    description: "Se acordă marcatorului cu cele mai multe goluri din ligă (din toate competițiile), la final de sezon.",
+  },
+};
+
+/**
+ * Cash / tokens / level use their own standalone artwork
+ * (img_background/{cash,token,level}.png). Energy / MVP / medal still come
+ * from the 3x2 sprite sheet (img_background/trofee/resurse.png), cropped
+ * one cell at a time. ResourceIcon takes the same `{ cell }` for both.
+ */
+const SPRITE_COLS = 3;
+const SPRITE_ROWS = 2;
+export const RESOURCE_ICON = {
+  CASH: { img: iconCash, wide: true },
+  TOKENS: { img: iconToken },
+  LEVEL: { img: iconLevel },
+  // The energy sprite cell carries more transparent padding than the others,
+  // so it reads small next to the token coin — `bump` scales the art up
+  // inside the same box to visually match.
+  ENERGY: { col: 0, row: 1, bump: 1.28 },
+  MVP: { col: 1, row: 1 },
+  MEDAL: { col: 2, row: 1 },
+};
+export function ResourceIcon({ cell, size = 16, className = "" }) {
+  if (cell?.img) {
+    const w = cell.wide ? Math.round(size * 1.78) : size;
+    return (
+      <img
+        src={cell.img}
+        alt=""
+        draggable={false}
+        className={className}
+        style={{ width: w, height: size, objectFit: "contain", flexShrink: 0, display: "block" }}
+      />
+    );
+  }
+  const bump = cell.bump || 1;
+  const off = (size * (bump - 1)) / 2;
+  return (
+    <div className={className} style={{ width: size, height: size, overflow: "hidden", position: "relative", flexShrink: 0 }}>
+      <img
+        src={resurseSprite}
+        alt=""
+        style={{
+          position: "absolute", maxWidth: "none",
+          width: size * SPRITE_COLS * bump, height: size * SPRITE_ROWS * bump,
+          left: -cell.col * size * bump - off, top: -cell.row * size * bump - off,
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * The MVP medal from the resource sprite, shown once on a player profile
+ * with a count badge under it (how many times they've been match MVP).
+ */
+export function MvpMedal({ count, size = 76 }) {
+  return (
+    <div className="inline-flex flex-col items-center" title={`${count} × MVP`}>
+      <ResourceIcon cell={RESOURCE_ICON.MEDAL} size={size} />
+      <span
+        className="text-[11px] font-bold px-2 py-0.5 rounded-full -mt-2 relative"
+        style={{ background: C.ink, color: C.amber, border: `1px solid ${C.amber}`, ...mono }}
+      >
+        ×{count}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Choreography stickers — one 4×2 sprite sheet (img_background/coregrafii.png).
+ * Each entry crops one tile; `value` is the key stored in a choreography
+ * cell ({ type: "sticker", value: "flame" }). Kept in sync with STICKER_KEYS
+ * in flashleague-backend/src/controllers/matches.controller.js.
+ */
+const STICKER_SHEET_COLS = 4;
+const STICKER_SHEET_ROWS = 2;
+export const STICKERS = [
+  { key: "cake", col: 0, row: 0, label: "Tort aniversar" },
+  { key: "trophy", col: 1, row: 0, label: "Trofeu" },
+  { key: "ultras", col: 2, row: 0, label: "Ultras" },
+  { key: "ball", col: 3, row: 0, label: "Minge" },
+  { key: "flame", col: 0, row: 1, label: "Flacără" },
+  { key: "flare", col: 1, row: 1, label: "Torță fumigenă" },
+  { key: "scarf", col: 2, row: 1, label: "Fular" },
+  { key: "confetti", col: 3, row: 1, label: "Confetti" },
+];
+export const STICKER_BY_KEY = Object.fromEntries(STICKERS.map(s => [s.key, s]));
+
+/** Renders a single choreography sticker, cropped from the shared sprite sheet to fill its box. */
+export function StickerSprite({ sticker, size }) {
+  const s = typeof sticker === "string" ? STICKER_BY_KEY[sticker] : sticker;
+  if (!s) return null;
+  const box = size ? { width: size, height: size } : { width: "100%", height: "100%" };
+  return (
+    <div style={{ ...box, position: "absolute", inset: 0, overflow: "hidden" }}>
+      <img
+        src={choreoStickerSheet}
+        alt=""
+        style={{
+          position: "absolute",
+          width: `${STICKER_SHEET_COLS * 100}%`,
+          height: `${STICKER_SHEET_ROWS * 100}%`,
+          left: `${-s.col * 100}%`,
+          top: `${-s.row * 100}%`,
+          maxWidth: "none",
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Friendly coach mascot for the onboarding / page tips. `stickere_tutorial.png`
+ * is a 2x2 sheet: plan (points at a tactics board), think (?), cheer (fists up),
+ * star (thumbs-up). Cells are 3:2, so the box keeps that ratio to avoid squashing.
+ */
+export const TUTORIAL_STICKERS = {
+  plan:  { col: 0, row: 0 },
+  think: { col: 1, row: 0 },
+  cheer: { col: 0, row: 1 },
+  star:  { col: 1, row: 1 },
+};
+export function TutorialSticker({ name = "plan", width = 128 }) {
+  const s = TUTORIAL_STICKERS[name] || TUTORIAL_STICKERS.plan;
+  return (
+    <div style={{ width, height: Math.round(width * 2 / 3), position: "relative", overflow: "hidden", flexShrink: 0 }}>
+      <img
+        src={tutorialStickerSheet}
+        alt=""
+        draggable={false}
+        style={{
+          position: "absolute", maxWidth: "none",
+          width: "200%", height: "200%",
+          left: `${-s.col * 100}%`, top: `${-s.row * 100}%`,
+          filter: "drop-shadow(0 3px 8px rgba(0,0,0,0.28))",
+        }}
+      />
+    </div>
+  );
+}
+
+/** Converts an ISO 3166-1 alpha-2 code (e.g. "RO") into its flag emoji via regional indicator symbols. */
+export function flagEmoji(iso) {
+  if (!iso || iso.length !== 2) return "🏳️";
+  return String.fromCodePoint(...[...iso.toUpperCase()].map(c => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+export const COUNTRIES = [
+  ["RO", "România"], ["GB", "Anglia"], ["ES", "Spania"], ["DE", "Germania"], ["FR", "Franța"],
+  ["IT", "Italia"], ["PT", "Portugalia"], ["NL", "Olanda"], ["BE", "Belgia"], ["BR", "Brazilia"],
+  ["AR", "Argentina"], ["HR", "Croația"], ["RS", "Serbia"], ["PL", "Polonia"], ["TR", "Turcia"],
+  ["UA", "Ucraina"], ["GR", "Grecia"], ["CH", "Elveția"], ["AT", "Austria"], ["DK", "Danemarca"],
+  ["SE", "Suedia"], ["NO", "Norvegia"], ["HU", "Ungaria"], ["CZ", "Cehia"], ["SK", "Slovacia"],
+  ["BG", "Bulgaria"], ["MD", "Moldova"], ["BA", "Bosnia"], ["SI", "Slovenia"], ["IE", "Irlanda"],
+  ["SN", "Senegal"], ["MA", "Maroc"], ["NG", "Nigeria"], ["EG", "Egipt"], ["GH", "Ghana"],
+  ["US", "SUA"], ["MX", "Mexic"], ["CO", "Columbia"], ["UY", "Uruguay"], ["CL", "Chile"],
+  ["JP", "Japonia"], ["KR", "Coreea de Sud"], ["AU", "Australia"], ["CA", "Canada"],
+];
+
+export function fmtDateShort(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("ro-RO", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+export const STATUS_LABEL = { DRAFT: "Draft", SCHEDULED: "Programată", ACTIVE: "Activă", FINISHED: "Încheiată" };
+export const ROLE_LABEL = { PLAYER: "Jucător", MANAGER: "Manager", ADMIN: "Admin" };
+
+/* ---------------------------------------------------------
+   SMALL UI PRIMITIVES
+--------------------------------------------------------- */
+export function Badge({ team, size = 40 }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [team?.logoUrl]);
+
+  if (!team) {
+    return (
+      <div className="flex items-center justify-center rounded-md shrink-0" style={{ width: size, height: size, background: C.slate, color: C.chalk }}>
+        <Shield size={size * 0.5} />
+      </div>
+    );
+  }
+
+  const showLogo = team.logoUrl && !broken;
+  return (
+    <div
+      className="flex items-center justify-center rounded-md shrink-0 overflow-hidden"
+      style={{ width: size, height: size, background: showLogo ? "#FFFFFF" : team.color, color: C.chalk, ...mono, fontWeight: 700, fontSize: size * 0.32, letterSpacing: 1 }}
+    >
+      {showLogo
+        ? <img src={team.logoUrl} alt="" onError={() => setBroken(true)} style={{ width: "100%", height: "100%", objectFit: "contain", padding: Math.max(1, size * 0.08) }} />
+        : team.letter}
+    </div>
+  );
+}
+
+/**
+ * Team-logo control for the admin: upload an image (downscaled client-side
+ * to a ≤128px PNG data URI) or paste a URL — e.g. a logo from
+ * football-logos.cc or raw.githubusercontent.com/luukhopman/football-logos.
+ * `value` is the stored `logoUrl` string ("" when none).
+ */
+export function LogoPicker({ value, onChange, size = 56 }) {
+  const [err, setErr] = useState("");
+  const isData = typeof value === "string" && value.startsWith("data:");
+
+  const onFile = (file) => {
+    setErr("");
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { setErr("Fișierul trebuie să fie o imagine."); return; }
+    if (file.size > 4 * 1024 * 1024) { setErr("Imaginea este prea mare (max. 4 MB)."); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 128;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        onChange(canvas.toDataURL("image/png"));
+      };
+      img.onerror = () => setErr("Imaginea nu a putut fi procesată.");
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="flex items-start gap-3">
+      <div className="rounded-md overflow-hidden shrink-0 flex items-center justify-center" style={{ width: size, height: size, background: "#F1F3F0", border: `1px solid ${C.line}` }}>
+        {value
+          ? <img src={value} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", padding: 4 }} />
+          : <Shield size={size * 0.4} color={C.slate} />}
+      </div>
+      <div className="flex-1 flex flex-col gap-2 min-w-0">
+        <div className="flex items-center gap-3 flex-wrap">
+          <label className="px-3 py-1.5 rounded-md text-xs font-bold uppercase cursor-pointer" style={{ background: C.ink, color: C.chalk, ...font }}>
+            Încarcă logo
+            <input type="file" accept="image/*" style={{ display: "none" }} onChange={e => onFile(e.target.files && e.target.files[0])} />
+          </label>
+          {value && <button type="button" onClick={() => { onChange(""); setErr(""); }} className="text-xs font-bold uppercase" style={{ color: C.red, ...font }}>Elimină</button>}
+          {isData && <span className="text-[11px]" style={{ color: C.slate, ...font }}>imagine încărcată local</span>}
+        </div>
+        <input
+          value={isData ? "" : (value || "")}
+          onChange={e => onChange(e.target.value.trim())}
+          placeholder={isData ? "Lipește un URL ca să înlocuiești imaginea" : "…sau lipește un URL de logo"}
+          className="w-full px-2.5 py-1.5 rounded-md text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...font }}
+        />
+        {err && <span className="text-[11px]" style={{ color: C.red, ...font }}>{err}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Stat({ label, value, accent }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{label}</span>
+      <span className="text-3xl font-bold" style={{ color: accent ? C.amberDeep : C.ink, ...mono }}>{value}</span>
+    </div>
+  );
+}
+
+export function Bar({ value, max = 100, color = C.turf, track = "#E4E7E0", height = 8 }) {
+  const pct = Math.min(100, (value / max) * 100);
+  return (
+    <div className="w-full rounded-full overflow-hidden" style={{ background: track, height }}>
+      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
+}
+
+export function Pill({ children, tone = "green" }) {
+  const tones = {
+    green: { bg: "#E4F1E9", color: C.turf },
+    amber: { bg: "#FCEED2", color: C.amberDeep },
+    red: { bg: "#F6E1DF", color: C.red },
+    slate: { bg: "#EEF0ED", color: C.slate },
+  };
+  const t = tones[tone];
+  return (
+    <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide" style={{ background: t.bg, color: t.color, ...font }}>
+      {children}
+    </span>
+  );
+}
+
+export function Dropdown({ value, options, onChange, labels }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold"
+        style={{ background: C.ink, color: C.chalk, ...font }}
+      >
+        {labels?.[value] ?? value}
+        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+      </button>
+      {open && (
+        <div className="absolute z-10 mt-1.5 min-w-full rounded-lg overflow-hidden" style={{ background: C.paper, border: `1px solid ${C.line}`, boxShadow: "0 8px 20px rgba(11,20,32,0.12)" }}>
+          {options.map(o => (
+            <button
+              key={o}
+              onClick={() => { onChange(o); setOpen(false); }}
+              className="block w-full text-left px-4 py-2.5 text-sm font-semibold whitespace-nowrap hover:bg-black/[0.03]"
+              style={{ color: o === value ? C.turf : C.ink, ...font }}
+            >
+              {labels?.[o] ?? o}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Card({ children, className = "", style = {} }) {
+  return (
+    <div className={`rounded-xl bg-white p-6 ${className}`} style={{ border: `1px solid ${C.line}`, boxShadow: "0 1px 2px rgba(11,20,32,0.04)", ...style }}>
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({ eyebrow, title, right }) {
+  return (
+    <div className="flex items-end justify-between mb-5 flex-wrap gap-3">
+      <div>
+        {eyebrow && <div className="text-xs uppercase tracking-[0.2em] mb-1" style={{ color: C.amberDeep, ...font, fontWeight: 700 }}>{eyebrow}</div>}
+        <h2 className="text-2xl font-bold uppercase" style={{ color: C.ink, ...font, letterSpacing: 0.5 }}>{title}</h2>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+/**
+ * Full-bleed artwork banner for a section header (team page, competitions,
+ * matches, player profile). `children` sits under the title — typically a
+ * row of <IconStat> chips.
+ */
+export function CoverHeader({ image, eyebrow, title, subtitle, right, children, height, dense = false }) {
+  const h = height ?? (dense ? 104 : 176);
+  return (
+    <div className="relative rounded-xl" style={{ minHeight: h }}>
+      {/* Artwork on its own clipped layer so the right-slot Dropdown menu
+          can overflow the banner instead of being cut off. */}
+      <div
+        className="absolute inset-0 rounded-xl"
+        style={{
+          backgroundImage: `linear-gradient(105deg, rgba(11,20,32,0.88), rgba(11,20,32,0.45) 70%, rgba(11,20,32,0.30)), url(${image})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
+      <div className={`relative z-10 flex flex-col justify-between ${dense ? "p-4 gap-2" : "p-6 gap-5"}`} style={{ minHeight: h }}>
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            {eyebrow && <div className={`uppercase tracking-[0.22em] ${dense ? "text-[10px]" : "text-xs mb-1"}`} style={{ color: C.amber, ...font, fontWeight: 700 }}>{eyebrow}</div>}
+            <h2 className={`font-bold uppercase ${dense ? "text-xl md:text-2xl" : "text-2xl md:text-3xl"}`} style={{ color: C.chalk, ...font, letterSpacing: 0.5 }}>{title}</h2>
+            {subtitle && <div className="text-xs mt-1" style={{ color: "rgba(245,247,242,0.62)", ...font }}>{subtitle}</div>}
+          </div>
+          {right}
+        </div>
+        {children && <div className="flex flex-wrap gap-x-8 gap-y-3">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One labelled metric with an icon — a lucide `icon` component or a
+ * `iconCell` from RESOURCE_ICON (sprite). `dark` styles it for placement
+ * on a cover; otherwise it reads on a white card.
+ */
+export function IconStat({ icon: Icon, iconCell, label, value, dark = false, accent }) {
+  const labelColor = dark ? "rgba(245,247,242,0.65)" : C.slate;
+  const valueColor = accent || (dark ? C.chalk : C.ink);
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-center rounded-lg shrink-0" style={{ width: 34, height: 34, background: dark ? "rgba(255,255,255,0.10)" : "#EEF6F1" }}>
+        {iconCell ? <ResourceIcon cell={iconCell} size={18} /> : Icon ? <Icon size={17} color={dark ? C.amber : C.amberDeep} /> : null}
+      </div>
+      <div className="leading-tight">
+        <div className="text-lg font-bold" style={{ color: valueColor, ...mono }}>{value}</div>
+        <div className="text-[10px] uppercase tracking-widest" style={{ color: labelColor, ...font }}>{label}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Global loading indicator — a bouncing football with a squashing shadow.
+ * Small on purpose (`size` ≈ ball diameter). `label` is optional caption;
+ * `dark` inverts the caption colour for placement on dark surfaces.
+ * `full` centres it in a tall min-height box for whole-page loads.
+ */
+export function Loader({ label, size = 26, dark = false, full = false, className = "" }) {
+  const { t } = useI18n();
+  const text = label ?? t("common.loading");
+  return (
+    <div
+      className={`fl-anim-fade flex flex-col items-center justify-center gap-3 ${full ? "min-h-[42vh] w-full" : "py-8"} ${className}`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="relative flex flex-col items-center" style={{ width: size }}>
+        <svg
+          className="fl-anim-ball"
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          aria-hidden="true"
+          style={{ filter: "drop-shadow(0 4px 5px rgba(0,0,0,0.18))" }}
+        >
+          <circle cx="16" cy="16" r="15" fill="#F5F7F2" stroke={C.ink} strokeWidth="1.5" />
+          <path
+            d="M16 7l5 3.6-1.9 5.9h-6.2L11 10.6 16 7zm0 4.2l-2.4 1.8.9 2.9h3l.9-2.9L16 11.2z"
+            fill={C.ink}
+          />
+          <path d="M16 1.5v3M30.5 16h-3M16 30.5v-3M1.5 16h3" stroke={C.ink} strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+        <span
+          className="fl-anim-shadow mt-1.5 block rounded-[50%]"
+          style={{ width: size * 0.8, height: size * 0.22, background: "#0B1420" }}
+        />
+      </div>
+      {text && (
+        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: dark ? "rgba(245,247,242,0.65)" : C.slate, ...font }}>
+          {text}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Underline tab strip. `tabs` = [{ id, label }].
+ * On mobile the strip is a single horizontally-scrollable row (hidden
+ * scrollbar); from `sm` up it wraps as before.
+ */
+export function Tabs({ tabs, active, onChange }) {
+  return (
+    <div
+      className="flex gap-1 overflow-x-auto sm:flex-wrap border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ borderColor: C.line }}
+    >
+      {tabs.map(t => (
+        <button
+          key={t.id}
+          onClick={() => onChange(t.id)}
+          className="shrink-0 whitespace-nowrap px-3 md:px-4 py-2.5 md:py-3 text-xs md:text-sm font-bold uppercase tracking-wide -mb-px border-b-2 transition-colors"
+          style={{ borderColor: active === t.id ? C.turf : "transparent", color: active === t.id ? C.ink : C.slate, ...font }}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Final score as two scoreboard tiles — black plate, amber digits, amber
+ * frame. Used for played matches (match list + predictions).
+ */
+export function ScoreBoxes({ home, away, size = 40, variant = "default" }) {
+  const invert = variant === "invert";
+  const bg = invert ? C.amber : C.ink;
+  const fg = invert ? C.ink : C.amber;
+  const border = invert ? C.ink : C.amber;
+  const tile = (n, key) => (
+    <span
+      key={key}
+      className="flex items-center justify-center font-bold shrink-0"
+      style={{
+        minWidth: size, height: size, padding: `0 ${Math.round(size * 0.16)}px`,
+        borderRadius: Math.round(size * 0.18),
+        background: bg, color: fg,
+        border: `2px solid ${border}`,
+        fontSize: Math.round(size * 0.52), lineHeight: 1, ...mono,
+        boxShadow: invert ? "0 2px 8px rgba(231,178,60,0.35)" : "0 2px 8px rgba(11,20,32,0.28)",
+      }}
+    >
+      {n}
+    </span>
+  );
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {tile(home, "h")}
+      {tile(away, "a")}
+    </span>
+  );
+}
+
+/**
+ * Signal-strength style activity indicator from a user's last login:
+ *   3 green bars  — logged in within the last 5 days
+ *   2 amber bars  — last login 5–10 days ago
+ *   1 red bar     — over 10 days ago (or never)
+ */
+export function LoginSignal({ lastLoginAt }) {
+  const { t } = useI18n();
+  const days = lastLoginAt ? (Date.now() - new Date(lastLoginAt).getTime()) / 86400000 : Infinity;
+  let active, color, label;
+  if (days <= 5) { active = 3; color = C.turf; label = t("login.active"); }
+  else if (days <= 10) { active = 2; color = C.amber; label = t("login.semi"); }
+  else { active = 1; color = C.red; label = lastLoginAt ? t("login.inactive") : t("login.never"); }
+  const bars = [7, 11, 15];
+  return (
+    <span
+      className="inline-flex items-end gap-[3px]"
+      title={label + (lastLoginAt ? ` · ${fmtDate(lastLoginAt)}` : "")}
+    >
+      {bars.map((h, i) => (
+        <span key={i} style={{ width: 4, height: h, borderRadius: 1.5, background: i < active ? color : "#E1E4DE" }} />
+      ))}
+    </span>
+  );
+}
+
+/** Per-competition label + colour used to tint match rows. Keyed by League.type. */
+export const COMPETITION_META = {
+  LIGA: { label: "Campionat", accent: C.red, tint: "#F9E9E7" },
+  CUPA_INTERNA: { label: "Cupă Națională", accent: C.amberDeep, tint: "#FCEED2" },
+  CUPA_CAMPIONILOR: { label: "Cupa Campionilor", accent: "#3A5A8C", tint: "#E7ECF5" },
+  CUPA_INTERNATIONALA: { label: "Cupa Internațională", accent: C.turf, tint: "#E4F1E9" },
+  SUPERCUPA_NATIONALA: { label: "Supercupa Națională", accent: "#B4881F", tint: "#FBF0D6" },
+  SUPERCUPA_INTERNATIONALA: { label: "Supercupa Internațională", accent: "#6A4CA6", tint: "#EEE9F6" },
+};
+
+export function PrimaryButton({ children, onClick, full, disabled, type = "button" }) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={`px-5 py-2.5 rounded-lg font-bold uppercase text-sm tracking-wide transition-opacity ${full ? "w-full" : ""} ${disabled ? "opacity-50 cursor-not-allowed" : "hover:opacity-90"}`}
+      style={{ background: C.turf, color: C.chalk, ...font }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function GhostButton({ children, onClick, full, tone = "default", disabled }) {
+  const color = tone === "danger" ? C.red : C.ink;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`px-5 py-2.5 rounded-lg font-bold uppercase text-sm tracking-wide border transition-colors hover:bg-black/[0.03] disabled:opacity-40 ${full ? "w-full" : ""}`}
+      style={{ borderColor: tone === "danger" ? C.red : C.line, color, ...font }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ErrorNote({ children }) {
+  if (!children) return null;
+  return (
+    <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-sm" style={{ background: "#FBEDEB", color: C.red, ...font }}>
+      <AlertTriangle size={14} /> {children}
+    </div>
+  );
+}
+
+export function SuccessNote({ children }) {
+  if (!children) return null;
+  return (
+    <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-sm" style={{ background: "#E4F1E9", color: C.turf, ...font }}>
+      <Check size={14} /> {children}
+    </div>
+  );
+}
+
+export function StatPill({ icon: Icon, iconCell, value, label, tone = "light" }) {
+  const [hover, setHover] = useState(false);
+  const light = tone === "light";
+  return (
+    <div
+      className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+      style={{ background: light ? "#EEF6F1" : "rgba(255,255,255,0.08)" }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      {iconCell ? <ResourceIcon cell={iconCell} size={16} /> : <Icon size={14} color={light ? C.amberDeep : C.amber} />}
+      <span className="text-sm font-bold" style={{ color: light ? C.ink : C.chalk, ...mono }}>{value}</span>
+      {hover && (
+        <div
+          className="absolute left-1/2 top-full mt-2 -translate-x-1/2 px-2.5 py-1 rounded-md text-xs whitespace-nowrap z-20"
+          style={{ background: C.ink, color: C.chalk, ...font, transform: "translateX(-50%)" }}
+        >
+          {label}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Energy pill with an inline mini-bar; hover shows value + a live countdown to
+ * the next +1 regen tick (every 5 min). `bare` drops the rounded-pill
+ * background/padding so it can sit as a cell inside a grouped cluster.
+ */
+export function EnergyPill({ energy, lastEnergyRegenAt, tone = "light", bare = false }) {
+  const { t } = useI18n();
+  const rootRef = useRef(null);
+  const [hover, setHover] = useState(false);
+  const [tip, setTip] = useState(null); // { left, top } in viewport coords
+  const [now, setNow] = useState(Date.now());
+  const light = tone === "light";
+
+  // Anchor the tooltip with position:fixed so an ancestor with overflow:hidden
+  // (e.g. the grouped wallet cluster in the navbar) can't clip it.
+  const openTip = () => {
+    const r = rootRef.current?.getBoundingClientRect();
+    if (r) setTip({ left: r.left + r.width / 2, top: r.bottom + 8 });
+    setHover(true);
+  };
+  const closeTip = () => { setHover(false); setTip(null); };
+
+  useEffect(() => {
+    if (!hover) return;
+    const iv = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, [hover]);
+
+  const REGEN_MS = 5 * 60 * 1000;
+  const last = lastEnergyRegenAt ? new Date(lastEnergyRegenAt).getTime() : now;
+  const msSinceTick = now - last;
+  const msToNext = energy >= 100 ? null : Math.max(0, REGEN_MS - (msSinceTick % REGEN_MS));
+  const mm = msToNext !== null ? Math.floor(msToNext / 60000) : 0;
+  const ss = msToNext !== null ? Math.floor((msToNext % 60000) / 1000) : 0;
+  const charging = energy < 100; // regen is still running → show it "loading"
+
+  return (
+    <div
+      ref={rootRef}
+      className={`relative flex items-center gap-2 ${bare ? "px-2.5 md:px-3 py-2" : "px-3 py-1.5 rounded-full"}`}
+      style={{ background: bare ? "transparent" : (light ? "#EEF6F1" : "rgba(255,255,255,0.08)") }}
+      onMouseEnter={openTip}
+      onMouseMove={openTip}
+      onMouseLeave={closeTip}
+    >
+      <ResourceIcon cell={RESOURCE_ICON.ENERGY} size={16} className={charging ? "fl-anim-glow" : ""} />
+      <div className="w-14 relative overflow-hidden rounded-full" style={{ height: 6 }}>
+        <Bar value={energy} height={6} color={energy < 20 ? C.red : C.turf} track={light ? "#DCE6E0" : "rgba(255,255,255,0.15)"} />
+        {charging && (
+          <span
+            className="fl-anim-charge absolute inset-y-0 left-0 w-1/3 pointer-events-none"
+            style={{ background: `linear-gradient(90deg, transparent, ${light ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.55)"}, transparent)` }}
+          />
+        )}
+      </div>
+      <span className="text-sm font-bold" style={{ color: light ? C.ink : C.chalk, ...mono }}>{energy}</span>
+      {hover && tip && (
+        <div
+          className="px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap text-center pointer-events-none"
+          style={{ position: "fixed", left: tip.left, top: tip.top, transform: "translateX(-50%)", zIndex: 60, background: C.ink, color: C.chalk, ...font, boxShadow: "0 8px 20px rgba(0,0,0,0.35)" }}
+        >
+          <div>{t("energy.line", { n: energy })}</div>
+          <div style={mono}>{energy >= 100 ? t("energy.full") : t("energy.next", { t: `${mm}:${String(ss).padStart(2, "0")}` })}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Real SVG flag for a player's nationality via the `flag-icons` package
+ * (CSS classes `fi fi-<iso2>`). Replaces regional-indicator emoji, which
+ * Windows renders as the bare country code. Country name shows on hover.
+ */
+export function FlagIcon({ nationality, size = 16 }) {
+  if (!nationality) return null;
+  const code = nationality.toLowerCase();
+  const name = COUNTRIES.find(([c]) => c === nationality)?.[1] || nationality;
+  return (
+    <span
+      className={`fi fi-${code}`}
+      title={name}
+      style={{ fontSize: size, borderRadius: 2, boxShadow: "inset 0 0 0 1px rgba(11,20,32,0.10)", verticalAlign: "-0.15em", flexShrink: 0 }}
+    />
+  );
+}
+
+/**
+ * Flag shown beside a competition name. `flag` is an ISO 3166-1 alpha-2
+ * code, "INT" for the continental cups (rendered as a globe), or falsy
+ * (renders nothing).
+ */
+export function LeagueFlag({ flag, size = 16, fallbackGlobe = false }) {
+  if (!flag) {
+    return fallbackGlobe
+      ? <Globe size={size} color={C.slate} strokeWidth={2} style={{ flexShrink: 0 }} aria-label="Global" />
+      : null;
+  }
+  if (flag === "INT") {
+    return <Globe size={size} color={C.slate} strokeWidth={2} style={{ flexShrink: 0 }} aria-label="Internațional" />;
+  }
+  return <FlagIcon nationality={flag} size={size} />;
+}
+
+/** Full country name for an ISO2 code (or "INT" → "Internațional"). */
+export function countryName(code) {
+  if (!code) return null;
+  if (code === "INT") return "Internațional";
+  return COUNTRIES.find(([c]) => c === code)?.[1] || code;
+}
+
+/**
+ * Compact "type · scope" caption shown under a trophy in the trophy case,
+ * e.g. "MVP · La Liga", "Cupa Națională · Spania", "Cupa Campionilor".
+ */
+export function trophyScopeLabel(trophy, t) {
+  const tr = t || ((k, v) => { let s = k; if (v) s = s.replace(/\{(\w+)\}/g, (_, x) => v[x] ?? `{${x}}`); return s; });
+  const country = trophy.countryCode && trophy.countryCode !== "INT" ? countryName(trophy.countryCode) : null;
+  switch (trophy.competitionType) {
+    case "MVP_LIGA": {
+      const league = (trophy.competitionName || "").replace(/^MVP[^—-]*[—-]\s*/, "").trim() || tr("trophy.sc.leagueWord");
+      return tr("trophy.sc.mvp", { league });
+    }
+    case "CUPA_INTERNA": return country ? tr("trophy.sc.natCupCountry", { country }) : tr("trophy.sc.natCup");
+    case "CUPA_CAMPIONILOR": return tr("trophy.sc.championsCup");
+    case "CUPA_INTERNATIONALA": return tr("trophy.sc.intlCup");
+    case "SUPERCUPA_NATIONALA": return country ? tr("trophy.sc.natSupercupCountry", { country }) : tr("trophy.sc.natSupercup");
+    case "SUPERCUPA_INTERNATIONALA": return tr("trophy.sc.intlSupercup");
+    case "GHETA_AUR": {
+      const league = (trophy.competitionName || "").replace(/^[^—-]*[—-]\s*/, "").trim();
+      if (league) return tr("trophy.sc.topScorer", { league });
+      return country ? tr("trophy.sc.topScorerCountry", { country }) : tr("trophy.GHETA_AUR.label");
+    }
+    case "LIGA": return tr("trophy.sc.champion", { name: trophy.competitionName });
+    default: return trophy.competitionName || tr("trophy.sc.default");
+  }
+}
+
+/** The placement a trophy represents (e.g. "Place 2", "Champions", "Winners"). */
+export function trophyPlaceLabel(trophy, t) {
+  const tr = t || ((k, v) => { let s = k; if (v) s = s.replace(/\{(\w+)\}/g, (_, x) => v[x] ?? `{${x}}`); return s; });
+  if (trophy.competitionType === "MVP_LIGA") return trophy.tier ? tr("trophy.pl.place", { n: trophy.tier }) : null;
+  if (trophy.competitionType === "GHETA_AUR") return null;
+  if (trophy.competitionType === "LIGA") return tr("trophy.pl.championF");
+  return tr("trophy.pl.winnerF");
+}
+
+/** Navbar pill for a flag emoji + hover tooltip — same visual family as StatPill, minus the lucide icon prop. */
+export function FlagPill({ nationality, tone = "light" }) {
+  const [hover, setHover] = useState(false);
+  const light = tone === "light";
+  const name = COUNTRIES.find(([code]) => code === nationality)?.[1] || nationality;
+  return (
+    <div
+      className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full"
+      style={{ background: light ? "#EEF6F1" : "rgba(255,255,255,0.08)" }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      <span className={`fi fi-${(nationality || "").toLowerCase()}`} style={{ fontSize: 15, borderRadius: 2 }} />
+      {hover && (
+        <div
+          className="absolute left-1/2 top-full mt-2 -translate-x-1/2 px-2.5 py-1 rounded-md text-xs whitespace-nowrap z-20"
+          style={{ background: C.ink, color: C.chalk, ...font, transform: "translateX(-50%)" }}
+        >
+          {name}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Small info icon; hover reveals a titled list of prize-tier rows (e.g. league/cup payout breakdown). */
+export function PrizeInfoHover({ title, rows }) {
+  const { t } = useI18n();
+  const [hover, setHover] = useState(false);
+  return (
+    <div className="relative inline-flex" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <button type="button" className="flex items-center gap-1 text-xs font-bold uppercase" style={{ color: C.slate, ...font }}>
+        <Info size={14} /> {t("common.prizes")}
+      </button>
+      {hover && (
+        <div
+          className="absolute right-0 top-full mt-2 rounded-lg text-xs z-30 overflow-hidden"
+          style={{ background: C.ink, color: C.chalk, minWidth: 280, boxShadow: "0 8px 20px rgba(11,20,32,0.3)" }}
+        >
+          <div className="px-3 py-2 font-bold uppercase" style={{ background: "rgba(255,255,255,0.06)", ...font }}>{title}</div>
+          <div className="p-3 flex flex-col gap-1.5">
+            {rows.map(([label, value], i) => (
+              <div key={i} className="flex items-center justify-between gap-4">
+                <span style={{ color: C.mist, ...font }}>{label}</span>
+                <span className="font-bold text-right" style={mono}>{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Fixed-overlay confirmation modal — always visible regardless of page scroll position. */
+export function ConfirmModal({ title, children, confirmLabel, onConfirm, onCancel, danger = true }) {
+  const { t } = useI18n();
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: "rgba(11,20,32,0.55)" }} onClick={onCancel}>
+      <div className="w-full max-w-md rounded-xl p-6" style={{ background: C.paper }} onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-2 mb-3">
+          <AlertTriangle size={18} color={danger ? C.red : C.amberDeep} />
+          <h3 className="font-bold uppercase text-sm" style={{ color: danger ? C.red : C.ink, ...font }}>{title}</h3>
+        </div>
+        <div className="text-sm mb-5" style={{ color: C.ink, ...font }}>{children}</div>
+        <div className="flex gap-3 justify-end">
+          <button onClick={onCancel} className="px-4 py-2 rounded-lg text-xs font-bold uppercase" style={{ border: `1px solid ${C.line}`, color: C.ink, background: C.paper, ...font }}>{t("common.cancel")}</button>
+          <button onClick={onConfirm} className="px-4 py-2 rounded-lg text-xs font-bold uppercase" style={{ background: danger ? C.red : C.turf, color: "#fff", ...font }}>{confirmLabel || t("common.confirm")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   TEAM LINK — badge + name that opens the club page when a
+   handler is supplied, or renders inert otherwise. Used
+   everywhere a team is named so navigation is consistent.
+--------------------------------------------------------- */
+export function TeamLink({ team, size = 22, onClick, className = "", nameStyle = {}, tbd = "TBD" }) {
+  const t = normalizeTeam(team);
+  const inner = (
+    <>
+      <Badge team={t} size={size} />
+      <span className="font-semibold truncate" style={{ color: C.ink, ...font, ...nameStyle }}>{t?.name || tbd}</span>
+    </>
+  );
+  if (!t || !onClick) {
+    return <span className={`inline-flex items-center gap-2 min-w-0 ${className}`}>{inner}</span>;
+  }
+  return (
+    <button onClick={(e) => { e.stopPropagation(); onClick(t.id); }} className={`inline-flex items-center gap-2 min-w-0 hover:underline ${className}`}>
+      {inner}
+    </button>
+  );
+}
+
+/* ---------------------------------------------------------
+   COUNTDOWN — shared "time left until target" ticker.
+--------------------------------------------------------- */
+export function useCountdown(target, { tickMs = 1000 } = {}) {
+  const { t } = useI18n();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!target) return;
+    const iv = setInterval(() => setNow(Date.now()), tickMs);
+    return () => clearInterval(iv);
+  }, [target, tickMs]);
+  if (!target) return { ms: 0, d: 0, h: 0, m: 0, s: 0, done: true, label: "" };
+  const ms = Math.max(0, new Date(target).getTime() - now);
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const label = d > 0
+    ? `${d}${t("cd.d")} ${h}${t("cd.h")}`
+    : h > 0
+      ? `${h}${t("cd.h")} ${String(m).padStart(2, "0")}${t("cd.m")}`
+      : `${m}:${String(s).padStart(2, "0")}`;
+  return { ms, d, h, m, s, done: ms <= 0, label };
+}
+
+/* ---------------------------------------------------------
+   EVENT METADATA — label / blurb / icon / colours per event
+   type, shared by the admin panel, the banner and the
+   player Evenimente page.
+--------------------------------------------------------- */
+export const EVENT_META = {
+  DOUBLE_TRAINING_XP:        { label: "XP dublu la antrenament",     icon: Dumbbell,  accent: "#1F6F4A", tint: "#E4F1E9", cover: evErling, link: "training",    linkLabel: "Mergi la antrenament" },
+  DOUBLE_MATCH_XP:           { label: "XP dublu din meciuri",        icon: Zap,       accent: "#1F6F4A", tint: "#E4F1E9", cover: evMessi,  link: "match",       linkLabel: "Vezi meciurile" },
+  DOUBLE_MATCH_REWARDS:      { label: "Recompense duble per meci",   icon: Gift,      accent: "#B4791C", tint: "#FCEED2", cover: evBall,   link: "match",       linkLabel: "Vezi meciurile" },
+  DOUBLE_GOAL_ASSIST_REWARDS:{ label: "Recompense duble gol/assist", icon: Trophy,    accent: "#B4791C", tint: "#FCEED2", cover: evErling, link: "match",       linkLabel: "Vezi meciurile" },
+  DOUBLE_CHOREO_INFLUENCE:   { label: "Influență dublă în meci",     icon: Megaphone, accent: "#2E6BC6", tint: "#E3ECF9", cover: evWall,   link: "match",       linkLabel: "Vezi meciurile" },
+  FAST_ENERGY_REGEN:         { label: "Regenerare energie rapidă",   icon: Zap,       accent: "#1F6F4A", tint: "#E4F1E9", cover: evBall,   link: "training",    linkLabel: "Mergi la antrenament" },
+  REWARD_WHEEL:              { label: "Roata recompenselor",         icon: Sparkles,  accent: "#B4791C", tint: "#FCEED2", cover: evWall,   link: "events",      linkLabel: "Învârte roata" },
+  POSITION_CHANGE:           { label: "Schimbă poziția jucătorului", icon: MapPin,    accent: "#2E6BC6", tint: "#E3ECF9", cover: evPitch,  link: "events",      linkLabel: "Schimbă poziția" },
+  SUPERBET:                  { label: "Superpariu ×10",              icon: Target,    accent: "#C4483C", tint: "#F6E1DF", cover: evMessi,  link: "predictions", linkLabel: "Mergi la predicții" },
+};
+export function eventMeta(type) {
+  return EVENT_META[type] || { label: type, icon: Sparkles, accent: C.amberDeep, tint: "#F1F3F0", cover: evPitch, link: "events", linkLabel: "Vezi evenimentele" };
+}
+/** Translated event label — pass the `t` from useI18n(). Falls back to the raw type. */
+export function eventLabel(type, t) {
+  return EVENT_META[type] ? t(`event.${type}`) : (type || "");
+}
+/** Translated CTA label for the page an event links to — pass the `t` from useI18n(). */
+export function eventLinkLabel(type, t) {
+  return EVENT_META[type] ? t(`event.link.${type}`) : t("event.link.fallback");
+}
+/** Fallback page cover for the Evenimente screen itself. */
+export const EVENTS_PAGE_COVER = evWall;
