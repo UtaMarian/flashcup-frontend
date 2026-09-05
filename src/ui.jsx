@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Shield, ChevronDown, AlertTriangle, Check, X, Info, Globe,
   Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins,
@@ -251,9 +252,208 @@ export function normalizeTeam(team) {
   return {
     ...team,
     color: team.colorHex || C.turf,
+    // Secondary kit colour — manager/admin set; white is the natural default
+    // for a striped jersey when unset.
+    color2: team.colorHex2 || "#FFFFFF",
     letter: initials(team.name),
     players: team.players || [],
   };
+}
+
+/* ---------------------------------------------------------
+   JERSEY — realistic striped shirt built from two kit colours.
+   Vertical stripes (primary/secondary), contrasting collar +
+   cuffs, optional squad number. Scales to any `size` (width px).
+--------------------------------------------------------- */
+function readableOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#14181c";
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.6 ? "#14181c" : "#ffffff";
+}
+
+export function Jersey({ primary = C.turf, secondary = "#FFFFFF", number, size = 28, title, className = "" }) {
+  const rid = React.useId().replace(/[:]/g, "");
+  const stripeW = 6;
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size * (34 / 32)}
+      viewBox="0 0 32 34"
+      role="img"
+      aria-label={title || "Tricou"}
+      style={{ display: "block", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,0.35))", flexShrink: 0 }}
+    >
+      <defs>
+        <pattern id={`js-${rid}`} patternUnits="userSpaceOnUse" width={stripeW * 2} height="34">
+          <rect width={stripeW * 2} height="34" fill={primary} />
+          <rect width={stripeW} height="34" fill={secondary} />
+        </pattern>
+        <clipPath id={`jc-${rid}`}>
+          <path d="M12 3 L20 3 L28 7 L25 14 L22 12 L22 31 L10 31 L10 12 L7 14 L4 7 Z" />
+        </clipPath>
+      </defs>
+      {/* sleeves — secondary colour */}
+      <path d="M12 3 L7 5 L2 11 L7 16 L11 12 L12 6 Z" fill={secondary} stroke="rgba(0,0,0,0.28)" strokeWidth="0.8" />
+      <path d="M20 3 L25 5 L30 11 L25 16 L21 12 L20 6 Z" fill={secondary} stroke="rgba(0,0,0,0.28)" strokeWidth="0.8" />
+      {/* body — striped */}
+      <g clipPath={`url(#jc-${rid})`}>
+        <rect x="0" y="0" width="32" height="34" fill={`url(#js-${rid})`} />
+      </g>
+      <path
+        d="M12 3 L20 3 L28 7 L25 14 L22 12 L22 31 L10 31 L10 12 L7 14 L4 7 Z"
+        fill="none"
+        stroke="rgba(0,0,0,0.3)"
+        strokeWidth="0.9"
+        strokeLinejoin="round"
+      />
+      {/* collar — secondary, V-neck */}
+      <path d="M12 3 L16 7 L20 3 L18 2 L14 2 Z" fill={secondary} stroke="rgba(0,0,0,0.28)" strokeWidth="0.8" strokeLinejoin="round" />
+      {number != null && number !== "" && (
+        <text
+          x="16"
+          y="24"
+          textAnchor="middle"
+          fontSize="11"
+          fontWeight="700"
+          fill={readableOn(primary)}
+          style={{ fontFamily: "'Arial Narrow', Arial, sans-serif" }}
+        >
+          {number}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Maps an app FORMATIONS entry (rows of position codes, GK row first) to
+ * pitch coordinates, in the same flat order as a Lineup's `playerIds`.
+ * Returns `[{ pos, top: "88%", left: "50%" }, ...]` — GK at the bottom,
+ * forwards at the top, matching the Manager pitch design.
+ */
+export function formationCoords(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const n = rows.length;
+  return rows.flatMap((row, ri) => {
+    const top = n === 1 ? 50 : 88 - ri * (68 / (n - 1));
+    const k = row.length;
+    return row.map((pos, ci) => ({
+      pos,
+      top: `${top}%`,
+      left: `${k === 1 ? 50 : 15 + ci * (70 / (k - 1))}%`,
+    }));
+  });
+}
+
+/* White pitch markings (boundary, halfway line, centre circle, penalty +
+ * 6-yard boxes) as an absolutely-positioned overlay. Sits inside any
+ * position:relative green surface — shared by the read-only PitchFormation
+ * and the Manager Prim 11 editor. */
+export function PitchMarkings() {
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      <div style={{ position: "absolute", inset: 12, border: "2px solid rgba(255,255,255,0.55)", borderRadius: 2 }} />
+      <div style={{ position: "absolute", left: 12, right: 12, top: "50%", height: 2, background: "rgba(255,255,255,0.55)" }} />
+      <div style={{ position: "absolute", left: "50%", top: "50%", width: "21%", aspectRatio: "1", transform: "translate(-50%,-50%)", border: "2px solid rgba(255,255,255,0.55)", borderRadius: "50%" }} />
+      <div style={{ position: "absolute", left: "50%", top: "50%", width: 6, height: 6, transform: "translate(-50%,-50%)", borderRadius: "50%", background: "rgba(255,255,255,0.7)" }} />
+      <div style={{ position: "absolute", left: "25%", right: "25%", top: 12, height: "13%", border: "2px solid rgba(255,255,255,0.55)", borderTop: "none" }} />
+      <div style={{ position: "absolute", left: "25%", right: "25%", bottom: 12, height: "13%", border: "2px solid rgba(255,255,255,0.55)", borderBottom: "none" }} />
+      <div style={{ position: "absolute", left: "37%", right: "37%", top: 12, height: "5%", border: "2px solid rgba(255,255,255,0.45)", borderTop: "none" }} />
+      <div style={{ position: "absolute", left: "37%", right: "37%", bottom: 12, height: "5%", border: "2px solid rgba(255,255,255,0.45)", borderBottom: "none" }} />
+    </div>
+  );
+}
+
+/* Team total-level chip for the pitch corner — level icon + value + label. */
+export function PitchLevelBadge({ value, label }) {
+  return (
+    <div
+      style={{
+        position: "absolute", top: 10, left: 10, zIndex: 20, display: "flex", alignItems: "center", gap: 7,
+        background: "rgba(255,255,255,0.95)", borderRadius: 10, padding: "5px 11px 5px 8px",
+        boxShadow: "0 2px 7px rgba(0,0,0,0.28)",
+      }}
+      title={label}
+    >
+      <ResourceIcon cell={RESOURCE_ICON.LEVEL} size={20} />
+      <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.05 }}>
+        <span style={{ fontSize: 15, fontWeight: 700, color: "#14181c", ...mono }}>{value}</span>
+        <span style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: 0.9, color: "#6d7269", textTransform: "uppercase", ...font }}>{label}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   PITCH FORMATION — read-only pitch with the saved Prim 11,
+   styled after the Manager design (mowing stripes, white
+   markings, team-level badge, jersey tokens). `loading`
+   renders a skeleton of the same shape.
+--------------------------------------------------------- */
+export function PitchFormation({ lineup, squad = [], primary = C.turf, secondary = "#FFFFFF", teamRating, loading = false }) {
+  const { t } = useI18n();
+  const byId = new Map((squad || []).map(p => [p.id, p]));
+  const formation = lineup?.formation && FORMATIONS[lineup.formation] ? lineup.formation : "4-4-2";
+  const coords = formationCoords(FORMATIONS[formation]);
+  const playerIds = lineup?.playerIds || [];
+
+  const rating = teamRating != null
+    ? teamRating
+    : playerIds.reduce((sum, id) => sum + (byId.get(id)?.level || 0), 0);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: "4 / 5",
+        borderRadius: 8,
+        overflow: "hidden",
+        background: "#6aa63c",
+        border: "1px solid #4e8a2c",
+      }}
+    >
+      <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(180deg,#6fab40 0 9%,#649f39 9% 18%)" }} />
+      <PitchMarkings />
+
+      {!loading && <PitchLevelBadge value={rating} label={t("mt.teamRatingShort")} />}
+
+      {coords.map((c, i) => {
+        const p = !loading && byId.get(playerIds[i]);
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute", top: c.top, left: c.left, transform: "translate(-50%,-50%)", zIndex: 10,
+              display: "flex", flexDirection: "column", alignItems: "center", gap: 3, width: 84,
+            }}
+          >
+            {loading ? (
+              <Skeleton dark w={34} h={38} rounded={5} />
+            ) : (
+              <Jersey primary={primary} secondary={secondary} size={38} title={p ? `${p.firstName} ${p.lastName}` : c.pos} />
+            )}
+            {p ? (
+              <>
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,0.7)", whiteSpace: "nowrap", ...font }}>
+                  {p.lastName || p.firstName}
+                </div>
+                <PositionBadge pos={c.pos} size="xs" />
+              </>
+            ) : !loading ? (
+              <PositionBadge pos={c.pos} size="xs" />
+            ) : (
+              <Skeleton dark w={26} h={9} rounded={2} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function fmtDate(iso) {
@@ -459,6 +659,75 @@ export function StickerSprite({ sticker, size }) {
   );
 }
 
+// Fixed home/away identity colors — used everywhere two sides of a match
+// face off (versus panels, momentum bars, Match Day Live).
+export const HOME_BLUE = "#2E6BC6";
+export const AWAY_RED = "#D2453B";
+
+/**
+ * Renders a choreography grid (color/letter/number/sticker cells). Shared by
+ * the Stadium choreography editor/cards and Match Day Live's tifo reveal.
+ * `fluid` fills its container (aspect-ratio locked to 10 cols); otherwise
+ * cells are `cellSize`px squares. `cellClassName` lets a caller tag cells
+ * (e.g. for a GSAP selector) without changing how they render.
+ */
+export function GridCells({ grid, cellSize = 20, onCellClick, fluid = false, cellClassName = "" }) {
+  if (fluid) {
+    const rows = grid.length;
+    return (
+      <div
+        className="grid gap-[2px] w-full"
+        style={{ background: C.line, padding: 2, borderRadius: 6, gridTemplateColumns: "repeat(10, 1fr)", aspectRatio: `10 / ${rows}` }}
+      >
+        {grid.flatMap((row, ri) => row.map((cell, ci) => (
+          <div
+            key={`${ri}-${ci}`}
+            className={`flex items-center justify-center relative overflow-hidden ${cellClassName}`}
+            style={{
+              background: cell?.type === "color" ? cell.value : "#fff",
+              fontWeight: 800, color: C.ink, ...mono,
+              fontSize: "min(3.5cqw, 1.1rem)",
+              borderRadius: 1,
+            }}
+          >
+            {cell?.type === "sticker"
+              ? <StickerSprite sticker={cell.value} />
+              : (cell?.type === "letter" || cell?.type === "number") ? cell.value : ""}
+          </div>
+        )))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex flex-col gap-[2px]" style={{ background: C.line, padding: 2, borderRadius: 4 }}>
+      {grid.map((row, ri) => (
+        <div key={ri} className="flex gap-[2px]">
+          {row.map((cell, ci) => (
+            <div
+              key={ci}
+              onClick={onCellClick ? () => onCellClick(ri, ci) : undefined}
+              className={`flex items-center justify-center shrink-0 relative overflow-hidden ${cellClassName}`}
+              style={{
+                width: cellSize, height: cellSize,
+                background: cell?.type === "color" ? cell.value : "#fff",
+                cursor: onCellClick ? "pointer" : "default",
+                fontSize: cellSize * 0.55, fontWeight: 800, lineHeight: 1,
+                color: C.ink, ...mono,
+                borderRadius: 2,
+              }}
+            >
+              {cell?.type === "sticker"
+                ? <StickerSprite sticker={cell.value} />
+                : (cell?.type === "letter" || cell?.type === "number") ? cell.value : ""}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Friendly coach mascot for the onboarding / page tips. `stickere_tutorial.png`
  * is a 2x2 sheet: plan (points at a tactics board), think (?), cheer (fists up),
@@ -614,11 +883,13 @@ export function Stat({ label, value, accent }) {
   );
 }
 
-export function Bar({ value, max = 100, color = C.turf, track = "#E4E7E0", height = 8 }) {
+export function Bar({ value, max = 100, color = C.turf, track = "#E4E7E0", height = 8, duration, ease, className = "" }) {
   const pct = Math.min(100, (value / max) * 100);
+  const style = { width: `${pct}%`, background: color };
+  if (duration != null) style.transition = `width ${duration}ms ${ease || "ease"}`;
   return (
     <div className="w-full rounded-full overflow-hidden" style={{ background: track, height }}>
-      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+      <div className={`h-full rounded-full transition-all ${className}`} style={style} />
     </div>
   );
 }
@@ -788,29 +1059,137 @@ export function Loader({ label, size = 26, dark = false, full = false, className
   );
 }
 
+/** A single placeholder block with the loading-sweep animation. Pass `dark`
+ *  on a dark surface (e.g. a match card) — the light gradient is invisible there. */
+export function Skeleton({ w = "100%", h = 14, rounded = 6, className = "", dark = false }) {
+  const style = { width: w, height: h, borderRadius: rounded };
+  if (dark) {
+    style.background = "linear-gradient(90deg, rgba(255,255,255,0.07) 25%, rgba(255,255,255,0.16) 37%, rgba(255,255,255,0.07) 63%)";
+    style.backgroundSize = "400% 100%";
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`fl-skeleton block ${className}`}
+      style={style}
+    />
+  );
+}
+
+/**
+ * Placeholder rows for a data table/list that's still loading — avoids the
+ * layout jump of a centered spinner popping to full-width rows once data
+ * arrives. `cols` sizes each column's placeholder width (defaults to even
+ * columns); pass `[{w:"20%"},{w:"50%"},{w:"30%"}]`-style hints for uneven ones.
+ */
+export function SkeletonRows({ rows = 5, cols = 4, className = "", rowClassName = "" }) {
+  const colDefs = Array.isArray(cols) ? cols : Array.from({ length: cols }, () => ({}));
+  return (
+    <div className={`flex flex-col gap-3 ${className}`} aria-hidden="true">
+      <span className="sr-only" role="status" aria-live="polite">Se încarcă…</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className={`flex items-center gap-4 ${rowClassName}`}>
+          {colDefs.map((c, ci) => (
+            <Skeleton key={ci} w={c.w || `${Math.floor(100 / colDefs.length)}%`} h={c.h || 12} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placeholder for one feed post (club feed, dashboard) — avatar + a few text lines. */
+export function SkeletonPost() {
+  return (
+    <Card>
+      <div className="flex gap-3" aria-hidden="true">
+        <Skeleton w={36} h={36} rounded={999} />
+        <div className="flex-1 flex flex-col gap-2 pt-1">
+          <Skeleton w="30%" h={11} />
+          <Skeleton w="92%" h={11} />
+          <Skeleton w="55%" h={11} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Placeholder for one match row/card (predictions table, fixtures list).
+ *  `dark` on a dark match-card surface (see Skeleton). */
+export function SkeletonMatchRow({ dark = false }) {
+  return (
+    <div className="flex items-center gap-3" aria-hidden="true">
+      <Skeleton dark={dark} w={72} h={11} />
+      <Skeleton dark={dark} w={26} h={26} rounded={999} />
+      <Skeleton dark={dark} w="24%" h={11} />
+      <Skeleton dark={dark} w={40} h={20} />
+      <Skeleton dark={dark} w="24%" h={11} />
+      <Skeleton dark={dark} w={26} h={26} rounded={999} />
+    </div>
+  );
+}
+
 /**
  * Underline tab strip. `tabs` = [{ id, label }].
  * On mobile the strip is a single horizontally-scrollable row (hidden
  * scrollbar); from `sm` up it wraps as before.
  */
 export function Tabs({ tabs, active, onChange }) {
+  const wrapRef = useRef(null);
+  const btnRefs = useRef({});
+  const [ind, setInd] = useState({ left: 0, width: 0, ready: false });
+
+  React.useLayoutEffect(() => {
+    const measure = () => {
+      const el = btnRefs.current[active];
+      const wrap = wrapRef.current;
+      if (!el || !wrap) return;
+      setInd({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && wrapRef.current) ro.observe(wrapRef.current);
+    window.addEventListener("resize", measure);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [active, tabs.map(t => t.id).join("|")]);
+
   return (
     <div
-      className="flex gap-1 overflow-x-auto sm:flex-wrap border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      ref={wrapRef}
+      className="relative flex gap-1 overflow-x-auto sm:flex-wrap border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       style={{ borderColor: C.line }}
     >
       {tabs.map(t => (
         <button
           key={t.id}
+          ref={el => { btnRefs.current[t.id] = el; }}
           onClick={() => onChange(t.id)}
-          className="shrink-0 whitespace-nowrap px-3 md:px-4 py-2.5 md:py-3 text-xs md:text-sm font-bold uppercase tracking-wide -mb-px border-b-2 transition-colors"
-          style={{ borderColor: active === t.id ? C.turf : "transparent", color: active === t.id ? C.ink : C.slate, ...font }}
+          className="shrink-0 whitespace-nowrap px-3 md:px-4 py-2.5 md:py-3 text-xs md:text-sm font-bold uppercase tracking-wide -mb-px transition-colors"
+          style={{ color: active === t.id ? C.ink : C.slate, ...font }}
         >
           {t.label}
         </button>
       ))}
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute", bottom: -1, height: 2, background: C.turf, borderRadius: 2,
+          left: ind.left, width: ind.width,
+          opacity: ind.ready ? 1 : 0,
+          transition: "left .26s cubic-bezier(.22,1,.36,1), width .26s cubic-bezier(.22,1,.36,1), opacity .2s",
+        }}
+      />
     </div>
   );
+}
+
+/**
+ * Wrap a tab's content so it fades + rises whenever the active tab changes.
+ * `k` is the active tab id — changing it remounts the child, replaying the
+ * `fl-anim-tab` entrance. Reduced-motion users get an instant swap.
+ */
+export function TabSwap({ k, children, className = "" }) {
+  return <div key={k} className={`fl-anim-tab ${className}`}>{children}</div>;
 }
 
 /**
@@ -1154,10 +1533,50 @@ export function PrizeInfoHover({ title, rows }) {
 }
 
 /** Fixed-overlay confirmation modal — always visible regardless of page scroll position. */
+/**
+ * Renders `children` into <body> so `position: fixed` is measured against the
+ * viewport — not a transformed/animated ancestor (e.g. `.fl-anim-page`,
+ * `.fl-anim-tab`), which would otherwise clip the backdrop and mis-center the
+ * dialog.
+ */
+export function Portal({ children }) {
+  if (typeof document === "undefined") return null;
+  return createPortal(children, document.body);
+}
+
+/**
+ * Full-viewport dialog scaffold: portalled backdrop + scroll container.
+ * `align="top"` (default) pins the panel near the top of the screen;
+ * `align="center"` vertically centers it. Locks body scroll and closes on Esc.
+ */
+export function ModalShell({ children, onClose, align = "top", z = 80 }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <Portal>
+      <div
+        onClick={onClose}
+        className={`fixed inset-0 flex justify-center overflow-y-auto p-4 sm:p-6 ${align === "center" ? "items-center" : "items-start"}`}
+        style={{ background: "rgba(11,20,32,0.72)", zIndex: z, paddingTop: align === "center" ? undefined : "7vh" }}
+      >
+        {children}
+      </div>
+    </Portal>
+  );
+}
+
 export function ConfirmModal({ title, children, confirmLabel, onConfirm, onCancel, danger = true }) {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: "rgba(11,20,32,0.55)" }} onClick={onCancel}>
+    <ModalShell onClose={onCancel} align="center" z={50}>
       <div className="w-full max-w-md rounded-xl p-6" style={{ background: C.paper }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-2 mb-3">
           <AlertTriangle size={18} color={danger ? C.red : C.amberDeep} />
@@ -1169,7 +1588,7 @@ export function ConfirmModal({ title, children, confirmLabel, onConfirm, onCance
           <button onClick={onConfirm} className="px-4 py-2 rounded-lg text-xs font-bold uppercase" style={{ background: danger ? C.red : C.turf, color: "#fff", ...font }}>{confirmLabel || t("common.confirm")}</button>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 

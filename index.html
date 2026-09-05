@@ -11,60 +11,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      /* Shared animations (Tailwind CDN has no config file to extend). */
-      @keyframes fl-ball-bounce {
-        0%, 100% { transform: translateY(0) rotate(0deg); }
-        50%      { transform: translateY(-16px) rotate(180deg); }
-      }
-      @keyframes fl-ball-shadow {
-        0%, 100% { transform: scaleX(1);   opacity: .30; }
-        50%      { transform: scaleX(.55); opacity: .12; }
-      }
-      @keyframes fl-charge {
-        0%   { transform: translateX(-120%); }
-        100% { transform: translateX(240%); }
-      }
-      @keyframes fl-glow {
-        0%, 100% { opacity: .35; }
-        50%      { opacity: 1; }
-      }
-      @keyframes fl-fade-in {
-        from { opacity: 0; transform: translateY(4px); }
-        to   { opacity: 1; transform: translateY(0); }
-      }
-      @keyframes fl-pop-in {
-        0%   { opacity: 0; transform: translateY(16px) scale(.94); }
-        70%  { transform: translateY(-3px) scale(1.01); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-      }
-      @keyframes fl-sticker-bob {
-        0%, 100% { transform: rotate(-2deg) translateY(0); }
-        50%      { transform: rotate(2deg) translateY(-3px); }
-      }
-      @keyframes fl-rise {
-        0%   { opacity: 0; transform: translateY(4px) scale(.9); }
-        15%  { opacity: 1; transform: translateY(0) scale(1); }
-        100% { opacity: 0; transform: translateY(-20px) scale(1); }
-      }
-      @keyframes fl-coin-pop {
-        0%   { transform: scale(1); }
-        35%  { transform: scale(1.32); }
-        100% { transform: scale(1); }
-      }
-      .fl-anim-ball   { animation: fl-ball-bounce .62s ease-in-out infinite; }
-      .fl-anim-shadow { animation: fl-ball-shadow .62s ease-in-out infinite; }
-      .fl-anim-charge { animation: fl-charge 1.5s linear infinite; }
-      .fl-anim-glow   { animation: fl-glow 1.6s ease-in-out infinite; }
-      .fl-anim-fade   { animation: fl-fade-in .28s ease-out both; }
-      .fl-anim-pop    { animation: fl-pop-in .34s cubic-bezier(.34,1.56,.64,1) both; }
-      .fl-anim-bob    { animation: fl-sticker-bob 3.2s ease-in-out infinite; }
-      .fl-anim-rise   { animation: fl-rise 1.4s ease-out both; }
-      .fl-anim-coin   { animation: fl-coin-pop .5s ease-out both; }
-      @media (prefers-reduced-motion: reduce) {
-        .fl-anim-ball, .fl-anim-shadow, .fl-anim-charge, .fl-anim-glow, .fl-anim-fade, .fl-anim-pop, .fl-anim-bob, .fl-anim-rise, .fl-anim-coin { animation: none !important; }
-      }
-    </style>
   </head>
   <body>
     <div id="root"></div>

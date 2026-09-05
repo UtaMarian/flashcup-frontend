@@ -5,7 +5,7 @@ import { FriendActionButton } from "./Social.jsx";
 import {
   C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtDateShort, fmtCompact,
   positionGroup, VALID_POSITIONS, PositionBadge, orderSquad, initials, FlagIcon, TROPHY_META, TRAIT_LIST, ATTRIBUTE_MAX,
-  CoverHeader, IconStat, Tabs, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
+  CoverHeader, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
   trophyScopeLabel, trophyPlaceLabel, LeagueFlag, Loader,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -18,12 +18,12 @@ const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
  * and season / date / placement on hover. Shared by the club page and the
  * player page.
  */
-function TrophyCase({ trophies }) {
+export function TrophyCase({ trophies }) {
   const { t } = useI18n();
   if (trophies.length === 0) return <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.trophyCaseEmpty")}</span>;
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
-      {trophies.map(tr => {
+      {trophies.map((tr, i) => {
         const meta = TROPHY_META[tr.competitionType] || TROPHY_META.LIGA;
         const isMvpLiga = tr.competitionType === "MVP_LIGA";
         const place = trophyPlaceLabel(tr, t);
@@ -33,10 +33,10 @@ function TrophyCase({ trophies }) {
           <div
             key={tr.id}
             title={hover}
-            className="flex flex-col items-center gap-2 p-2.5 rounded-xl"
-            style={{ background: "whitesmoke", border: `1px solid ${C.line}` }}
+            className="fl-anim-trophy-in flex flex-col items-center gap-2 p-2.5 rounded-xl"
+            style={{ background: "whitesmoke", border: `1px solid ${C.line}`, animationDelay: `${Math.min(i, 12) * 55}ms` }}
           >
-            <div className="flex items-center justify-center" style={{ height: 88 }}>
+            <div className="fl-trophy fl-trophy-glow flex items-center justify-center overflow-hidden rounded-lg" style={{ height: 88 }}>
               {isMvpLiga
                 ? <MvpLigaTrophy tier={tr.tier || 1} width={40} />
                 : <img src={meta.image} alt={t(`trophy.${TROPHY_META[tr.competitionType] ? tr.competitionType : "LIGA"}.label`)} className="h-full w-auto max-w-full object-contain" style={{ filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.18))" }} />}
@@ -150,7 +150,7 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
   );
 }
 
-function SeasonHistoryTable({ seasonRecords }) {
+export function SeasonHistoryTable({ seasonRecords }) {
   const { t } = useI18n();
   if (seasonRecords.length === 0) return <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.noSeasons")}</span>;
   return (
@@ -233,13 +233,13 @@ export function TeamProfileView({ data, onOpenPlayer }) {
             className="absolute bottom-3 right-4 z-20 hidden sm:flex items-end gap-2"
             title={t("mt.lastSeasonTrophies", { n: lastSeasonNumber ?? "" })}
           >
-            {lastTrophies.slice(0, 5).map(tr => (
+            {lastTrophies.slice(0, 5).map((tr, i) => (
               <img
                 key={tr.id}
                 src={(TROPHY_META[tr.competitionType] || TROPHY_META.LIGA).image}
                 alt={trophyScopeLabel(tr, t)}
-                className="w-auto object-contain"
-                style={{ height: 72, filter: "drop-shadow(0 3px 7px rgba(0,0,0,0.6))" }}
+                className="w-auto object-contain fl-trophy-float"
+                style={{ height: 72, filter: "drop-shadow(0 3px 7px rgba(0,0,0,0.6))", animationDelay: `${i * 320}ms` }}
               />
             ))}
             {lastTrophies.length > 5 && (
@@ -261,6 +261,7 @@ export function TeamProfileView({ data, onOpenPlayer }) {
         onChange={setTab}
       />
 
+      <TabSwap k={tab} className="flex flex-col gap-6">
       {tab === "lot" && (
         <Card style={{ padding: 0 }}>
           <div className="p-5">
@@ -284,6 +285,7 @@ export function TeamProfileView({ data, onOpenPlayer }) {
           <SeasonHistoryTable seasonRecords={seasonRecords} />
         </Card>
       )}
+      </TabSwap>
     </div>
   );
 }
@@ -418,37 +420,38 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
       {((user.mvpCount ?? 0) > 0 || distinctions.length > 0) && (
         <Card>
           <SectionTitle eyebrow={t("pp.distEyebrow")} title={t("pp.distinctions")} />
-          <div className="flex flex-col">
+          {/* Distinctions read like trophies: a single row of graphics, name
+              beneath each, full detail on hover. */}
+          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {distinctions.map((d, i) => {
               const place = trophyPlaceLabel(d, t);
               return (
-              <div
-                key={d.id}
-                className="flex items-center gap-3 py-3"
-                style={{ borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}
-                title={t("pp.distHover", { scope: trophyScopeLabel(d, t), n: d.seasonNumber, date: fmtDateShort(d.awardedAt) })}
-              >
-                {d.competitionType === "GHETA_AUR"
-                  ? <img src={TROPHY_META.GHETA_AUR.image} alt={t("trophy.GHETA_AUR.label")} className="w-auto object-contain shrink-0" style={{ height: 40 }} />
-                  : <MvpLigaTrophy tier={d.tier || 1} width={26} />}
-                <div className="min-w-0">
-                  <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{trophyScopeLabel(d, t)}</div>
-                  <div className="text-[11px]" style={{ color: C.slate, ...mono }}>
-                    {t("pp.seasonN", { n: d.seasonNumber })}{place ? ` · ${place}` : ""}
+                <div
+                  key={d.id}
+                  className="fl-anim-trophy-in flex flex-col items-center gap-2 shrink-0 text-center"
+                  style={{ width: 116, animationDelay: `${i * 60}ms` }}
+                  title={`${t("pp.distHover", { scope: trophyScopeLabel(d, t), n: d.seasonNumber, date: fmtDateShort(d.awardedAt) })}${place ? ` · ${place}` : ""}`}
+                >
+                  <div className="fl-trophy fl-trophy-glow fl-trophy-float flex items-center justify-center" style={{ height: 60 }}>
+                    {d.competitionType === "GHETA_AUR"
+                      ? <img src={TROPHY_META.GHETA_AUR.image} alt={t("trophy.GHETA_AUR.label")} className="w-auto object-contain" style={{ height: 56, filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.22))" }} />
+                      : <MvpLigaTrophy tier={d.tier || 1} width={40} />}
                   </div>
+                  <div className="text-[11px] font-bold leading-tight" style={{ color: C.ink, ...font }}>{trophyScopeLabel(d, t)}</div>
                 </div>
-              </div>
-            );})}
+              );
+            })}
             {(user.mvpCount ?? 0) > 0 && (
               <div
-                className="flex items-center gap-4 py-3"
-                style={{ borderTop: distinctions.length === 0 ? "none" : `1px solid ${C.line}` }}
+                className="fl-anim-trophy-in flex flex-col items-center gap-2 shrink-0 text-center"
+                style={{ width: 116, animationDelay: `${distinctions.length * 60}ms` }}
                 title={t("pp.mvpHover", { n: user.mvpCount, w: user.mvpCount === 1 ? t("pp.matchWordOne") : t("pp.matchWordMany") })}
               >
-                <MvpMedal count={user.mvpCount} size={48} />
-                <div>
-                  <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{t("pp.mvpOfMatch")}</div>
-                  <div className="text-[11px]" style={{ color: C.slate, ...mono }}>×{user.mvpCount}</div>
+                <div className="fl-trophy-glow fl-trophy-float flex items-center justify-center" style={{ height: 60 }}>
+                  <MvpMedal count={user.mvpCount} size={52} />
+                </div>
+                <div className="text-[11px] font-bold leading-tight" style={{ color: C.ink, ...font }}>
+                  {t("pp.mvpOfMatch")} <span style={{ color: C.slate, ...mono }}>×{user.mvpCount}</span>
                 </div>
               </div>
             )}

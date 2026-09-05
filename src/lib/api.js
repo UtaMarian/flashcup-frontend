@@ -117,6 +117,7 @@ export const api = {
   kickPlayer: (userId) => request(`/manager/kick/${userId}`, { method: "POST" }),
   getLineup: () => request("/manager/lineup"),
   saveLineup: (payload) => request("/manager/lineup", { method: "PUT", body: payload }),
+  updateTeamColors: (payload) => request("/manager/team", { method: "PATCH", body: payload }),
 
   // transfers — manager side
   listFreeAgents: () => request("/manager/free-agents"),
@@ -142,6 +143,7 @@ export const api = {
   // predictions
   getPredictionsBoard: (day) => request(`/predictions/board?day=${day}`),
   placePrediction: (matchId, choice) => request("/predictions", { method: "POST", body: { matchId, choice } }),
+  cancelPrediction: (id) => request(`/predictions/${id}`, { method: "DELETE" }),
   collectPrediction: (id) => request(`/predictions/${id}/collect`, { method: "POST" }),
   collectPredictionReward: (id) => request(`/predictions/rewards/${id}/collect`, { method: "POST" }),
 

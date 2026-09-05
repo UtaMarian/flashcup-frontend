@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { api } from "./lib/api";
 import {
-  C, font, mono, Card, CoverHeader, Tabs, COVERS, Loader, ConfirmModal,
+  C, font, mono, Card, CoverHeader, Tabs, TabSwap, COVERS, Loader, ConfirmModal,
   ErrorNote, initials, FlagIcon, PositionBadge, fmtDateShort,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -137,7 +137,9 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [sendPulse, setSendPulse] = useState(false);
   const scrollRef = useRef(null);
+  const baseCountRef = useRef(null); // messages present on first load — those don't animate
 
   const load = useCallback(() => {
     setError("");
@@ -147,7 +149,11 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peer.id]);
 
-  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => { setData(null); baseCountRef.current = null; load(); }, [load]);
+
+  useEffect(() => {
+    if (data && baseCountRef.current === null) baseCountRef.current = data.messages.length;
+  }, [data]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -158,6 +164,8 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
     const body = draft.trim();
     if (!body || sending) return;
     setSending(true);
+    setSendPulse(true);
+    setTimeout(() => setSendPulse(false), 340);
     try {
       const { message } = await api.chatSend(peer.id, body);
       setData((d) => ({ ...d, messages: [...(d?.messages || []), message] }));
@@ -219,8 +227,8 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
         {data && data.messages.length === 0 && (
           <div className="m-auto text-sm text-center" style={{ color: C.slate, ...font }}>{t("chat.threadEmpty")}</div>
         )}
-        {data?.messages.map((m) => (
-          <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
+        {data?.messages.map((m, idx) => (
+          <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"} ${baseCountRef.current !== null && idx >= baseCountRef.current ? "fl-anim-msg-in" : ""}`}>
             <div
               className="max-w-[78%] px-3 py-2 rounded-2xl text-sm"
               style={{
@@ -255,11 +263,11 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
         <button
           onClick={send}
           disabled={sending || !draft.trim()}
-          className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-40"
+          className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-40 transition-transform active:scale-95"
           style={{ background: C.amber, color: C.ink }}
           aria-label={t("chat.send")}
         >
-          <Send size={17} />
+          <Send size={17} className={sendPulse ? "fl-anim-send-whoosh" : ""} />
         </button>
       </div>
 
@@ -601,6 +609,7 @@ export default function SocialPage({ me, entry = "chat", peerId = null, onOpenPl
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
 
+      <TabSwap k={tab} className="flex flex-col gap-6">
       {tab === "messages" && (
         <Card style={{ padding: 0, overflow: "hidden" }}>
           <div className="grid md:grid-cols-[300px_1fr]" style={{ height: "min(70vh, 620px)" }}>
@@ -648,6 +657,7 @@ export default function SocialPage({ me, entry = "chat", peerId = null, onOpenPl
       )}
 
       {tab === "invite" && <InvitePanel onOpenPlayer={onOpenPlayer} />}
+      </TabSwap>
     </div>
   );
 }

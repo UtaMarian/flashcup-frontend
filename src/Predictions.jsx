@@ -4,6 +4,7 @@ import { api } from "./lib/api";
 import {
   C, font, mono, fmtTime, fmtCompact, normalizeTeam,
   Badge, Bar, Pill, Card, SectionTitle, ErrorNote, ResourceIcon, RESOURCE_ICON, ScoreBoxes, LeagueFlag, Loader,
+  Skeleton, SkeletonMatchRow, TabSwap,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
@@ -40,7 +41,15 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState(null);
   const [pulse, setPulse] = useState(null);
+  const [clearing, setClearing] = useState(null);
+  const [receipts, setReceipts] = useState({}); // matchId -> { id, text, tone }
   const [superbet, setSuperbet] = useState(null);
+
+  const flashReceipt = (matchId, text, tone) => {
+    const id = Date.now();
+    setReceipts(r => ({ ...r, [matchId]: { id, text, tone } }));
+    setTimeout(() => setReceipts(r => (r[matchId]?.id === id ? { ...r, [matchId]: null } : r)), 1200);
+  };
 
   const load = useCallback(() => {
     setLoading(true);
@@ -79,14 +88,32 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
 
   // Background call only — no board reload. On success, the picked button
   // pulses briefly and the row's own state updates in place.
-  const pick = async (matchId, choice) => {
+  const pick = async (matchId, choice, wasNew) => {
     setBusyKey(`match:${matchId}`);
     setError("");
     try {
       const { prediction } = await api.placePrediction(matchId, choice);
       updateMatch(matchId, { myPrediction: toMyPrediction(prediction) });
       setPulse(`${matchId}:${choice}`);
-      setTimeout(() => setPulse(null), 350);
+      setTimeout(() => setPulse(null), 420);
+      if (wasNew && data?.stake) flashReceipt(matchId, `−${fmtCompact(data.stake)}`, "red");
+      onUserChanged?.();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const cancelPick = async (predictionId, matchId, choice) => {
+    setBusyKey(`match:${matchId}`);
+    setError("");
+    setClearing(`${matchId}:${choice}`);
+    setTimeout(() => setClearing(null), 340);
+    try {
+      const { refunded } = await api.cancelPrediction(predictionId);
+      updateMatch(matchId, { myPrediction: null });
+      flashReceipt(matchId, `+${fmtCompact(refunded ?? data?.stake ?? 0)}`, "green");
       onUserChanged?.();
     } catch (e) {
       setError(e.message);
@@ -101,6 +128,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     try {
       const { prediction } = await api.collectPrediction(predictionId);
       updateMatch(matchId, { myPrediction: toMyPrediction(prediction) });
+      flashReceipt(matchId, `+${fmtCompact(prediction.payout ?? 0)}`, "green");
       onUserChanged?.();
     } catch (e) {
       setError(e.message);
@@ -145,13 +173,22 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
         eyebrow={data ? t("pred.stakeEyebrow", { stake: fmtCompact(data.stake) }) : undefined}
         title={t("nav.predictions")}
         right={
-          <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
+          <div className="relative flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute", top: 0, bottom: 0, width: `${100 / TABS.length}%`,
+                left: `${TABS.findIndex(x => x.id === day) * (100 / TABS.length)}%`,
+                background: C.ink,
+                transition: "left .26s cubic-bezier(.22,1,.36,1)",
+              }}
+            />
             {TABS.map(tb => (
               <button
                 key={tb.id}
                 onClick={() => setDay(tb.id)}
-                className="px-4 py-2 text-xs font-bold uppercase tracking-wide"
-                style={{ background: day === tb.id ? C.ink : C.paper, color: day === tb.id ? C.chalk : C.ink, ...font }}
+                className="relative flex-1 text-center px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap"
+                style={{ color: day === tb.id ? C.chalk : C.ink, ...font }}
               >
                 {tb.label}
               </button>
@@ -161,7 +198,22 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
       />
 
       {error && <ErrorNote>{error}</ErrorNote>}
-      {loading && <Loader />}
+      {loading && (
+        <div className="flex flex-col gap-6">
+          <span className="sr-only" role="status" aria-live="polite">{t("common.loading")}</span>
+          {[0, 1].map(g => (
+            <Card key={g} style={{ padding: 0 }}>
+              <div className="flex items-center justify-between gap-4 px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }} aria-hidden="true">
+                <Skeleton w={160} h={13} />
+                <Skeleton w={90} h={13} />
+              </div>
+              <div className="flex flex-col gap-4 px-5 py-4">
+                <SkeletonMatchRow /><SkeletonMatchRow /><SkeletonMatchRow />
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {superbet && (superbet.me?.grantsRemaining ?? 0) > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{ background: "#F6E1DF", border: `1px solid ${C.red}33` }}>
@@ -172,30 +224,36 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
         </div>
       )}
 
-      {!loading && data && data.groups.length === 0 && (
-        <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("pred.noMatches")}</p></Card>
+      {!loading && data && (
+        <TabSwap k={day} className="flex flex-col gap-6">
+          {data.groups.length === 0 && (
+            <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("pred.noMatches")}</p></Card>
+          )}
+          {data.groups.map(g => (
+            <PredictionGroup
+              key={g.league.id}
+              group={g}
+              busyKey={busyKey}
+              pulse={pulse}
+              clearing={clearing}
+              receipts={receipts}
+              onPick={pick}
+              onCancelPick={cancelPick}
+              onCollectCash={collectCash}
+              onCollectToken={collectToken}
+              onOpenMatch={onOpenMatch}
+              onOpenClub={onOpenClub}
+              superbet={superbet}
+              onApplySuperbet={applySuperbet}
+            />
+          ))}
+        </TabSwap>
       )}
-
-      {!loading && data && data.groups.map(g => (
-        <PredictionGroup
-          key={g.league.id}
-          group={g}
-          busyKey={busyKey}
-          pulse={pulse}
-          onPick={pick}
-          onCollectCash={collectCash}
-          onCollectToken={collectToken}
-          onOpenMatch={onOpenMatch}
-          onOpenClub={onOpenClub}
-          superbet={superbet}
-          onApplySuperbet={applySuperbet}
-        />
-      ))}
     </div>
   );
 }
 
-function PredictionGroup({ group, busyKey, pulse, onPick, onCollectCash, onCollectToken, onOpenMatch, onOpenClub, superbet, onApplySuperbet }) {
+function PredictionGroup({ group, busyKey, pulse, clearing, receipts, onPick, onCancelPick, onCollectCash, onCollectToken, onOpenMatch, onOpenClub, superbet, onApplySuperbet }) {
   const { t } = useI18n();
   const { league, progress, reward, matches } = group;
   const Icon = isCupType(league.type) ? Trophy : Medal;
@@ -251,7 +309,10 @@ function PredictionGroup({ group, busyKey, pulse, onPick, onCollectCash, onColle
               match={m}
               busy={busyKey === `match:${m.id}` || busyKey === `collect:${m.myPrediction?.id}` || busyKey === `super:${m.id}`}
               pulse={pulse}
+              clearing={clearing}
+              receipt={receipts?.[m.id]}
               onPick={onPick}
+              onCancelPick={onCancelPick}
               onCollectCash={onCollectCash}
               onOpenMatch={onOpenMatch}
               onOpenClub={onOpenClub}
@@ -267,7 +328,7 @@ function PredictionGroup({ group, busyKey, pulse, onPick, onCollectCash, onColle
   );
 }
 
-function PredictionRow({ match, busy, pulse, onPick, onCollectCash, onOpenMatch, onOpenClub, superbetAvailable, superMult = 10, onApplySuperbet }) {
+function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancelPick, onCollectCash, onOpenMatch, onOpenClub, superbetAvailable, superMult = 10, onApplySuperbet }) {
   const { t } = useI18n();
   const home = normalizeTeam(match.homeTeam);
   const away = normalizeTeam(match.awayTeam);
@@ -377,11 +438,25 @@ function PredictionRow({ match, busy, pulse, onPick, onCollectCash, onOpenMatch,
             </span>
           </div>
         ) : (
-          <div className="flex items-center justify-center gap-1.5">
+          <div className="relative flex items-center justify-center gap-1.5">
+            {receipt && (
+              <span
+                key={receipt.id}
+                className="fl-anim-float-up"
+                style={{
+                  position: "absolute", top: -6, right: 0, fontSize: 11, fontWeight: 700, pointerEvents: "none",
+                  color: receipt.tone === "green" ? C.turf : C.red, ...mono,
+                }}
+              >
+                {receipt.text}
+              </span>
+            )}
             {["1", "X", "2"].map(choice => {
               const isMine = mine?.choice === choice;
-              const clickable = !match.locked && !busy && !isMine;
+              const removable = isMine && !played && !match.locked;
+              const clickable = !busy && !match.locked && (removable || !isMine);
               const pulsing = pulse === `${match.id}:${choice}`;
+              const clearingThis = clearing === `${match.id}:${choice}`;
               let bg = "#F3F4F1", color = C.slate, opacity = 1;
               if (isMine) {
                 if (played && mine.outcome === "WON") { bg = "#E4F1E9"; color = C.turf; }
@@ -394,15 +469,20 @@ function PredictionRow({ match, busy, pulse, onPick, onCollectCash, onOpenMatch,
                 <button
                   key={choice}
                   disabled={!clickable}
-                  onClick={() => clickable && onPick(match.id, choice)}
-                  className="w-8 h-8 rounded-md text-xs font-bold flex items-center justify-center disabled:cursor-not-allowed shrink-0"
+                  title={removable ? t("pred.removeBet") : undefined}
+                  onClick={() => {
+                    if (!clickable) return;
+                    if (removable) onCancelPick(mine.id, match.id, choice);
+                    else onPick(match.id, choice, !mine);
+                  }}
+                  className={`w-8 h-8 rounded-md text-xs font-bold flex items-center justify-center disabled:cursor-not-allowed shrink-0 group/chip ${pulsing ? "fl-anim-bet-place" : ""} ${clearingThis ? "fl-anim-bet-clear" : ""}`}
                   style={{
                     background: bg, color, opacity, ...font,
-                    transform: pulsing ? "scale(1.22)" : "scale(1)",
-                    transition: "transform 180ms ease-out, opacity 150ms ease-out",
+                    transition: "opacity 150ms ease-out, background 150ms ease-out",
                   }}
                 >
-                  {choice}
+                  <span className={removable ? "group-hover/chip:hidden" : ""}>{choice}</span>
+                  {removable && <span className="hidden group-hover/chip:inline">×</span>}
                 </button>
               );
             })}

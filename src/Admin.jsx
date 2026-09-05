@@ -7,7 +7,7 @@ import { api } from "./lib/api";
 import {
   C, font, mono, Badge, Pill, Dropdown, Card, SectionTitle, PrimaryButton, GhostButton,
   ErrorNote, SuccessNote, ConfirmModal, PrizeInfoHover, STATUS_LABEL, normalizeTeam, LogoPicker,
-  LeagueFlag, countryName, eventMeta, useCountdown, Loader,
+  LeagueFlag, countryName, eventMeta, useCountdown, Loader, Jersey,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
@@ -207,7 +207,7 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
             ]}
           />
         </div>
-        {!readiness && <span className="text-sm" style={{ color: C.slate, ...font }}>Se încarcă…</span>}
+        {!readiness && <Loader />}
         {readiness && readiness.leagues.length === 0 && (
           <p className="text-sm" style={{ color: C.slate, ...font }}>Niciun campionat activ în sezonul curent încă.</p>
         )}
@@ -332,10 +332,12 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
    ECHIPE
 --------------------------------------------------------- */
 function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
-  const [newTeam, setNewTeam] = useState({ name: "", city: "", colorHex: "#1F6F4A", logoUrl: "", leagueId: "" });
+  const [newTeam, setNewTeam] = useState({ name: "", city: "", colorHex: "#1F6F4A", colorHex2: "#FFFFFF", logoUrl: "", leagueId: "" });
   const [editingTeam, setEditingTeam] = useState(null);
   const [editName, setEditName] = useState("");
   const [editLogo, setEditLogo] = useState("");
+  const [editColor1, setEditColor1] = useState("#1F6F4A");
+  const [editColor2, setEditColor2] = useState("#FFFFFF");
   const [toDeleteTeam, setToDeleteTeam] = useState(null);
 
   const createTeam = async () => {
@@ -343,7 +345,7 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
     if (!newTeam.name.trim()) return;
     try {
       await api.createTeam({ ...newTeam, logoUrl: newTeam.logoUrl || undefined, leagueId: newTeam.leagueId || undefined });
-      setNewTeam({ name: "", city: "", colorHex: "#1F6F4A", logoUrl: "", leagueId: "" });
+      setNewTeam({ name: "", city: "", colorHex: "#1F6F4A", colorHex2: "#FFFFFF", logoUrl: "", leagueId: "" });
       load();
       setMsg({ type: "ok", text: "Echipă creată." });
     } catch (e) { setMsg({ type: "err", text: e.message }); }
@@ -358,12 +360,18 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
     } catch (e) { setMsg({ type: "err", text: e.message }); }
   };
 
-  const startEditTeam = (t) => { setEditingTeam(t.id); setEditName(t.name); setEditLogo(t.logoUrl || ""); };
+  const startEditTeam = (t) => {
+    setEditingTeam(t.id);
+    setEditName(t.name);
+    setEditLogo(t.logoUrl || "");
+    setEditColor1(t.colorHex || "#1F6F4A");
+    setEditColor2(t.colorHex2 || "#FFFFFF");
+  };
 
   const saveTeamName = async (teamId) => {
     setMsg({});
     try {
-      await api.updateTeam(teamId, { name: editName, logoUrl: editLogo });
+      await api.updateTeam(teamId, { name: editName, logoUrl: editLogo, colorHex: editColor1, colorHex2: editColor2 });
       setEditingTeam(null);
       load();
       setMsg({ type: "ok", text: "Echipă actualizată." });
@@ -394,9 +402,14 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
         </div>
         <div className="grid md:grid-cols-4 gap-4 items-end">
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Culoare fundal</label>
-            <input type="color" value={newTeam.colorHex} onChange={e => setNewTeam(t => ({ ...t, colorHex: e.target.value }))}
-              className="w-full h-10 rounded-lg cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+            <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Culori tricou</label>
+            <div className="flex items-center gap-2">
+              <input type="color" value={newTeam.colorHex} onChange={e => setNewTeam(t => ({ ...t, colorHex: e.target.value }))}
+                title="Culoare 1" className="w-1/2 h-10 rounded-lg cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+              <input type="color" value={newTeam.colorHex2} onChange={e => setNewTeam(t => ({ ...t, colorHex2: e.target.value }))}
+                title="Culoare 2" className="w-1/2 h-10 rounded-lg cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+              <Jersey primary={newTeam.colorHex} secondary={newTeam.colorHex2} size={34} />
+            </div>
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Nume echipă</label>
@@ -442,6 +455,14 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
                           className="flex-1 px-2 py-1 rounded text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
                       </div>
                       <LogoPicker value={editLogo} onChange={setEditLogo} size={44} />
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>Tricou</span>
+                        <input type="color" value={editColor1} onChange={e => setEditColor1(e.target.value)}
+                          title="Culoare 1" className="w-10 h-8 rounded cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+                        <input type="color" value={editColor2} onChange={e => setEditColor2(e.target.value)}
+                          title="Culoare 2" className="w-10 h-8 rounded cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+                        <Jersey primary={editColor1} secondary={editColor2} size={30} />
+                      </div>
                       <div className="flex items-center gap-3">
                         <button onClick={() => saveTeamName(t.id)} className="text-xs font-bold uppercase" style={{ color: C.turf, ...font }}>Salvează</button>
                         <button onClick={() => setEditingTeam(null)} className="text-xs font-bold uppercase" style={{ color: C.slate, ...font }}>Anulează</button>
@@ -583,7 +604,7 @@ function GlobalSettingsTab() {
     finally { setSaving(false); }
   };
 
-  if (!settings) return <span className="text-sm" style={{ color: C.slate, ...font }}>Se încarcă…</span>;
+  if (!settings) return <Loader />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -662,7 +683,7 @@ function ArchiveTab() {
             />
           </div>
         )}
-        {loading && <span className="text-sm" style={{ color: C.slate, ...font }}>Se încarcă…</span>}
+        {loading && <Loader />}
         {!loading && seasons.length > 0 && archives.length === 0 && (
           <p className="text-sm" style={{ color: C.slate, ...font }}>Niciun rezultat arhivat pentru acest sezon.</p>
         )}

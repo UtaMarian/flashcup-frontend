@@ -8,7 +8,7 @@ import {
   MapPin, UserPlus, Target, Handshake, ArrowRightLeft, Vote,
   ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone,
   Sparkles, Clock, Inbox, FileText, Shield, Globe,
-  Gift, Ticket,
+  Gift, Ticket, Coins,
 } from "lucide-react";
 import { api, ApiError, getToken, setToken } from "./lib/api";
 import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "./lib/oauth";
@@ -19,20 +19,50 @@ import {
   C, font, mono, VALID_POSITIONS, POSITION_LABELS, POSITION_GROUPS, positionGroup, PositionBadge, orderSquad, RoleBadge, FormStrip,
   TRAIT_LIST, ATTRIBUTE_MAX, initials, normalizeTeam, fmtDate, fmtDateShort, STATUS_LABEL, ROLE_LABEL,
   Badge, Stat, Bar, Pill, Dropdown, Card, SectionTitle, PrimaryButton, GhostButton,
-  ErrorNote, SuccessNote, EnergyPill, ConfirmModal, PrizeInfoHover, dailyCashForLevel,
+  ErrorNote, SuccessNote, EnergyPill, ConfirmModal, ModalShell, PrizeInfoHover, dailyCashForLevel,
   fmtCompact, fmtExact, postFont,
   COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART,
-  CoverHeader, Tabs, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader,
+  CoverHeader, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader, Skeleton, SkeletonRows, SkeletonPost, SkeletonMatchRow,
   TeamLink, useCountdown, EVENT_META, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker,
+  Jersey, PitchFormation,
 } from "./ui.jsx";
-import Stadium, { PlayerMatches } from "./Stadium.jsx";
-import { ClubPage, PlayerProfilePage, TeamProfileView } from "./ProfilePages.jsx";
-import SocialPage from "./Social.jsx";
-import { ContactPage, LegalPage, FormsAdmin, ChangelogPage } from "./SupportPages.jsx";
 import { useI18n, LANGS } from "./i18n.jsx";
-import Predictions from "./Predictions.jsx";
-import AdminPanel from "./Admin.jsx";
-import Lineup from "./Lineup.jsx";
+import { useCountUp, DUR, EASE, useReducedMotion } from "./lib/motion";
+import { DRILLS } from "./training/drills";
+import { attrTier, attrTierRatio, prestigeTier } from "./training/xpMath";
+
+/* Drill card photos — dropped into src/img_training/ by the user; the page
+   still builds and runs (gradient placeholder) while the folder is empty. */
+const DRILL_IMG_FILES = import.meta.glob("./img_training/*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
+function drillImg(id) {
+  const hit = Object.entries(DRILL_IMG_FILES).find(
+    ([p]) => p.split("/").pop().replace(/\.[^.]+$/, "") === id
+  );
+  return hit ? hit[1] : null;
+}
+const DRILL_ICON = { speed: Zap, technique: Sparkles, passing: Handshake, physical: Dumbbell, defense: ShieldCheck, attack: Target };
+
+// Code-split: these are secondary screens (not the auth/dashboard critical
+// path), so most users shouldn't pay for their bundle weight on every load.
+// Named exports need the `.then(m => ({ default: m.X }))` shape since
+// React.lazy only resolves a module's `default`.
+const Stadium = React.lazy(() => import("./Stadium.jsx"));
+const PlayerMatches = React.lazy(() => import("./Stadium.jsx").then(m => ({ default: m.PlayerMatches })));
+const ClubPage = React.lazy(() => import("./ProfilePages.jsx").then(m => ({ default: m.ClubPage })));
+const PlayerProfilePage = React.lazy(() => import("./ProfilePages.jsx").then(m => ({ default: m.PlayerProfilePage })));
+const TrophyCase = React.lazy(() => import("./ProfilePages.jsx").then(m => ({ default: m.TrophyCase })));
+const SeasonHistoryTable = React.lazy(() => import("./ProfilePages.jsx").then(m => ({ default: m.SeasonHistoryTable })));
+const SocialPage = React.lazy(() => import("./Social.jsx"));
+const ContactPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.ContactPage })));
+const LegalPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.LegalPage })));
+const FormsAdmin = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.FormsAdmin })));
+const ChangelogPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.ChangelogPage })));
+const Predictions = React.lazy(() => import("./Predictions.jsx"));
+const AdminPanel = React.lazy(() => import("./Admin.jsx"));
+const Lineup = React.lazy(() => import("./Lineup.jsx"));
+// Level-up celebration (gsap + canvas-confetti) — off the critical path,
+// only pulled in the first time a training session crosses a level.
+const LevelUpBurst = React.lazy(() => import("./training/LevelUpBurst.jsx"));
 
 /* ---------------------------------------------------------
    AUTH SCREEN — wired to POST /api/auth/login & /register
@@ -225,9 +255,6 @@ function AuthScreen({ onAuthed }) {
               <button onClick={() => { setMode("forgot"); setError(""); }} className="text-xs text-center" style={{ color: C.amber, ...font }}>
                 {t("auth.forgotLink")}
               </button>
-              <p className="text-xs text-center" style={{ color: C.mist, ...font }}>
-                {t("auth.seedLabel")} <b>Administrator@flashumi.cloud</b> / <b>Fl@shumicl0ud</b>
-              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
@@ -678,15 +705,18 @@ function OnboardingProfile({ user, onDone, onLogout }) {
 /* ---------------------------------------------------------
    SHELL (sidebar + topbar)
 --------------------------------------------------------- */
-/** One resource readout inside the topbar wallet cluster. `gain` (a
- *  { amount, key } object) briefly floats a "+N" above the readout and pops
- *  the icon whenever the resource is collected (predictions, rewards, gift…).
- *  The "+N" is rendered fixed-position (anchored to the icon's rect) so the
- *  wallet cluster's `overflow-hidden` can't clip it. */
-function WalletStat({ cell, value, title, onClick, active, gain }) {
+/** One resource readout inside the topbar wallet cluster. `value` is the raw
+ *  number — it rolls up/down with a count animation on change. `gain` (a
+ *  { amount, key } object) briefly floats a "+N" (or red "−N" for a spend)
+ *  above the readout and pops the icon whenever the resource changes
+ *  (predictions, rewards, gift, shop purchases, level-up…). The "+N" is
+ *  rendered fixed-position (anchored to the icon's rect) so the wallet
+ *  cluster's `overflow-hidden` can't clip it. */
+function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, gain }) {
   const Tag = onClick ? "button" : "div";
   const iconRef = useRef(null);
   const [pos, setPos] = useState(null);
+  const animatedValue = useCountUp(value, { duration: DUR.slow });
   useEffect(() => {
     if (!gain || !iconRef.current) { setPos(null); return; }
     const r = iconRef.current.getBoundingClientRect();
@@ -694,6 +724,7 @@ function WalletStat({ cell, value, title, onClick, active, gain }) {
     const t = setTimeout(() => setPos(null), 1500);
     return () => clearTimeout(t);
   }, [gain?.key]);
+  const isLoss = gain && gain.amount < 0;
   return (
     <Tag
       onClick={onClick}
@@ -701,17 +732,17 @@ function WalletStat({ cell, value, title, onClick, active, gain }) {
       className="relative flex items-center gap-1.5 px-2.5 md:px-3 py-2 transition-colors"
       style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent" }}
     >
-      <span ref={iconRef} className={`inline-flex ${gain ? "fl-anim-coin" : ""}`}>
+      <span ref={iconRef} className={`inline-flex ${gain && !isLoss ? "fl-anim-coin" : ""}`}>
         <ResourceIcon cell={cell} size={cell.wide ? 17 : 19} />
       </span>
-      <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>{value}</span>
+      <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>{format(Math.round(animatedValue))}</span>
       {gain && pos && (
         <span
           key={gain.key}
           className="fl-anim-rise pointer-events-none fixed text-xs font-bold tabular-nums whitespace-nowrap"
-          style={{ left: pos.left, top: pos.top, transform: "translate(-50%,-100%)", zIndex: 60, color: C.amber, textShadow: "0 1px 4px rgba(0,0,0,0.6)", ...mono }}
+          style={{ left: pos.left, top: pos.top, transform: "translate(-50%,-100%)", zIndex: 60, color: isLoss ? "#E88B7D" : C.amber, textShadow: "0 1px 4px rgba(0,0,0,0.6)", ...mono }}
         >
-          +{fmtCompact(gain.amount)}
+          {isLoss ? "−" : "+"}{fmtCompact(Math.abs(gain.amount))}
         </span>
       )}
     </Tag>
@@ -733,24 +764,29 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
   const giftReady = Date.now() >= giftAvailableAt;
   const giftCd = useCountdown(giftReady ? null : new Date(giftAvailableAt).toISOString());
 
-  // Flash a "+N" over the cash / tokens readouts when they're collected
-  // (predictions, rewards, daily gift, level-up, shop refunds…). Any increase
-  // in the top-level user.cash / user.tokens triggers it; spending doesn't.
-  const prevWallet = useRef({ cash: user.cash, tokens: user.tokens });
-  const [walletGain, setWalletGain] = useState({ cash: null, tokens: null });
+  const lvl = progression?.level ?? user.level;
+
+  // Flash a "+N"/"−N" over the cash / tokens / level readouts whenever they
+  // change (predictions, rewards, daily gift, shop purchases & refunds,
+  // level-up…). Both increases and decreases trigger it, so spending is as
+  // visible as collecting.
+  const prevWallet = useRef({ cash: user.cash, tokens: user.tokens, level: lvl });
+  const [walletGain, setWalletGain] = useState({ cash: null, tokens: null, level: null });
   useEffect(() => {
     const prev = prevWallet.current;
     const next = {};
-    if (user.cash > prev.cash) next.cash = { amount: user.cash - prev.cash, key: Date.now() };
-    if (user.tokens > prev.tokens) next.tokens = { amount: user.tokens - prev.tokens, key: Date.now() + 1 };
-    prevWallet.current = { cash: user.cash, tokens: user.tokens };
-    if (!next.cash && !next.tokens) return;
+    if (user.cash !== prev.cash) next.cash = { amount: user.cash - prev.cash, key: Date.now() };
+    if (user.tokens !== prev.tokens) next.tokens = { amount: user.tokens - prev.tokens, key: Date.now() + 1 };
+    if (lvl !== prev.level) next.level = { amount: lvl - prev.level, key: Date.now() + 2 };
+    prevWallet.current = { cash: user.cash, tokens: user.tokens, level: lvl };
+    if (!next.cash && !next.tokens && !next.level) return;
     setWalletGain(g => ({ ...g, ...next }));
     const timers = [];
     if (next.cash) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, cash: null })), 1600));
     if (next.tokens) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, tokens: null })), 1600));
+    if (next.level) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, level: null })), 1600));
     return () => timers.forEach(clearTimeout);
-  }, [user.cash, user.tokens]);
+  }, [user.cash, user.tokens, lvl]);
 
   const navByRole = {
     player: [
@@ -798,10 +834,12 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
     chat: t("page.chat"),
   };
   const pageLabel = items.find(i => i.id === page)?.label || PAGE_LABELS[page] || "";
-  const lvl = progression?.level ?? user.level;
 
   // Close the mobile drawer on navigation, and lock body scroll while it's open.
   useEffect(() => { setNavOpen(false); }, [page]);
+  // Land at the top of the new page instead of wherever the previous one left
+  // the scroll position (e.g. jumping from a long Competitions table).
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
   useEffect(() => {
     if (!navOpen) return;
     const prev = document.body.style.overflow;
@@ -960,11 +998,11 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
               className="flex items-center rounded-xl overflow-hidden shrink-0"
               style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
             >
-              <WalletStat cell={RESOURCE_ICON.CASH} value={fmtCompact(user.cash)} title={`Bani: ${fmtExact(user.cash)} — apasă pentru Magazin`} onClick={() => setPage("shop")} active={page === "shop"} gain={walletGain.cash} />
+              <WalletStat cell={RESOURCE_ICON.CASH} value={user.cash} title={`Bani: ${fmtExact(user.cash)} — apasă pentru Magazin`} onClick={() => setPage("shop")} active={page === "shop"} gain={walletGain.cash} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
-              <WalletStat cell={RESOURCE_ICON.TOKENS} value={fmtCompact(user.tokens)} title={`Tokens: ${fmtExact(user.tokens)}`} gain={walletGain.tokens} />
+              <WalletStat cell={RESOURCE_ICON.TOKENS} value={user.tokens} title={`Tokens: ${fmtExact(user.tokens)}`} gain={walletGain.tokens} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
-              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} title={`Nivel jucător: ${lvl}`} />
+              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <EnergyPill energy={user.energy} lastEnergyRegenAt={user.lastEnergyRegenAt} tone="dark" bare />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
@@ -1101,7 +1139,7 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-6 md:py-8" >
           <EventsBanner page={page} />
-          {children}
+          <div key={page} className="fl-anim-page">{children}</div>
         </main>
       </div>
     </div>
@@ -1186,7 +1224,9 @@ function TrophyBanner({ post }) {
         backgroundSize: "cover", backgroundPosition: "center",
       }}
     >
-      <img src={meta.image} alt={t(`trophy.${type}.label`)} className="w-20 h-20 rounded-lg object-cover shrink-0" style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }} />
+      <div className="fl-trophy fl-trophy-glow shrink-0">
+        <img src={meta.image} alt={t(`trophy.${type}.label`)} className="fl-anim-trophy-in fl-trophy-float w-20 h-20 rounded-lg object-cover" style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }} />
+      </div>
       <div className="min-w-0">
         <div className="text-[11px] uppercase tracking-widest font-bold mb-1" style={{ color: C.amber, ...font }}>{t("feed.trophyWon")} · {t(`trophy.${type}.label`)}</div>
         <div className="text-base font-bold" style={{ color: C.chalk, ...font }}>{post.text}</div>
@@ -1351,8 +1391,8 @@ function RewardChip({ cell, value, suffix }) {
 function LevelUpModal({ reward, onClose }) {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: "rgba(11,20,32,0.7)" }} onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: C.ink }} onClick={e => e.stopPropagation()}>
+    <ModalShell onClose={onClose}>
+      <div className="w-full max-w-sm rounded-2xl overflow-hidden fl-anim-pop" style={{ background: C.ink }} onClick={e => e.stopPropagation()}>
         <div className="relative" style={{ height: 200, backgroundImage: `linear-gradient(180deg, rgba(11,20,32,0.05), rgba(11,20,32,0.92)), url(${LEVELUP_ART})`, backgroundSize: "cover", backgroundPosition: "center" }}>
           <div className="absolute bottom-3 left-0 right-0 text-center">
             <div className="text-[11px] uppercase tracking-[0.3em] font-bold" style={{ color: C.amber, ...font }}>{t("lvlup.eyebrow")}</div>
@@ -1368,7 +1408,7 @@ function LevelUpModal({ reward, onClose }) {
           <button onClick={onClose} className="w-full py-2.5 rounded-lg text-sm font-bold uppercase tracking-wide" style={{ background: C.amber, color: C.ink, ...font }}>{t("lvlup.continue")}</button>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -1527,7 +1567,7 @@ function RewardsPanel({ onUserChanged, onOpenMatch, onOpenClub }) {
       <div className="flex flex-col gap-3">
         {seasonRewards.map(r => (
           <div key={r.id} className="rounded-xl p-4 flex gap-3" style={{ background: "linear-gradient(135deg, #2A2410, #0B1420)", border: `1px solid ${C.amber}` }}>
-            <MvpLigaTrophy tier={r.rank} width={52} />
+            <span className="fl-trophy-float shrink-0 inline-flex"><MvpLigaTrophy tier={r.rank} width={52} /></span>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-bold uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("rw.mvpInfluence")} · {t("podium.n", { n: r.rank })}</span>
               <div className="text-sm font-semibold mb-2 truncate" style={{ color: C.chalk, ...font }}>{r.leagueName} · {t("dash.season", { n: r.seasonNumber })}</div>
@@ -1739,7 +1779,12 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
             </div>
           </Card>
 
-          {loading && <Loader />}
+          {loading && (
+            <div className="flex flex-col gap-4">
+              <span className="sr-only" role="status" aria-live="polite">{t("common.loading")}</span>
+              <SkeletonPost /><SkeletonPost /><SkeletonPost />
+            </div>
+          )}
           {!loading && items.length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("dash.noActivity")}</span>}
 
           {items.map(it => {
@@ -1803,70 +1848,341 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
 
 /* ---------------------------------------------------------
    TRAINING — wired to POST /api/players/me/train
---------------------------------------------------------- */
-function Training({ user, progression, onUpdate }) {
-  const { t } = useI18n();
-  const [busyKey, setBusyKey] = useState(null);
-  const [error, setError] = useState("");
 
-  const trainOne = async (key) => {
-    setError(""); setBusyKey(key);
-    try {
-      const { user: u, progression: p } = await api.train(key);
-      onUpdate(u, p);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusyKey(null);
-    }
-  };
+   Same logic as before: a serialized queue keeps the API calls
+   in order (energy / XP stay correct) while every card reacts on
+   its own. The only motion is the bar/number growth after a
+   session; "Sesiune rapidă" turns even that off (instant). A
+   crossed level still fires <LevelUpBurst> (unless fast mode).
+--------------------------------------------------------- */
+const TRAIN_ENERGY_COST = 10;
+const TRAIN_XP_GAIN = 80;
+const DAILY_KEY = "fl_trainDaily";
+const DAILY_TARGET = 5;
+
+const TIER_DARK = "#0C1A26";
+const PANEL_DARK = { background: "radial-gradient(150% 100% at 50% -10%, #12283A 0%, #0A1826 55%, #08131F 100%)" };
+
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+function readDailyCount() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DAILY_KEY) || "{}");
+    return raw.date === todayKey() ? (raw.count || 0) : 0;
+  } catch { return 0; }
+}
+function writeDailyCount(n) {
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify({ date: todayKey(), count: Math.max(0, n) })); } catch { /* ignore */ }
+}
+
+/** Segmented energy meter (10 blocks), matching the reference mock. */
+function EnergyMeter({ energy, accent }) {
+  const blocks = Array.from({ length: 10 });
+  return (
+    <div className="flex gap-1">
+      {blocks.map((_, i) => {
+        const fill = Math.max(0, Math.min(1, energy / 10 - i));
+        return (
+          <div key={i} className="relative h-6 flex-1 overflow-hidden rounded-[3px]" style={{ background: "rgba(255,255,255,0.06)" }}>
+            <div className="absolute inset-y-0 left-0 rounded-[3px]" style={{ width: `${fill * 100}%`, background: energy < 20 ? C.red : accent }} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Circular XP ring around the level number. */
+function LevelRing({ level, ratio }) {
+  const R = 34;
+  const CIRC = 2 * Math.PI * R;
+  return (
+    <div className="relative h-24 w-24 shrink-0">
+      <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90">
+        <circle cx="40" cy="40" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+        <circle
+          cx="40" cy="40" r={R} fill="none" stroke={C.amber} strokeWidth="6" strokeLinecap="round"
+          strokeDasharray={CIRC}
+          strokeDashoffset={CIRC * (1 - ratio)}
+          style={{ transition: `stroke-dashoffset ${DUR.slow}ms ${EASE.out}` }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center text-3xl font-bold" style={{ color: C.chalk, ...mono }}>
+        {level}
+      </div>
+    </div>
+  );
+}
+
+/** One drill card — photo banner + live attribute stat. The number/bar move
+    optimistically the moment you click (parent applies a pending delta); this
+    card just reacts to `value` changing and never blocks on the request. */
+function DrillCard({ drill, value, energy, busy, error, onTrain }) {
+  const { t } = useI18n();
+  const animatedValue = useCountUp(value, { duration: DUR.slow });
+  const prevValueRef = useRef(value);
+  const [gainKey, setGainKey] = useState(null);
+  const [shakeNonce, setShakeNonce] = useState(0);
+  const atMax = value >= ATTRIBUTE_MAX;
+  const accent = drill.accentColor;
+  const Icon = DRILL_ICON[drill.id] || Dumbbell;
+  const img = drillImg(drill.id);
+  const tierPct = attrTierRatio(value, ATTRIBUTE_MAX) * 100;
+
+  useEffect(() => {
+    if (value > prevValueRef.current) setGainKey(Date.now());
+    prevValueRef.current = value;
+  }, [value]);
+  useEffect(() => {
+    if (!gainKey) return;
+    const tm = setTimeout(() => setGainKey(null), 1100);
+    return () => clearTimeout(tm);
+  }, [gainKey]);
+  useEffect(() => {
+    if (error) setShakeNonce(n => n + 1);
+  }, [error]);
+
+  const disabled = energy < TRAIN_ENERGY_COST || atMax;
+  const status = atMax ? t("train.status.max") : value < 40 ? t("train.status.raw") : t("train.status.growing");
 
   return (
-    <div className="flex flex-col gap-8">
-      <SectionTitle eyebrow={t("train.eyebrow")} title={t("nav.training")} />
-
-      {error && <ErrorNote>{error}</ErrorNote>}
-
-      <div className="grid md:grid-cols-3 gap-6">
-        <Card>
-          <Stat label={t("train.generalLevel")} value={progression?.level ?? user.level} accent />
-          <div className="mt-4">
-            <div className="flex justify-between text-xs mb-1" style={{ ...font, color: C.slate }}><span>XP</span><span style={mono}>{progression?.xpIntoLevel ?? 0} / {progression?.xpForNextLevel ?? "—"}</span></div>
-            <Bar value={progression?.xpIntoLevel ?? 0} max={progression?.xpForNextLevel || 1} color={C.amber} />
-          </div>
-        </Card>
-        <Card>
-          <Stat label={t("dash.energy")} value={`${user.energy}/100`} />
-          <div className="mt-4"><Bar value={user.energy} color={user.energy < 20 ? C.red : C.turf} /></div>
-          <p className="text-[11px] mt-2" style={{ color: C.slate, ...font }}>{t("train.costNote")}</p>
-        </Card>
-        <Card style={{ background: C.ink }}>
-          <div className="text-xs uppercase tracking-widest mb-1" style={{ color: C.mist, ...font }}>{t("train.tip")}</div>
-          <p className="text-sm" style={{ color: C.chalk, ...font }}>{t("train.tipBody")}</p>
-        </Card>
+    <div
+      key={shakeNonce}
+      className={`fl-ts-card relative flex flex-col overflow-hidden rounded-xl ${error ? "fl-anim-shake" : ""} ${gainKey ? "fl-anim-ts-glow" : ""}`}
+      style={{ background: TIER_DARK, border: `1px solid ${accent}33`, "--glow": accent }}
+    >
+      {/* photo banner */}
+      <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16 / 9", background: `linear-gradient(150deg, ${accent}44, ${accent}11 60%, ${TIER_DARK})` }}>
+        {img && <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" />}
+        <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${TIER_DARK} 2%, transparent 60%)` }} />
+        <div className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full" style={{ background: accent, color: "#0A1826" }}>
+          <Icon size={16} />
+        </div>
+        <div className="absolute right-2.5 top-2.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide" style={{ background: "rgba(8,19,31,0.7)", color: accent, ...font }}>
+          {status}
+        </div>
       </div>
 
-      <Card>
-        <SectionTitle title={t("train.attributes")} />
-        <div className="flex flex-col gap-5">
-          {TRAIT_LIST.map(tr => (
-            <div key={tr.key} className="flex items-center gap-4">
-              <div className="w-24 shrink-0 text-sm font-bold" style={{ color: C.ink, ...font }}>{t(`attr.${tr.key}`)}</div>
-              <div className="flex-1"><Bar value={user[tr.field]} max={ATTRIBUTE_MAX} color={C.turf} height={10} /></div>
-              <div className="w-14 text-right text-sm font-bold" style={mono}>{user[tr.field]}</div>
-              <button
-                onClick={() => trainOne(tr.key)}
-                disabled={busyKey !== null || user.energy < 10 || user[tr.field] >= ATTRIBUTE_MAX}
-                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-opacity disabled:opacity-30"
-                style={{ background: C.amberDeep, color: C.chalk }}
-                title={t("train.trainAction")}
-              >
-                <Plus size={16} />
-              </button>
+      {/* stat block */}
+      <div className="flex flex-col gap-2.5 p-4 pt-3">
+        <div className="flex items-end justify-between">
+          <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t(`attr.${drill.traitKey}`)}</span>
+          <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.35)", ...mono }}>T{attrTier(value)}</span>
+        </div>
+        <div className="relative text-4xl font-bold leading-none" style={{ color: C.chalk, fontVariantNumeric: "tabular-nums", ...mono }}>
+          {Math.round(animatedValue)}
+          {gainKey && (
+            <span key={gainKey} className="fl-anim-rise pointer-events-none absolute -top-1 left-full ml-2 text-base font-bold" style={{ color: accent, ...mono }}>
+              +1
+            </span>
+          )}
+        </div>
+
+        <div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${tierPct}%`, background: accent, transition: `width ${DUR.slow}ms ${EASE.out}` }}
+            />
+          </div>
+          <div className="mt-1 flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.4)", ...mono }}>
+            <span>{value} / {ATTRIBUTE_MAX}</span>
+            <span>+1 · {TRAIN_ENERGY_COST} EN</span>
+          </div>
+        </div>
+
+        <button
+          onClick={onTrain}
+          disabled={disabled}
+          className="relative mt-1 flex h-9 items-center justify-center gap-2 overflow-hidden rounded-lg text-[11px] font-bold uppercase tracking-wide transition-opacity disabled:opacity-30 active:scale-[0.98]"
+          style={{ background: atMax ? C.turf : accent, color: "#0A1826", ...font }}
+        >
+          {busy && (
+            <span className="fl-anim-charge pointer-events-none absolute inset-y-0 left-0 w-1/2" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)" }} />
+          )}
+          {busy ? <RefreshCw size={13} className="animate-spin" /> : atMax ? <Check size={13} /> : <Play size={12} />}
+          {atMax ? t("train.status.max") : t("train.trainAction")}
+        </button>
+
+        {error && <div className="text-[11px]" style={{ color: "#F5A9A0", ...font }}>{error}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Training({ user, progression, onUpdate, onNavigate }) {
+  const { t } = useI18n();
+  const [rowErrors, setRowErrors] = useState({});
+  const [levelUp, setLevelUp] = useState(null);       // { level, accent }
+  const [daily, setDaily] = useState(readDailyCount);
+  const [pendingCount, setPendingCount] = useState({}); // field -> in-flight optimistic +1s
+  const queueRef = useRef([]);
+  const runningRef = useRef(false);
+  const beforeLevelRef = useRef({});                  // key -> level before the queued call (level-up detection)
+
+  const lvl = progression?.level ?? user.level;
+  const levelRef = useRef(lvl);
+  useEffect(() => { levelRef.current = lvl; }, [lvl]);
+
+  const applyPending = useCallback((field, delta) => {
+    setPendingCount(prev => {
+      const n = { ...prev };
+      n[field] = Math.max(0, (n[field] || 0) + delta);
+      if (!n[field]) delete n[field];
+      return n;
+    });
+  }, []);
+
+  // Optimistic view — every value on the page reflects the clicks already made,
+  // before the server has confirmed them. The server stays the source of truth
+  // and reconciles on each response (or reverts the delta on error).
+  const pendingTotal = Object.values(pendingCount).reduce((a, b) => a + b, 0);
+  const dispValue = (field) => Math.min(ATTRIBUTE_MAX, (user[field] || 0) + (pendingCount[field] || 0));
+  const dispEnergy = Math.max(0, user.energy - TRAIN_ENERGY_COST * pendingTotal);
+  const xpInto = progression?.xpIntoLevel ?? 0;
+  const xpNext = progression?.xpForNextLevel ?? null;
+  const dispXpInto = xpNext ? Math.min(xpNext, xpInto + TRAIN_XP_GAIN * pendingTotal) : xpInto;
+  const dispRatio = xpNext ? Math.min(1, dispXpInto / xpNext) : 1;
+  const avg = Math.round(DRILLS.reduce((s, d) => s + dispValue(d.field), 0) / DRILLS.length);
+  let weak = null;
+  for (const d of DRILLS) {
+    const v = dispValue(d.field);
+    if (!weak || v < weak.value) weak = { drill: d, value: v };
+  }
+  const tierName = t(`train.tier${prestigeTier(lvl)}`);
+
+  // The queue keeps the API calls serialized (so the server applies them in
+  // order) — but the click handler never awaits it, so the UI is never blocked.
+  const processQueue = useCallback(async () => {
+    if (runningRef.current) return;
+    runningRef.current = true;
+    while (queueRef.current.length) {
+      const { key, field } = queueRef.current.shift();
+      const before = beforeLevelRef.current[key];
+      try {
+        const { user: u, progression: p } = await api.train(key);
+        onUpdate(u, p);                 // server truth replaces the optimistic value…
+        applyPending(field, -1);        // …and the matching pending +1 is retired
+        setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
+        if (p && before != null && p.level > before) {
+          const d = DRILLS.find(x => x.traitKey === key);
+          setLevelUp(prev => prev || { level: p.level, accent: d ? d.accentColor : C.amber });
+        }
+      } catch (e) {
+        applyPending(field, -1);        // revert the optimistic bump
+        setDaily(prev => { const n = Math.max(0, prev - 1); writeDailyCount(n); return n; });
+        setRowErrors(prev => ({ ...prev, [key]: e.message }));
+      }
+    }
+    runningRef.current = false;
+  }, [onUpdate, applyPending]);
+
+  const trainOne = useCallback((drill) => {
+    const { field, traitKey: key } = drill;
+    if ((user[field] || 0) + (pendingCount[field] || 0) >= ATTRIBUTE_MAX) return;
+    if (dispEnergy < TRAIN_ENERGY_COST) return;
+    setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
+    beforeLevelRef.current[key] = levelRef.current;
+    applyPending(field, +1);                                   // visuals happen now…
+    setDaily(prev => { const n = prev + 1; writeDailyCount(n); return n; });
+    queueRef.current.push({ key, field });
+    processQueue();                                            // …request goes out after
+  }, [user, pendingCount, dispEnergy, applyPending, processQueue]);
+
+  const lowEnergy = dispEnergy < TRAIN_ENERGY_COST;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SectionTitle eyebrow={t("train.eyebrow")} title={t("nav.training")} />
+
+      <div className="rounded-2xl p-5 sm:p-7" style={PANEL_DARK}>
+        {/* header row */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="flex items-center gap-4 rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+            <LevelRing level={lvl} ratio={dispRatio} />
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.generalLevel")}</div>
+              <div className="text-lg font-bold uppercase" style={{ color: C.chalk, ...font }}>{tierName}</div>
+              <div className="text-xs" style={{ color: "rgba(255,255,255,0.5)", ...mono }}>{dispXpInto} / {xpNext ?? "—"} XP</div>
+              {xpNext != null && (
+                <div className="mt-0.5 text-[11px] font-bold" style={{ color: C.amber, ...font }}>
+                  {t("train.xpToNext").replace("{n}", String(Math.max(0, xpNext - dispXpInto)))}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+            <div className="mb-2 flex items-baseline justify-between">
+              <span className="text-[10px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("dash.energy")}</span>
+              <span className="text-xl font-bold" style={{ color: C.chalk, fontVariantNumeric: "tabular-nums", ...mono }}>{dispEnergy}<span className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>/100</span></span>
+            </div>
+            <EnergyMeter energy={dispEnergy} accent={C.turf} />
+            <p className="mt-2 text-[11px]" style={{ color: "rgba(255,255,255,0.45)", ...font }}>{t("train.costNote")}</p>
+          </div>
+
+          <div className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${C.amber}33` }}>
+            <div className="text-[10px] uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("train.coachTip")}</div>
+            <p className="mt-1 text-sm leading-snug" style={{ color: "rgba(255,255,255,0.8)", ...font }}>{t("train.tipBody")}</p>
+            {weak && (
+              <div className="mt-2 text-[11px] font-bold" style={{ color: weak.drill.accentColor, ...font }}>
+                {t("train.priority").replace("{a}", t(`attr.${weak.drill.traitKey}`)).replace("{v}", String(weak.value))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* daily objective */}
+        <div className="mt-4 flex items-center gap-4 rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+          <span className="text-[10px] uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("train.dailyGoal")}</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <div className="h-full rounded-full" style={{ width: `${Math.min(100, (daily / DAILY_TARGET) * 100)}%`, background: `linear-gradient(90deg, ${C.amber}, ${C.amberDeep})`, transition: `width ${DUR.slow}ms ${EASE.out}` }} />
+          </div>
+          <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)", ...mono }}>
+            {Math.min(daily, DAILY_TARGET)} / {DAILY_TARGET} {t("train.drillsShort")}
+          </span>
+        </div>
+
+        {/* drills */}
+        <div className="mb-4 mt-7 flex items-end justify-between">
+          <h3 className="text-xl font-bold uppercase" style={{ color: C.chalk, ...font, letterSpacing: 0.5 }}>{t("train.drillsTitle")}</h3>
+          <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.avgOverall")} {avg}</span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {DRILLS.map(drill => (
+            <DrillCard
+              key={drill.id}
+              drill={drill}
+              value={dispValue(drill.field)}
+              energy={dispEnergy}
+              busy={(pendingCount[drill.field] || 0) > 0}
+              error={rowErrors[drill.traitKey]}
+              onTrain={() => trainOne(drill)}
+            />
           ))}
         </div>
-      </Card>
+
+        {lowEnergy && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3" style={{ background: "rgba(196,72,60,0.12)", border: `1px solid ${C.red}44` }}>
+            <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)", ...font }}>{t("train.costNote")}</p>
+            {onNavigate && (
+              <button onClick={() => onNavigate("shop")} className="text-xs font-bold uppercase" style={{ color: C.amber, ...font }}>
+                {t("page.shop")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {levelUp && (
+        <React.Suspense fallback={null}>
+          <LevelUpBurst
+            level={levelUp.level}
+            accent={levelUp.accent}
+            labels={{ levelUp: t("train.levelUp") }}
+            onDone={() => setLevelUp(null)}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }
@@ -2245,25 +2561,195 @@ function Shop({ user, onUpdate, onNavigate }) {
 }
 
 /* ---------------------------------------------------------
-   TEAM / SQUAD — real squad from GET /api/teams/:id
+   ECHIPA MEA — read-only view styled after the Manager screen:
+   pitch with the saved Prim 11, squad table (goals / assists /
+   matches / level / activity), tactics. No editing controls.
+   Reads straight from the `team` payload (GET /api/teams/:id,
+   which already carries players + lineup + kit colours).
 --------------------------------------------------------- */
-function TeamSquad({ team, loading, onOpenPlayer }) {
+function tacLabel(t, kind, val) {
+  if (!val) return "—";
+  const key = `tac.${kind}.${val}`;
+  const out = t(key);
+  return out === key ? val : out;
+}
+
+function MyTeamView({ team, loading, onOpenPlayer }) {
   const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const busy = loading || !team;
+  const [tab, setTab] = useState("echipa");
+  const [profile, setProfile] = useState(null);
 
   useEffect(() => {
-    if (!team?.id) { setData(null); return; }
-    setData(null); setError("");
-    api.getTeamProfile(team.id).then(setData).catch(e => setError(e.message));
-  }, [team?.id]);
+    if (!team?.id) { setProfile(null); return; }
+    if (tab === "echipa" || profile) return;
+    api.getTeamProfile(team.id).then(setProfile).catch(() => {});
+  }, [tab, team?.id, profile]);
 
-  if (loading) return <Loader />;
-  if (!team) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("squad.noTeam")}</p></Card>;
-  if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
-  if (!data) return <Loader />;
+  if (!loading && !team) {
+    return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("squad.noTeam")}</p></Card>;
+  }
 
-  return <TeamProfileView data={data} onOpenPlayer={onOpenPlayer} />;
+  const players = team?.players || [];
+  const lineup = team?.lineup || null;
+  const { starters, bench } = orderSquad(players, lineup);
+  const totalLevel = players.reduce((s, p) => s + (p.level || 0), 0);
+  const badgeTeam = team ? normalizeTeam(team) : null;
+
+  const iconTh = (Icon, label) => (
+    <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }} title={label}>
+      <span className="inline-flex items-center justify-center"><Icon size={14} color={C.amberDeep} /></span>
+    </th>
+  );
+
+  const groupHeader = (label, count) => (
+    <tr key={`h-${label}`} style={{ background: "#F7F8F6" }}>
+      <td colSpan={7} className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
+        {label} <span style={{ color: C.mist }}>· {count}</span>
+      </td>
+    </tr>
+  );
+
+  const row = (p, idx) => (
+    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}`, background: idx % 2 ? "#FAF9F4" : C.paper }} className="hover:bg-black/[0.015]">
+      <td className="px-4 py-2.5 font-semibold">
+        <button onClick={() => onOpenPlayer?.(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
+          <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
+        </button>
+      </td>
+      <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
+      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals ?? 0}</td>
+      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists ?? 0}</td>
+      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches ?? 0}</td>
+      <td className="px-3 py-2.5 text-center">
+        <span className="inline-flex items-center gap-1 justify-center" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span>
+      </td>
+      <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
+    </tr>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      {busy ? (
+        <Card><Skeleton w={240} h={26} /><div className="mt-3"><Skeleton w={150} h={12} /></div></Card>
+      ) : (
+        <CoverHeader
+          image={COVERS.echipa}
+          eyebrow={team.league?.name || t("dash.noLeague")}
+          title={team.name}
+          right={<Badge team={badgeTeam} size={56} />}
+        >
+          <IconStat dark iconCell={RESOURCE_ICON.LEVEL} label={t("vs.totalLevel")} value={totalLevel} />
+          <IconStat dark icon={Users} label={t("dash.players")} value={players.length} />
+          <IconStat dark iconCell={RESOURCE_ICON.CASH} label={t("pp.clubBudget")} value={fmtCompact(team.budget ?? 0)} />
+        </CoverHeader>
+      )}
+
+      {!busy && (
+        <Tabs
+          tabs={[
+            { id: "echipa", label: t("mt.tabTeam") },
+            { id: "trofee", label: t("pp.tabTrophies") },
+            { id: "istoric", label: t("pp.tabSeasons") },
+          ]}
+          active={tab}
+          onChange={setTab}
+        />
+      )}
+
+      <TabSwap k={busy ? "loading" : tab} className="flex flex-col gap-6">
+      {tab === "trofee" && (
+        <Card>
+          <SectionTitle eyebrow={t("pp.trophyEyebrow")} title={t("pp.tabTrophies")} />
+          {profile
+            ? <React.Suspense fallback={<SkeletonRows rows={4} />}><TrophyCase trophies={profile.trophies || []} /></React.Suspense>
+            : <SkeletonRows rows={4} />}
+        </Card>
+      )}
+
+      {tab === "istoric" && (
+        <Card>
+          <SectionTitle title={t("pp.seasonHistory")} />
+          {profile
+            ? <React.Suspense fallback={<SkeletonRows rows={4} />}><SeasonHistoryTable seasonRecords={profile.seasonRecords || []} /></React.Suspense>
+            : <SkeletonRows rows={4} />}
+        </Card>
+      )}
+
+      {(busy || tab === "echipa") && (
+      <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
+        <Card style={{ padding: 0 }}>
+          <div className="px-5 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
+            <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("mt.lotTitle")}</h3>
+            {!busy && <span className="text-xs" style={{ color: C.slate, ...font }}>{t("mt.playersCount", { n: players.length })}</span>}
+          </div>
+          {busy ? (
+            <div className="p-5">
+              <SkeletonRows rows={9} cols={[{ w: "32%" }, { w: "9%" }, { w: "7%" }, { w: "7%" }, { w: "7%" }, { w: "20%" }, { w: "9%" }]} />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr style={{ borderBottom: `1px solid ${C.line}` }}>
+                    <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
+                    <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
+                    {iconTh(Target, t("trf.thGoals"))}
+                    {iconTh(Handshake, t("trf.thAssists"))}
+                    {iconTh(Swords, t("trf.thMatches"))}
+                    <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
+                    {iconTh(Clock, t("mt.thActive"))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    starters.length > 0 && groupHeader(t("mt.starters"), starters.length),
+                    ...starters.map((p, i) => row(p, i)),
+                    bench.length > 0 && groupHeader(starters.length ? t("mt.bench") : t("mt.squadNoXI"), bench.length),
+                    ...bench.map((p, i) => row(p, i)),
+                  ]}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <h3 className="font-bold uppercase text-sm mb-3" style={{ color: C.ink, ...font }}>{t("mt.prim11Title")}</h3>
+          <PitchFormation
+            lineup={lineup}
+            squad={players}
+            primary={team?.color || C.turf}
+            secondary={team?.color2 || "#FFFFFF"}
+            loading={busy}
+          />
+          <div className="mt-4">
+            <h4 className="text-xs uppercase tracking-widest mb-2" style={{ color: C.slate, ...font }}>{t("lu.tactics")}</h4>
+            {busy ? (
+              <div className="grid grid-cols-3 gap-2"><Skeleton h={46} /><Skeleton h={46} /><Skeleton h={46} /></div>
+            ) : lineup && lineup.style ? (
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  [t("tac.lblStyle"), tacLabel(t, "style", lineup.style)],
+                  [t("tac.lblMarking"), tacLabel(t, "mark", lineup.marking)],
+                  [t("tac.lblPressing"), tacLabel(t, "press", lineup.pressing)],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-md px-2 py-2 text-center" style={{ background: "#14181C" }}>
+                    <div className="text-[9px] uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.55)", ...font }}>{k}</div>
+                    <div className="text-xs font-bold mt-0.5" style={{ color: "#fff", ...font }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm" style={{ color: C.slate, ...font }}>{t("mt.noTactics")}</p>
+            )}
+          </div>
+        </Card>
+      </div>
+      )}
+      </TabSwap>
+    </div>
+  );
 }
 
 /* ---------------------------------------------------------
@@ -2424,6 +2910,7 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
 
   useEffect(() => {
     if (!leagueId || tab !== "liga") return;
+    setStandings(null); // show the skeleton while this league's table loads
     api.getStandings(leagueId).then(({ standings }) => setStandings(standings)).catch(() => setStandings([]));
     api.getLeagueMatches(leagueId).then(({ matches }) => setMatches(matches)).catch(() => setMatches([]));
   }, [leagueId, tab]);
@@ -2475,6 +2962,7 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
 
       {!isGlobalComp && <Tabs tabs={tabs} active={tab} onChange={setTab} />}
 
+      <TabSwap k={isGlobalComp ? `g:${selectedId}` : tab} className="flex flex-col gap-6">
       {ligaLeagues.length === 0 && !isGlobalComp && <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.noChampionship")}</p></Card>}
 
       {tab === "liga" && activeLeague && (
@@ -2513,7 +3001,25 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
                 </tr>
               </thead>
               <tbody>
-                {(standings || []).map((row, i) => {
+                {standings === null && Array.from({ length: 8 }, (_, i) => (
+                  <tr key={`sk-${i}`} style={{ borderTop: `1px solid ${C.line}` }} aria-hidden="true">
+                    <td className="px-4 py-2.5"><Skeleton w={16} h={11} /></td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <Skeleton w={22} h={22} rounded={999} />
+                        <Skeleton w="60%" h={11} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5"><Skeleton w={80} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={24} h={11} /></td>
+                    <td className="px-4 py-2.5"><Skeleton w={24} h={11} /></td>
+                  </tr>
+                ))}
+                {standings !== null && standings.map((row, i) => {
                   const championsEnd = activeLeague.qualifyChampionsSlots;
                   const internationalEnd = championsEnd + activeLeague.qualifyInternationalSlots;
                   const rowBg = i < championsEnd ? "#F3FAF6" : i < internationalEnd ? "#FCEED2" : "transparent";
@@ -2584,7 +3090,7 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
                         <img
                           src={TROPHY_META[cupLeague.type].image}
                           alt={t(`trophy.${cupLeague.type}.label`)}
-                          className="h-16 w-auto object-contain"
+                          className="h-16 w-auto object-contain fl-anim-trophy-in fl-trophy-float"
                           style={{ filter: "drop-shadow(0 4px 10px rgba(11,20,32,0.28))" }}
                           title={t("comp.trophyTitle", { name: cupLeague.name })}
                         />
@@ -2656,6 +3162,7 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
       )}
 
       {!isGlobalComp && tab === "clasamentEchipe" && <GlobalTeamInfluenceBoard onOpenClub={onOpenClub} />}
+      </TabSwap>
     </div>
   );
 }
@@ -3041,8 +3548,8 @@ function MatchSimulation({ team, isAdmin, onOpenMatch, onOpenClub }) {
               </div>
               {expanded === m.id && matchDetail && (
                 <div className="px-4 pb-3 pt-1 flex flex-col gap-1.5" style={{ borderTop: `1px solid ${C.line}` }}>
-                  {matchDetail.events.length === 0 && <span className="text-xs" style={{ color: C.slate }}>{t("mm.noEvents")}</span>}
-                  {matchDetail.events.map(e => (
+                  {matchDetail.events.filter(e => e.type === "GOAL").length === 0 && <span className="text-xs" style={{ color: C.slate }}>{t("mm.noEvents")}</span>}
+                  {matchDetail.events.filter(e => e.type === "GOAL").map(e => (
                     <div key={e.id} className="flex items-center gap-2 text-xs" style={{ color: C.ink, ...font }}>
                       <Swords size={12} color={e.teamId === m.homeTeamId ? C.turf : C.red} />
                       <span style={mono}>{e.minute}'</span>
@@ -3574,6 +4081,61 @@ function TransfersPanel({ team, onChanged, onOpenPlayer, onOpenClub }) {
 }
 
 /* ---------------------------------------------------------
+   MANAGER — kit colours (two colours, shown on player jerseys)
+--------------------------------------------------------- */
+function TeamColorsCard({ team, onChanged }) {
+  const { t } = useI18n();
+  const [c1, setC1] = useState(team?.color || C.turf);
+  const [c2, setC2] = useState(team?.color2 || "#FFFFFF");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState(false);
+
+  useEffect(() => {
+    setC1(team?.color || C.turf);
+    setC2(team?.color2 || "#FFFFFF");
+  }, [team?.color, team?.color2]);
+
+  const dirty = c1 !== (team?.color || C.turf) || c2 !== (team?.color2 || "#FFFFFF");
+
+  const save = async () => {
+    setBusy(true); setError(""); setOk(false);
+    try {
+      await api.updateTeamColors({ colorHex: c1, colorHex2: c2 });
+      setOk(true);
+      setTimeout(() => setOk(false), 2500);
+      onChanged?.();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-5">
+        <Jersey primary={c1} secondary={c2} size={54} />
+        <div className="flex-1 min-w-[220px]">
+          <h3 className="font-bold uppercase text-sm mb-3" style={{ color: C.ink, ...font }}>{t("mt.teamColors")}</h3>
+          <div className="flex flex-wrap gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("mt.colorPrimary")}</span>
+              <input type="color" value={c1} onChange={e => setC1(e.target.value)}
+                className="w-16 h-10 rounded-lg cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("mt.colorSecondary")}</span>
+              <input type="color" value={c2} onChange={e => setC2(e.target.value)}
+                className="w-16 h-10 rounded-lg cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+            </label>
+          </div>
+        </div>
+        <PrimaryButton onClick={save} disabled={busy || !dirty}>{busy ? t("lu.saving") : t("mt.saveColors")}</PrimaryButton>
+      </div>
+      {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
+      {ok && <div className="mt-3"><SuccessNote>{t("mt.colorsSaved")}</SuccessNote></div>}
+    </Card>
+  );
+}
+
+/* ---------------------------------------------------------
    MANAGER — GESTIONARE ECHIPĂ
 --------------------------------------------------------- */
 function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
@@ -3605,6 +4167,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
       <Tabs tabs={[{ id: "echipa", label: t("mt.tabTeam") }, { id: "transferuri", label: t("mt.tabTransfers") }]} active={tab} onChange={setTab} />
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      <TabSwap k={tab} className="flex flex-col gap-6">
       {tab === "transferuri" && <TransfersPanel team={team} onChanged={onChanged} onOpenPlayer={onOpenPlayer} onOpenClub={onOpenClub} />}
 
       {tab === "echipa" && toRemove && (
@@ -3622,6 +4185,8 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
           </div>
         </Card>
       )}
+
+      {tab === "echipa" && <TeamColorsCard team={team} onChanged={onChanged} />}
 
       {tab === "echipa" && (
       <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
@@ -3686,9 +4251,12 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
           </div>
         </Card>
 
-        <Lineup team={team} />
+        <React.Suspense fallback={<Loader />}>
+          <Lineup team={team} />
+        </React.Suspense>
       </div>
       )}
+      </TabSwap>
     </div>
   );
 }
@@ -3904,9 +4472,14 @@ function UsersAdmin() {
                 </td>
               </tr>
             ))}
-            {loading && (
-              <tr><td colSpan={11} className="px-5 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("ua.loading")}</td></tr>
-            )}
+            {loading && Array.from({ length: 6 }, (_, i) => (
+              <tr key={`sk-${i}`} style={{ borderBottom: `1px solid ${C.line}` }} aria-hidden="true">
+                {Array.from({ length: 11 }, (_, ci) => (
+                  <td key={ci} className="px-5 py-3"><Skeleton h={12} /></td>
+                ))}
+              </tr>
+            ))}
+            {loading && <tr className="sr-only" role="status" aria-live="polite"><td>{t("ua.loading")}</td></tr>}
             {!loading && users.length === 0 && (
               <tr><td colSpan={11} className="px-5 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("ua.noUsers")}</td></tr>
             )}
@@ -4075,70 +4648,177 @@ function DashboardEvents({ setPage }) {
   );
 }
 
+// One prize card on the reel — a resource icon + its amount (or "nothing").
+// Falls back to parsing the label ("+150 bani", "+25 energie", "+1 token")
+// so the reel still reads right even if the API hasn't sent the amounts yet.
+const CARD_W = 96;
+function prizeCell(p) {
+  let cash = p.cash || 0, tokens = p.tokens || 0, energy = p.energy || 0;
+  if (!cash && !tokens && !energy && p.label) {
+    const num = parseInt((p.label.match(/\d+/) || [0])[0], 10) || 0;
+    if (/ban/i.test(p.label)) cash = num;
+    else if (/energ/i.test(p.label)) energy = num;
+    else if (/token/i.test(p.label)) tokens = num;
+  }
+  if (cash > 0) return { kind: "cash", cell: RESOURCE_ICON.CASH, amount: cash, tint: "#F6E7C8" };
+  if (tokens > 0) return { kind: "tokens", cell: RESOURCE_ICON.TOKENS, amount: tokens, tint: "#E2ECF6" };
+  if (energy > 0) return { kind: "energy", cell: RESOURCE_ICON.ENERGY, amount: energy, tint: "#E4F1E9" };
+  return { kind: "none", cell: null, amount: null, tint: "#2A323A" };
+}
+function ReelCard({ p, highlight }) {
+  const { kind, cell, amount, tint } = prizeCell(p);
+  return (
+    <div
+      className={`shrink-0 flex flex-col items-center justify-center gap-1 ${highlight ? "fl-anim-win-flash" : ""}`}
+      style={{
+        width: CARD_W, height: "100%", borderRight: "1px solid rgba(255,255,255,0.08)",
+        background: highlight ? "rgba(242,169,59,0.16)" : "transparent",
+        borderRadius: highlight ? 10 : 0,
+      }}
+    >
+      <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: tint }}>
+        {kind === "cash" ? <Coins size={20} color="#B4881F" strokeWidth={2.4} />
+          : kind === "tokens" ? <Ticket size={20} color="#2E74C9" strokeWidth={2.4} />
+          : kind === "energy" ? <Zap size={20} color="#1F6F4A" strokeWidth={2.4} fill="#1F6F4A" />
+          : <X size={18} color="#8FA097" strokeWidth={2.6} />}
+      </div>
+      <span className="text-xs font-bold" style={{ color: amount == null ? "rgba(255,255,255,0.45)" : "#fff", ...mono }}>
+        {amount == null ? "—" : `+${amount}`}
+      </span>
+    </div>
+  );
+}
+
 function RewardWheel({ event, onUserChanged, onReload }) {
   const { t } = useI18n();
+  const reduced = useReducedMotion();
   const me = event.me || {};
   const prizes = me.prizes || [];
   const n = Math.max(1, prizes.length);
-  const [angle, setAngle] = useState(0);
-  const [spinning, setSpinning] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
   const cd = useCountdown(me.canSpin ? null : me.nextSpinAt);
 
+  const wrapRef = useRef(null);
+  const [w, setW] = useState(360);
+  const [offset, setOffset] = useState(0);
+  const [anim, setAnim] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [landedAt, setLandedAt] = useState(null); // strip index of the winning card
+  const [confetti, setConfetti] = useState(false);
+  const [error, setError] = useState("");
+
+  React.useLayoutEffect(() => {
+    const measure = () => { if (wrapRef.current) setW(wrapRef.current.clientWidth); };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const LOOPS = 20;
+  const TARGET_COPY = 12;
+  const strip = prizes.length ? Array.from({ length: LOOPS }, () => prizes).flat() : [];
+
+  const destFor = (idx) => (TARGET_COPY * n + idx) * CARD_W + CARD_W / 2 - w / 2;
+
   const spin = async () => {
-    setError(""); setResult(null); setSpinning(true);
+    if (!prizes.length) return;
+    setError(""); setResult(null); setLandedAt(null); setConfetti(false); setSpinning(true);
     try {
       const res = await api.spinWheel(event.id);
       const idx = res.prize.prizeIndex ?? 0;
-      const seg = 360 / n;
-      const target = 360 * 5 + (360 - (idx * seg + seg / 2));
-      setAngle(a => a - (a % 360) + target);
-      setTimeout(() => {
-        setResult(res.prize);
+      const dest = destFor(idx);
+      const finish = () => {
         setSpinning(false);
+        setResult(res.prize);
+        setLandedAt(TARGET_COPY * n + idx);
+        setConfetti(true);
+        setTimeout(() => setConfetti(false), 900);
         onUserChanged?.();
         onReload?.();
-      }, 3200);
+      };
+      if (reduced) {
+        setAnim(false);
+        setOffset(dest);
+        finish();
+        return;
+      }
+      const cycles = 6;
+      const from = dest - cycles * n * CARD_W;
+      setAnim(false);
+      setOffset(from);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setAnim(true);
+          setOffset(dest);
+        });
+      });
+      setTimeout(finish, 4000);
     } catch (e) {
       setError(e.message);
       setSpinning(false);
     }
   };
 
-  const bg = `conic-gradient(${prizes.map((p, i) => {
-    const from = (i * 100 / n).toFixed(2);
-    const to = ((i + 1) * 100 / n).toFixed(2);
-    return `${i % 2 ? "#F2A93B" : "#1F6F4A"} ${from}% ${to}%`;
-  }).join(", ")})`;
-
   return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="relative" style={{ width: 208, height: 208 }}>
-        <div style={{ position: "absolute", top: -4, left: "50%", marginLeft: -8, width: 0, height: 0, borderLeft: "8px solid transparent", borderRight: "8px solid transparent", borderTop: `16px solid ${C.ink}`, zIndex: 2 }} />
-        <div style={{
-          width: 208, height: 208, borderRadius: "50%", background: prizes.length ? bg : "#EDEEEB",
-          border: `4px solid ${C.ink}`,
-          transform: `rotate(${angle}deg)`,
-          transition: spinning ? "transform 3s cubic-bezier(0.15,0.85,0.2,1)" : "none",
-        }} />
+    <div className="flex flex-col items-center gap-4 w-full">
+      <div
+        ref={wrapRef}
+        className="fl-reel-mask relative w-full"
+        style={{ maxWidth: 420, height: 108, borderRadius: 14, overflow: "hidden", background: "#14181c", border: `2px solid ${C.ink}`, "--reel-edge": "#14181c" }}
+      >
+        {/* centre marker */}
+        <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, marginLeft: -1, background: C.amber, zIndex: 4, boxShadow: "0 0 10px rgba(242,169,59,0.9)" }} />
+        <div style={{ position: "absolute", left: "50%", top: 2, marginLeft: -7, width: 0, height: 0, borderLeft: "7px solid transparent", borderRight: "7px solid transparent", borderTop: `10px solid ${C.amber}`, zIndex: 5 }} />
+        <div style={{ position: "absolute", left: "50%", bottom: 2, marginLeft: -7, width: 0, height: 0, borderLeft: "7px solid transparent", borderRight: "7px solid transparent", borderBottom: `10px solid ${C.amber}`, zIndex: 5 }} />
+
+        {/* reel strip */}
+        {strip.length > 0 ? (
+          <div
+            className="absolute top-0 flex"
+            style={{
+              height: "100%", left: 0,
+              transform: `translateX(${-offset}px)`,
+              transition: anim ? "transform 3.8s cubic-bezier(.12,.62,.14,1)" : "none",
+              willChange: "transform",
+            }}
+          >
+            {strip.map((p, i) => <ReelCard key={i} p={p} highlight={landedAt === i} />)}
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center text-xs" style={{ color: "rgba(255,255,255,0.5)", ...font }}>—</div>
+        )}
+
+        {/* win confetti */}
+        {confetti && (
+          <div className="absolute inset-0 pointer-events-none z-[6] flex items-center justify-center">
+            {Array.from({ length: 16 }).map((_, i) => {
+              const ang = (i / 16) * Math.PI * 2;
+              const dist = 46 + (i % 4) * 14;
+              return (
+                <span
+                  key={i}
+                  className="fl-anim-burst absolute"
+                  style={{
+                    width: 6, height: 6, borderRadius: 1,
+                    background: i % 3 === 0 ? C.amber : i % 3 === 1 ? C.turf : "#fff",
+                    "--tx": `${Math.cos(ang) * dist}px`, "--ty": `${Math.sin(ang) * dist}px`,
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
       </div>
+
       {error && <ErrorNote>{error}</ErrorNote>}
       {result && (
-        <div className="text-sm font-bold px-3 py-1.5 rounded-lg" style={{ background: "#E4F1E9", color: C.turf, ...font }}>
+        <div className="fl-anim-pop text-sm font-bold px-3 py-1.5 rounded-lg" style={{ background: "#E4F1E9", color: C.turf, ...font }}>
           {t("ev.won", { label: result.label })}
         </div>
       )}
-      <PrimaryButton onClick={spin} disabled={spinning || !me.canSpin}>
+      <PrimaryButton onClick={spin} disabled={spinning || !me.canSpin || !prizes.length}>
         {spinning ? t("ev.spinning") : me.canSpin ? t("ev.spinWheel") : t("ev.availableIn", { t: cd.label })}
       </PrimaryButton>
-      {prizes.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {prizes.map((p, i) => (
-            <span key={i} className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: "#F1F3F0", color: C.slate, ...font }}>{p.label}</span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -4344,40 +5024,42 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
 
   return (
     <Shell role={role} page={shellPage} setPage={setPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
-      {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} />}
-      {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} />}
-      {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
-      {page === "team" && <TeamSquad team={team} loading={teamLoading} onOpenPlayer={openPlayer} />}
-      {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
-      {page === "match" && (isAdmin
-        ? <MatchSimulation team={team} isAdmin={isAdmin} onOpenMatch={openStadium} onOpenClub={openClub} />
-        : <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />)}
-      {page === "events"  && <EventsPage user={user} onUserChanged={refreshMe} setPage={setPage} />}
-      {page === "predictions"  && <Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />}
-      {page === "stadium" && stadiumMatchId && (
-        <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onOpenClub={openClub} />
-      )}
-      {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} />}
-      {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} />}
-      {(page === "chat" || page === "friends") && (
-        <SocialPage
-          me={user}
-          entry={page}
-          peerId={chatPeerId}
-          onOpenPlayer={openPlayer}
-          onOpenClub={openClub}
-          onActivity={refreshUnread}
-        />
-      )}
-      {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
-      {page === "users" && role === "admin" && <UsersAdmin />}
-      {page === "forms" && role === "admin" && <FormsAdmin />}
-      {page === "admin" && role === "admin" && <AdminPanel />}
-      {page === "profile" && <Profile user={user} team={team} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
-      {page === "contact" && <ContactPage user={user} onDone={() => setPage("dashboard")} />}
-      {page === "privacy" && <LegalPage kind="privacy" />}
-      {page === "terms" && <LegalPage kind="terms" />}
-      {page === "updates" && <ChangelogPage />}
+      <React.Suspense fallback={<Loader />}>
+        {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} />}
+        {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={setPage} />}
+        {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
+        {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} />}
+        {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
+        {page === "match" && (isAdmin
+          ? <MatchSimulation team={team} isAdmin={isAdmin} onOpenMatch={openStadium} onOpenClub={openClub} />
+          : <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />)}
+        {page === "events"  && <EventsPage user={user} onUserChanged={refreshMe} setPage={setPage} />}
+        {page === "predictions"  && <Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />}
+        {page === "stadium" && stadiumMatchId && (
+          <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onOpenClub={openClub} />
+        )}
+        {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} />}
+        {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} />}
+        {(page === "chat" || page === "friends") && (
+          <SocialPage
+            me={user}
+            entry={page}
+            peerId={chatPeerId}
+            onOpenPlayer={openPlayer}
+            onOpenClub={openClub}
+            onActivity={refreshUnread}
+          />
+        )}
+        {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
+        {page === "users" && role === "admin" && <UsersAdmin />}
+        {page === "forms" && role === "admin" && <FormsAdmin />}
+        {page === "admin" && role === "admin" && <AdminPanel />}
+        {page === "profile" && <Profile user={user} team={team} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
+        {page === "contact" && <ContactPage user={user} onDone={() => setPage("dashboard")} />}
+        {page === "privacy" && <LegalPage kind="privacy" />}
+        {page === "terms" && <LegalPage kind="terms" />}
+        {page === "updates" && <ChangelogPage />}
+      </React.Suspense>
 
       {showTutorial && <OnboardingTutorial onDone={finishTutorial} />}
       {showMgrNotice && (

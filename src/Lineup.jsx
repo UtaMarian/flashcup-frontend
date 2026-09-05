@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Shirt, AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { api } from "./lib/api";
 import {
-  C, font, mono, positionGroup, PositionBadge, positionColor,
+  C, font, mono, PositionBadge,
   Card, Pill, Dropdown, PrimaryButton, ErrorNote, SuccessNote,
   FORMATIONS, TACTIC_STYLE_LABELS, TACTIC_MARKING_LABELS, TACTIC_PRESSING_LABELS, Loader,
+  Jersey, PitchMarkings,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
@@ -116,12 +117,13 @@ export default function Lineup({ team }) {
 
       <div className="flex flex-col gap-6">
         <div
-          className="relative w-full rounded-xl flex flex-col-reverse justify-around py-4"
-          style={{ background: `linear-gradient(180deg, ${C.pitch}, ${C.pitchDeep})`, aspectRatio: "16/12" }}
+          className="relative w-full flex flex-col-reverse justify-around py-4 overflow-hidden"
+          style={{ background: "#6aa63c", border: "1px solid #4e8a2c", borderRadius: 8, aspectRatio: "4/5" }}
         >
-          <div className="absolute inset-0 opacity-20 pointer-events-none rounded-xl overflow-hidden" style={{ border: "2px solid #fff", margin: 16 }} />
+          <div className="absolute inset-0 pointer-events-none" style={{ background: "repeating-linear-gradient(180deg,#6fab40 0 9%,#649f39 9% 18%)" }} />
+          <PitchMarkings />
           {rows.map((row, ri) => (
-            <div key={ri} className="relative flex justify-center gap-4 flex-wrap px-4">
+            <div key={ri} className="relative z-10 flex justify-center gap-4 flex-wrap px-4">
               {row.map(({ slotIndex, position }) => (
                 <SlotTile
                   key={slotIndex}
@@ -129,6 +131,7 @@ export default function Lineup({ team }) {
                   position={position}
                   player={slots[slotIndex]?.playerId ? playerById[slots[slotIndex].playerId] : null}
                   teamColor={team.color}
+                  teamColor2={team.color2}
                   open={openSlot === slotIndex}
                   openUpward={ri < rows.length / 2}
                   onToggle={() => setOpenSlot(o => o === slotIndex ? null : slotIndex)}
@@ -177,7 +180,7 @@ function TacticRow({ label, value, options, onChange }) {
   );
 }
 
-function SlotTile({ slotIndex, position, player, teamColor, open, openUpward, onToggle, onClear, candidates, onAssign }) {
+function SlotTile({ slotIndex, position, player, teamColor, teamColor2, open, openUpward, onToggle, onClear, candidates, onAssign }) {
   const { t } = useI18n();
   const mismatched = player && player.position !== position;
   const sorted = [...candidates].sort((a, b) => {
@@ -187,13 +190,10 @@ function SlotTile({ slotIndex, position, player, teamColor, open, openUpward, on
   });
 
   return (
-    <div className="relative flex flex-col items-center gap-1">
+    <div className="relative flex flex-col items-center gap-1" style={{ width: 84 }}>
       <button onClick={onToggle} className="relative flex flex-col items-center gap-0.5">
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center"
-          style={{ background: player ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.06)", border: `1.5px dashed ${player ? "transparent" : "rgba(255,255,255,0.3)"}` }}
-        >
-          <Shirt size={20} color={player ? positionColor(position).bg : "rgba(255,255,255,0.4)"} strokeWidth={2.2} />
+        <div className="flex items-center justify-center" style={{ opacity: player ? 1 : 0.45 }}>
+          <Jersey primary={teamColor || C.turf} secondary={teamColor2 || "#FFFFFF"} size={38} />
         </div>
         {mismatched && (
           <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center" style={{ background: C.amber }} title={t("lu.outOfPos")}>
@@ -202,7 +202,7 @@ function SlotTile({ slotIndex, position, player, teamColor, open, openUpward, on
         )}
         {player ? (
           <>
-            <span className="text-[10px] font-bold" style={{ color: C.chalk, ...font }}>{player.lastName}</span>
+            <span className="text-[10px] font-bold" style={{ color: C.chalk, textShadow: "0 1px 2px rgba(0,0,0,0.7)", ...font }}>{player.lastName}</span>
             <span className="flex items-center gap-0.5">
               <PositionBadge pos={position} size="xs" />
               {mismatched && <PositionBadge pos={player.position} size="xs" />}

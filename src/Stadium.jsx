@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  ChevronLeft, ChevronRight, Lock, Swords, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon,
+  ChevronLeft, ChevronRight, Lock, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon,
   ArrowRight, Sparkles, Megaphone, Users, Shirt, AlertTriangle, Sticker as StickerIcon,
   Clock, Zap,
 } from "lucide-react";
 import { api } from "./lib/api";
 import {
-  C, font, mono, Badge, Pill, Card, SectionTitle, PrimaryButton, GhostButton,
+  C, font, mono, Badge, Pill, Card, PrimaryButton, GhostButton,
   PositionBadge, positionColor,
   ErrorNote, SuccessNote, normalizeTeam, fmtDate, fmtDateShort, fmtTime,
-  CoverHeader, Tabs, COVERS, COMPETITION_META, ScoreBoxes,
+  CoverHeader, Tabs, TabSwap, COVERS, COMPETITION_META, ScoreBoxes,
   StickerSprite, STICKERS, FlagIcon, fmtCompact, RESOURCE_ICON, ResourceIcon,
-  FORMATIONS, Loader,
+  FORMATIONS, Loader, Skeleton, SkeletonMatchRow, GridCells, HOME_BLUE, AWAY_RED,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
+import { useReducedMotion } from "./lib/motion";
+import MatchDayLive from "./MatchDay.jsx";
 
 const OPEN_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // matches within 3 days are open
 
@@ -36,63 +38,6 @@ function offensivenessLabel(v, t) {
 /* ---------------------------------------------------------
    CHOREOGRAPHY GRID — shared render for editor + read-only cards
 --------------------------------------------------------- */
-function GridCells({ grid, cellSize = 20, onCellClick, fluid = false }) {
-  if (fluid) {
-    const rows = grid.length;
-    return (
-      <div
-        className="grid gap-[2px] w-full"
-        style={{ background: C.line, padding: 2, borderRadius: 6, gridTemplateColumns: "repeat(10, 1fr)", aspectRatio: `10 / ${rows}` }}
-      >
-        {grid.flatMap((row, ri) => row.map((cell, ci) => (
-          <div
-            key={`${ri}-${ci}`}
-            className="flex items-center justify-center relative overflow-hidden"
-            style={{
-              background: cell?.type === "color" ? cell.value : "#fff",
-              fontWeight: 800, color: C.ink, ...mono,
-              fontSize: "min(3.5cqw, 1.1rem)",
-              borderRadius: 1,
-            }}
-          >
-            {cell?.type === "sticker"
-              ? <StickerSprite sticker={cell.value} />
-              : (cell?.type === "letter" || cell?.type === "number") ? cell.value : ""}
-          </div>
-        )))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="inline-flex flex-col gap-[2px]" style={{ background: C.line, padding: 2, borderRadius: 4 }}>
-      {grid.map((row, ri) => (
-        <div key={ri} className="flex gap-[2px]">
-          {row.map((cell, ci) => (
-            <div
-              key={ci}
-              onClick={onCellClick ? () => onCellClick(ri, ci) : undefined}
-              className="flex items-center justify-center shrink-0 relative overflow-hidden"
-              style={{
-                width: cellSize, height: cellSize,
-                background: cell?.type === "color" ? cell.value : "#fff",
-                cursor: onCellClick ? "pointer" : "default",
-                fontSize: cellSize * 0.55, fontWeight: 800, lineHeight: 1,
-                color: C.ink, ...mono,
-                borderRadius: 2,
-              }}
-            >
-              {cell?.type === "sticker"
-                ? <StickerSprite sticker={cell.value} />
-                : (cell?.type === "letter" || cell?.type === "number") ? cell.value : ""}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function ChoreographyCard({ choreography, fresh }) {
   const { t } = useI18n();
   const grid = JSON.parse(choreography.cellsJson);
@@ -274,8 +219,6 @@ function TeamChoreographyColumn({ team, choreographies, canAdd, matchId, cash, t
    VERSUS PANEL — influence + squad-level face-off. Fixed blue
    (home) vs red (away) split, sized by each team's value.
 --------------------------------------------------------- */
-const HOME_BLUE = "#2E6BC6";
-const AWAY_RED = "#D2453B";
 
 function VersusBar({ label, home, away, fmt = fmtCompact }) {
   const total = (home + away) || 1;
@@ -560,6 +503,7 @@ function LineupsTab({ match, homeTeam, awayTeam }) {
 --------------------------------------------------------- */
 export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged, onOpenClub }) {
   const { t } = useI18n();
+  const reducedMotion = useReducedMotion();
   const [match, setMatch] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -585,7 +529,7 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
     } catch (e) { setError(e.message); } finally { setSimBusy(false); }
   };
 
-  if (loading) return <span className="text-sm" style={{ color: C.slate, ...font }}>{t("stad.loading")}</span>;
+  if (loading) return <Loader full label={t("stad.loading")} />;
   if (!match) return <ErrorNote>{error || t("stad.notFound")}</ErrorNote>;
 
   const homeTeam = normalizeTeam(match.homeTeam);
@@ -609,7 +553,12 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
   return (
     <div
       className="rounded-2xl p-4 md:p-6 flex flex-col gap-6"
-      style={{ background: "linear-gradient(180deg, #F4F7F2 0%, #E8EFE7 100%)", border: `1px solid ${C.line}` }}
+      style={{
+        background:
+          "repeating-linear-gradient(90deg, rgba(31,111,74,0.045) 0 56px, rgba(31,111,74,0.075) 56px 112px), " +
+          "linear-gradient(180deg, #F4F7F2 0%, #E8EFE7 100%)",
+        border: `1px solid ${C.line}`,
+      }}
     >
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase self-start" style={{ color: C.slate, ...font }}>
         <ChevronLeft size={16} /> {t("stad.back")}
@@ -617,56 +566,70 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      {/* Match header — the only spot carrying the stadium artwork. */}
-      <div className="relative rounded-xl overflow-hidden" style={{ boxShadow: "0 8px 24px rgba(11,20,32,0.18)" }}>
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `linear-gradient(180deg, rgba(11,20,32,0.72), rgba(11,20,32,0.82)), url(${COVERS.stadion})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        />
-        <div className="relative z-10 p-6">
-          <div className="flex items-center justify-center gap-8 py-2">
-            <button
-              onClick={() => homeTeam && onOpenClub?.(homeTeam.id)}
-              disabled={!homeTeam || !onOpenClub}
-              className="flex flex-col items-center gap-2 disabled:cursor-default"
-            >
-              <Badge team={homeTeam} size={56} />
-              <span className="font-bold text-sm text-center hover:underline" style={{ color: C.chalk, ...font }}>{homeTeam ? homeTeam.name : "TBD"}</span>
-            </button>
-            <div className="flex flex-col items-center gap-1">
-              <div className="text-4xl font-bold" style={{ ...mono, color: C.chalk }}>{played ? `${match.homeGoals} – ${match.awayGoals}` : "vs"}</div>
-              {match.penaltyScore && <span className="text-xs" style={{ color: "rgba(245,247,242,0.7)", ...font }}>pen. {match.penaltyScore}</span>}
-              <span className="text-xs" style={{ color: "rgba(245,247,242,0.7)", ...font }}>{fmtDate(match.scheduledAt)}</span>
-              <Pill tone={played ? "green" : locked ? "slate" : "amber"}>{played ? t("stad.badgePlayed") : locked ? t("stad.badgeLocked") : t("stad.badgeOpen")}</Pill>
-            </div>
-            <button
-              onClick={() => awayTeam && onOpenClub?.(awayTeam.id)}
-              disabled={!awayTeam || !onOpenClub}
-              className="flex flex-col items-center gap-2 disabled:cursor-default"
-            >
-              <Badge team={awayTeam} size={56} />
-              <span className="font-bold text-sm text-center hover:underline" style={{ color: C.chalk, ...font }}>{awayTeam ? awayTeam.name : "TBD"}</span>
-            </button>
-          </div>
-
-          {isAdmin && !played && match.homeTeamId && match.awayTeamId && (
-            <div className="mt-4 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.15)" }}>
-              <PrimaryButton onClick={simulate} disabled={simBusy}>{simBusy ? t("stad.simulating") : t("stad.simulateAdmin")}</PrimaryButton>
+      {/* Match header — pre-kickoff VS face-off, or the full Match Day Live
+          replay once the match has been played (see matchService.js: a
+          match resolves instantly at kickoff, so "played" already means
+          "fully known" — MatchDayLive scripts a replay of that result). */}
+      {!played ? (
+        <div className="relative rounded-xl overflow-hidden" style={{ boxShadow: "0 8px 24px rgba(11,20,32,0.18)" }}>
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage: `linear-gradient(180deg, rgba(11,20,32,0.72), rgba(11,20,32,0.82)), url(${COVERS.stadion})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          />
+          {!reducedMotion && (
+            <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+              <div className="fl-anim-drift absolute rounded-full" style={{ width: 300, height: 300, left: "-10%", top: "-30%", background: `radial-gradient(circle, ${HOME_BLUE}2E, transparent 70%)`, filter: "blur(28px)" }} />
+              <div className="fl-anim-drift absolute rounded-full" style={{ width: 300, height: 300, right: "-10%", top: "0%", background: `radial-gradient(circle, ${AWAY_RED}26, transparent 70%)`, filter: "blur(28px)", animationDelay: "-7s" }} />
             </div>
           )}
-        </div>
-      </div>
+          <div className="relative z-10 p-6">
+            <div className="flex items-center justify-center gap-8 py-2">
+              <button
+                onClick={() => homeTeam && onOpenClub?.(homeTeam.id)}
+                disabled={!homeTeam || !onOpenClub}
+                className="flex flex-col items-center gap-2 disabled:cursor-default"
+              >
+                <Badge team={homeTeam} size={56} />
+                <span className="font-bold text-sm text-center hover:underline" style={{ color: C.chalk, ...font }}>{homeTeam ? homeTeam.name : "TBD"}</span>
+              </button>
+              <div className="flex flex-col items-center gap-1">
+                <div className="text-4xl font-bold" style={{ ...mono, color: C.chalk }}>vs</div>
+                <span className="text-xs" style={{ color: "rgba(245,247,242,0.7)", ...font }}>{fmtDate(match.scheduledAt)}</span>
+                <Pill tone={locked ? "slate" : "amber"}>{locked ? t("stad.badgeLocked") : t("stad.badgeOpen")}</Pill>
+              </div>
+              <button
+                onClick={() => awayTeam && onOpenClub?.(awayTeam.id)}
+                disabled={!awayTeam || !onOpenClub}
+                className="flex flex-col items-center gap-2 disabled:cursor-default"
+              >
+                <Badge team={awayTeam} size={56} />
+                <span className="font-bold text-sm text-center hover:underline" style={{ color: C.chalk, ...font }}>{awayTeam ? awayTeam.name : "TBD"}</span>
+              </button>
+            </div>
 
-      <VersusPanel
-        homeTeam={homeTeam} awayTeam={awayTeam}
-        homeInfluence={match.homeInfluence} awayInfluence={match.awayInfluence}
-        homeLevel={match.homeTotalLevel} awayLevel={match.awayTotalLevel}
-        onOpenClub={onOpenClub}
-      />
+            {isAdmin && match.homeTeamId && match.awayTeamId && (
+              <div className="mt-4 pt-4" style={{ borderTop: "1px solid rgba(255,255,255,0.15)" }}>
+                <PrimaryButton onClick={simulate} disabled={simBusy}>{simBusy ? t("stad.simulating") : t("stad.simulateAdmin")}</PrimaryButton>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <MatchDayLive match={match} homeTeam={homeTeam} awayTeam={awayTeam} />
+      )}
+
+      {!played && (
+        <VersusPanel
+          homeTeam={homeTeam} awayTeam={awayTeam}
+          homeInfluence={match.homeInfluence} awayInfluence={match.awayInfluence}
+          homeLevel={match.homeTotalLevel} awayLevel={match.awayTotalLevel}
+          onOpenClub={onOpenClub}
+        />
+      )}
 
       {locked && !played && (
         <Card>
@@ -679,27 +642,9 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
         </Card>
       )}
 
-      {played && (
-        <Card>
-          <SectionTitle title={t("stad.matchStats")} />
-          <div className="flex flex-col gap-2">
-            {(match.events || []).length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("stad.noGoals")}</span>}
-            {(match.events || []).map(e => (
-              <div key={e.id} className="flex items-center gap-3 text-sm">
-                <span className="w-10" style={mono}>{e.minute}'</span>
-                <Swords size={14} color={e.teamId === match.homeTeamId ? C.turf : C.red} />
-                <span style={{ color: C.ink, ...font }}>
-                  {e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "?"}
-                  {e.assistBy && <span style={{ color: C.slate }}> ({t("stad.assistBy", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })})</span>}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
       <StadiumTabs tabs={tabs} active={tab} onChange={setTab} />
 
+      <TabSwap k={tab} className="flex flex-col gap-6">
       {tab === "coregrafii" && (
         <div className="grid md:grid-cols-2 gap-6">
           <TeamChoreographyColumn
@@ -716,6 +661,7 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
       {tab === "influenta" && <InfluenceAuthorsTab match={match} homeTeam={homeTeam} awayTeam={awayTeam} />}
 
       {tab === "primul11" && <LineupsTab match={match} homeTeam={homeTeam} awayTeam={awayTeam} />}
+      </TabSwap>
     </div>
   );
 }
@@ -1007,7 +953,33 @@ export function PlayerMatches({ team, onOpenMatch, onOpenClub }) {
   }, [team?.id, team?.league?.id]);
 
   if (!team) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("squad.noTeam")}</p></Card>;
-  if (loading) return <Loader full />;
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-5">
+        <span className="sr-only" role="status" aria-live="polite">{t("common.loading")}</span>
+        <div className="rounded-xl p-4 flex items-center justify-between gap-3" style={{ background: C.ink }} aria-hidden="true">
+          <div className="flex flex-col gap-2">
+            <Skeleton dark w={100} h={10} />
+            <Skeleton dark w={140} h={18} />
+          </div>
+          <Skeleton dark w={44} h={44} rounded={999} />
+        </div>
+        <div className="flex gap-2" aria-hidden="true">
+          <Skeleton w={90} h={30} rounded={8} />
+          <Skeleton w={90} h={30} rounded={8} />
+          <Skeleton w={90} h={30} rounded={8} />
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {[0, 1, 2, 3].map(i => (
+            <div key={i} className="rounded-xl p-4 flex flex-col gap-3" style={{ background: C.ink }} aria-hidden="true">
+              <Skeleton dark w={70} h={10} />
+              <SkeletonMatchRow dark />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (!team.league) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("pm.noLeague")}</p></Card>;
 
   const played = matches.filter(m => m.status === "PLAYED");
@@ -1067,7 +1039,7 @@ export function PlayerMatches({ team, onOpenMatch, onOpenClub }) {
         onChange={setTab}
       />
 
-      <div className="flex flex-col gap-6">
+      <div key={tab} className="flex flex-col gap-6 fl-anim-tab">
         {groups.length === 0 && <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{emptyMsg}</p></Card>}
         {groups.map(g => (
           <div key={g.key} className="flex flex-col gap-2.5">
