@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Trophy, Medal, Lock, Megaphone, ArrowUpRight } from "lucide-react";
 import { api } from "./lib/api";
 import {
@@ -36,7 +36,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     { id: "tomorrow", label: t("pred.tabTomorrow") },
   ];
   const [day, setDay] = useState("today");
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(null); // { stake, groups: [{ league, progress, rewards, matches }] } — matches: null=loading, []=none/error
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState(null);
@@ -44,6 +44,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   const [clearing, setClearing] = useState(null);
   const [receipts, setReceipts] = useState({}); // matchId -> { id, text, tone }
   const [superbet, setSuperbet] = useState(null);
+  const loadToken = useRef(0);
 
   const flashReceipt = (matchId, text, tone) => {
     const id = Date.now();
@@ -51,13 +52,40 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     setTimeout(() => setReceipts(r => (r[matchId]?.id === id ? { ...r, [matchId]: null } : r)), 1200);
   };
 
-  const load = useCallback(() => {
+  // Two-phase load: first the lightweight list of the day's competitions
+  // (no match/team detail — one small query), then each competition's rows
+  // via its own request, rendered as it lands. Bounded concurrency keeps the
+  // page painting fast without firing every heavy query at once.
+  const load = useCallback(async () => {
+    const token = ++loadToken.current;
     setLoading(true);
     setError("");
-    api.getPredictionsBoard(day)
-      .then(setData)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+    setData(null);
+    try {
+      const board = await api.getPredictionsBoard(day);
+      if (loadToken.current !== token) return;
+      const groups = (board.groups || []).map(g => ({ ...g, matches: null }));
+      setData({ stake: board.stake, groups });
+      setLoading(false);
+
+      const hydrate = async (g) => {
+        try {
+          const { matches } = await api.getPredictionsBoardGroup(day, g.league.id);
+          if (loadToken.current !== token) return;
+          setData(d => d && { ...d, groups: d.groups.map(x => x.league.id === g.league.id ? { ...x, matches } : x) });
+        } catch {
+          if (loadToken.current !== token) return;
+          setData(d => d && { ...d, groups: d.groups.map(x => x.league.id === g.league.id ? { ...x, matches: [] } : x) });
+        }
+      };
+      const queue = [...groups];
+      const worker = async () => { while (queue.length && loadToken.current === token) await hydrate(queue.shift()); };
+      await Promise.all([worker(), worker(), worker()]);
+    } catch (e) {
+      if (loadToken.current !== token) return;
+      setError(e.message);
+      setLoading(false);
+    }
   }, [day]);
 
   const loadSuperbet = useCallback(() => {
@@ -66,7 +94,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
       .catch(() => setSuperbet(null));
   }, []);
 
-  useEffect(load, [load]);
+  useEffect(() => { load(); }, [load]);
   useEffect(loadSuperbet, [loadSuperbet]);
 
   const updateMatch = (matchId, patch) => {
@@ -74,7 +102,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
       ...d,
       groups: d.groups.map(g => ({
         ...g,
-        matches: g.matches.map(m => m.id === matchId ? { ...m, ...patch } : m),
+        matches: g.matches ? g.matches.map(m => m.id === matchId ? { ...m, ...patch } : m) : g.matches,
       })),
     });
   };
@@ -88,84 +116,112 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     });
   };
 
-  // Background call only — no board reload. On success, the picked button
-  // pulses briefly and the row's own state updates in place.
+  const findMatch = (matchId) => {
+    for (const g of data?.groups ?? []) for (const m of g.matches ?? []) if (m.id === matchId) return m;
+    return null;
+  };
+
+  // All bet actions update the UI immediately (optimistically) and only roll
+  // back + surface an error if the server rejects — no waiting on the round trip.
   const pick = async (matchId, choice, wasNew) => {
-    setBusyKey(`match:${matchId}`);
+    if (busyKey === `match:${matchId}`) return;
     setError("");
+    const prev = findMatch(matchId)?.myPrediction ?? null;
+    const stake = prev?.stake ?? data?.stake ?? 0;
+    updateMatch(matchId, {
+      myPrediction: {
+        id: prev?.id ?? `tmp-${matchId}`, choice, stake,
+        outcome: "PENDING", payout: null, collected: false,
+        superMultiplier: prev?.superMultiplier ?? null,
+      },
+    });
+    setPulse(`${matchId}:${choice}`);
+    setTimeout(() => setPulse(null), 420);
+    if (wasNew && stake) flashReceipt(matchId, `−${fmtCompact(stake)}`, "red");
+    setBusyKey(`match:${matchId}`);
     try {
       const { prediction } = await api.placePrediction(matchId, choice);
       updateMatch(matchId, { myPrediction: toMyPrediction(prediction) });
-      setPulse(`${matchId}:${choice}`);
-      setTimeout(() => setPulse(null), 420);
-      if (wasNew && data?.stake) flashReceipt(matchId, `−${fmtCompact(data.stake)}`, "red");
       onUserChanged?.();
     } catch (e) {
+      updateMatch(matchId, { myPrediction: prev });
       setError(e.message);
     } finally {
-      setBusyKey(null);
+      setBusyKey(k => (k === `match:${matchId}` ? null : k));
     }
   };
 
   const cancelPick = async (predictionId, matchId, choice) => {
-    setBusyKey(`match:${matchId}`);
+    if (busyKey === `match:${matchId}`) return;
     setError("");
+    const prev = findMatch(matchId)?.myPrediction ?? null;
     setClearing(`${matchId}:${choice}`);
     setTimeout(() => setClearing(null), 340);
+    updateMatch(matchId, { myPrediction: null });
+    flashReceipt(matchId, `+${fmtCompact(prev?.stake ?? data?.stake ?? 0)}`, "green");
+    setBusyKey(`match:${matchId}`);
     try {
-      const { refunded } = await api.cancelPrediction(predictionId);
-      updateMatch(matchId, { myPrediction: null });
-      flashReceipt(matchId, `+${fmtCompact(refunded ?? data?.stake ?? 0)}`, "green");
+      await api.cancelPrediction(predictionId);
       onUserChanged?.();
     } catch (e) {
+      updateMatch(matchId, { myPrediction: prev });
       setError(e.message);
     } finally {
-      setBusyKey(null);
+      setBusyKey(k => (k === `match:${matchId}` ? null : k));
     }
   };
 
   const collectCash = async (predictionId, matchId) => {
-    setBusyKey(`collect:${predictionId}`);
+    if (busyKey === `collect:${predictionId}`) return;
     setError("");
+    const prev = findMatch(matchId)?.myPrediction ?? null;
+    if (!prev) return;
+    updateMatch(matchId, { myPrediction: { ...prev, collected: true } });
+    flashReceipt(matchId, `+${fmtCompact(prev.payout ?? 0)}`, "green");
+    setBusyKey(`collect:${predictionId}`);
     try {
-      const { prediction } = await api.collectPrediction(predictionId);
-      updateMatch(matchId, { myPrediction: toMyPrediction(prediction) });
-      flashReceipt(matchId, `+${fmtCompact(prediction.payout ?? 0)}`, "green");
+      await api.collectPrediction(predictionId);
       onUserChanged?.();
     } catch (e) {
+      updateMatch(matchId, { myPrediction: prev });
       setError(e.message);
     } finally {
-      setBusyKey(null);
+      setBusyKey(k => (k === `collect:${predictionId}` ? null : k));
     }
   };
 
   const collectToken = async (rewardId, leagueId) => {
-    setBusyKey(`reward:${rewardId}`);
+    if (busyKey === `reward:${rewardId}`) return;
     setError("");
+    patchReward(leagueId, rewardId, { collected: true });
+    setBusyKey(`reward:${rewardId}`);
     try {
-      const { reward } = await api.collectPredictionReward(rewardId);
-      patchReward(leagueId, rewardId, { collected: !!reward.collectedAt });
+      await api.collectPredictionReward(rewardId);
       onUserChanged?.();
     } catch (e) {
+      patchReward(leagueId, rewardId, { collected: false });
       setError(e.message);
     } finally {
-      setBusyKey(null);
+      setBusyKey(k => (k === `reward:${rewardId}` ? null : k));
     }
   };
 
   const applySuperbet = async (matchId) => {
-    if (!superbet) return;
-    setBusyKey(`super:${matchId}`);
+    if (!superbet || busyKey === `super:${matchId}`) return;
     setError("");
+    const prev = findMatch(matchId)?.myPrediction ?? null;
+    const mult = superbet.me?.multiplier ?? 10;
+    if (prev) updateMatch(matchId, { myPrediction: { ...prev, superMultiplier: mult } });
+    setBusyKey(`super:${matchId}`);
     try {
       await api.applySuperbet(superbet.id, matchId);
-      load();
       loadSuperbet();
       onUserChanged?.();
     } catch (e) {
+      if (prev) updateMatch(matchId, { myPrediction: prev });
       setError(e.message);
     } finally {
-      setBusyKey(null);
+      setBusyKey(k => (k === `super:${matchId}` ? null : k));
     }
   };
 
@@ -345,42 +401,49 @@ function PredictionGroup({ group, busyKey, pulse, clearing, receipts, onPick, on
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-      <table className="w-full" style={{ tableLayout: "fixed", minWidth: 560 }}>
-        <colgroup>
-          <col className="hidden sm:table-column" style={{ width: 48 }} />
-          <col style={{ width: "auto" }} />
-          <col style={{ width: 36 }} />
-          <col style={{ width: 92 }} />
-          <col style={{ width: 36 }} />
-          <col style={{ width: "auto" }} />
-          <col className="hidden sm:table-column" style={{ width: 48 }} />
-          <col style={{ width: 96 }} />
-          <col style={{ width: 132 }} />
-          <col style={{ width: 34 }} />
-        </colgroup>
-        <tbody>
-          {matches.map(m => (
-            <PredictionRow
-              key={m.id}
-              match={m}
-              busy={busyKey === `match:${m.id}` || busyKey === `collect:${m.myPrediction?.id}` || busyKey === `super:${m.id}`}
-              pulse={pulse}
-              clearing={clearing}
-              receipt={receipts?.[m.id]}
-              onPick={onPick}
-              onCancelPick={onCancelPick}
-              onCollectCash={onCollectCash}
-              onOpenMatch={onOpenMatch}
-              onOpenClub={onOpenClub}
-              superbetAvailable={!!superbet && (superbet.me?.grantsRemaining ?? 0) > 0}
-              superMult={superbet?.me?.multiplier ?? 10}
-              onApplySuperbet={onApplySuperbet}
-            />
-          ))}
-        </tbody>
-      </table>
-      </div>
+      {matches == null ? (
+        <div className="flex flex-col gap-4 px-5 py-4" aria-hidden="true">
+          <SkeletonMatchRow /><SkeletonMatchRow />
+        </div>
+      ) : matches.length === 0 ? (
+        <p className="px-5 py-4 text-sm" style={{ color: C.slate, ...font }}>{t("pred.noMatches")}</p>
+      ) : (
+        <div className="overflow-x-auto">
+        <table className="w-full" style={{ tableLayout: "fixed", minWidth: 520 }}>
+          <colgroup>
+            <col className="hidden sm:table-column" style={{ width: 48 }} />
+            <col style={{ width: "auto" }} />
+            <col style={{ width: 36 }} />
+            <col style={{ width: 92 }} />
+            <col style={{ width: 36 }} />
+            <col style={{ width: "auto" }} />
+            <col className="hidden sm:table-column" style={{ width: 48 }} />
+            <col style={{ width: 96 }} />
+            <col style={{ width: 132 }} />
+          </colgroup>
+          <tbody>
+            {matches.map(m => (
+              <PredictionRow
+                key={m.id}
+                match={m}
+                busy={busyKey === `match:${m.id}` || busyKey === `collect:${m.myPrediction?.id}` || busyKey === `super:${m.id}`}
+                pulse={pulse}
+                clearing={clearing}
+                receipt={receipts?.[m.id]}
+                onPick={onPick}
+                onCancelPick={onCancelPick}
+                onCollectCash={onCollectCash}
+                onOpenMatch={onOpenMatch}
+                onOpenClub={onOpenClub}
+                superbetAvailable={!!superbet && (superbet.me?.grantsRemaining ?? 0) > 0}
+                superMult={superbet?.me?.multiplier ?? 10}
+                onApplySuperbet={onApplySuperbet}
+              />
+            ))}
+          </tbody>
+        </table>
+        </div>
+      )}
     </Card>
   );
 }
@@ -446,15 +509,11 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
           onClick={openMatch}
           disabled={!openMatch}
           title={t("pred.openMatch")}
-          className="mx-auto flex flex-col items-center gap-0.5 group/link disabled:cursor-default"
+          className="mx-auto flex items-center justify-center group/link disabled:cursor-default"
         >
           {played
             ? <ScoreBoxes home={match.homeGoals} away={match.awayGoals} size={28} variant="invert" />
             : <span className="text-xs whitespace-nowrap group-hover/link:underline" style={{ color: C.slate, ...mono }}>{fmtTime(match.scheduledAt)}</span>}
-          {openMatch && (
-            <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide opacity-0 group-hover/link:opacity-100 transition-opacity" style={{ color: C.turf, ...font }}>{t("pred.matchLink")} <ArrowUpRight size={10} />
-            </span>
-          )}
         </button>
       </td>
       <td className={cell} style={border}>
@@ -550,16 +609,6 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
             })}
           </div>
         )}
-      </td>
-      <td className={`${cell} text-center`} style={border}>
-        <button
-          onClick={openMatch}
-          disabled={!openMatch}
-          title={t("pred.openMatch")}
-          className="w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors hover:bg-black/[0.05] disabled:opacity-30 disabled:cursor-default"
-        >
-          <ArrowUpRight size={15} color={C.slate} />
-        </button>
       </td>
     </tr>
   );

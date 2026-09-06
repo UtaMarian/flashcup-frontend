@@ -149,6 +149,7 @@ export const api = {
 
   // predictions
   getPredictionsBoard: (day) => request(`/predictions/board?day=${day}`),
+  getPredictionsBoardGroup: (day, leagueId) => request(`/predictions/board/${leagueId}?day=${day}`),
   placePrediction: (matchId, choice) => request("/predictions", { method: "POST", body: { matchId, choice } }),
   cancelPrediction: (id) => request(`/predictions/${id}`, { method: "DELETE" }),
   collectPrediction: (id) => request(`/predictions/${id}/collect`, { method: "POST" }),
