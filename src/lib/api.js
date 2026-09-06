@@ -84,6 +84,13 @@ export const api = {
   deleteComment: (postId, commentId) => request(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" }),
   getTeamProfile: (id) => request(`/teams/${id}/profile`, { auth: false }),
 
+  // announcements (game-wide admin posts)
+  listAnnouncements: () => request("/announcements"),
+  listAnnouncementsAdmin: () => request("/announcements/all"),
+  createAnnouncement: (payload) => request("/announcements", { method: "POST", body: payload }),
+  updateAnnouncement: (id, patch) => request(`/announcements/${id}`, { method: "PATCH", body: patch }),
+  deleteAnnouncement: (id) => request(`/announcements/${id}`, { method: "DELETE" }),
+
   // leagues
   listLeagues: () => request("/leagues", { auth: false }),
   createLeague: (payload) => request("/leagues", { method: "POST", body: payload }),

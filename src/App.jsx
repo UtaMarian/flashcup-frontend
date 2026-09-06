@@ -22,7 +22,7 @@ import {
   ErrorNote, SuccessNote, EnergyPill, ConfirmModal, ModalShell, PrizeInfoHover, dailyCashForLevel,
   fmtCompact, fmtExact, postFont,
   COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART,
-  CoverHeader, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader, Skeleton, SkeletonRows, SkeletonPost, SkeletonMatchRow,
+  CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader, Skeleton, SkeletonRows, SkeletonPost, SkeletonMatchRow,
   TeamLink, useCountdown, EVENT_META, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker,
   Jersey, PitchFormation,
 } from "./ui.jsx";
@@ -1699,9 +1699,43 @@ function UpcomingMatchesCard({ fixtures, team, onOpenMatch, onOpenClub, onSeeAll
   );
 }
 
+/** Game-wide admin announcement — a distinct amber card at the top of every
+ *  player's dashboard feed, regardless of club. */
+function AnnouncementCard({ announcement }) {
+  const { t } = useI18n();
+  const a = announcement;
+  return (
+    <Card style={{ borderColor: `${C.amber}66`, background: "#FFFBF2" }}>
+      <div className="flex items-start gap-3">
+        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: "#FCEED2" }}>
+          <Megaphone size={17} color={C.amberDeep} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] uppercase tracking-widest font-bold mb-1" style={{ color: C.amberDeep, ...font }}>
+            {t("ann.feedEyebrow")}
+          </div>
+          {a.title && <div className="text-sm font-bold mb-0.5" style={{ color: C.ink, ...font }}>{a.title}</div>}
+          <p className="text-sm whitespace-pre-wrap" style={{ color: C.ink, ...postFont }}>{a.text}</p>
+          <div className="text-[11px] mt-1.5" style={{ color: C.slate, ...font }}>{fmtDateShort(a.createdAt)}</div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function AnnouncementsList({ announcements }) {
+  if (!announcements?.length) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {announcements.map(a => <AnnouncementCard key={a.id} announcement={a} />)}
+    </div>
+  );
+}
+
 function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChanged, onOpenClub, onOpenMatch }) {
   const { t } = useI18n();
   const [items, setItems] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [fixtures, setFixtures] = useState([]);
@@ -1712,6 +1746,11 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
     setLoading(true);
     api.getTeamFeed(team.id, 10).then(({ items }) => setItems(items)).catch(() => {}).finally(() => setLoading(false));
   }, [team?.id]);
+
+  // Game-wide admin announcements — shown to every player regardless of team.
+  useEffect(() => {
+    api.listAnnouncements().then(({ announcements }) => setAnnouncements(announcements || [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadFeed();
@@ -1742,6 +1781,7 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
     return (
       <div className="flex flex-col gap-6">
         <SectionTitle title={t("nav.dashboard")} />
+        <AnnouncementsList announcements={announcements} />
         <DashboardEvents setPage={setPage} />
         <TransferOffersFeed onResolved={onTeamChanged} />
         <TeamPicker onSigned={onTeamChanged} />
@@ -1765,6 +1805,7 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
       <div className="grid lg:grid-cols-3 gap-6">
         {/* LEFT — the club feed */}
         <div className="lg:col-span-2 flex flex-col gap-4">
+          <AnnouncementsList announcements={announcements} />
           <TransferOffersFeed onResolved={onTeamChanged} />
 
           <Card>
@@ -2574,7 +2615,7 @@ function tacLabel(t, kind, val) {
   return out === key ? val : out;
 }
 
-function MyTeamView({ team, loading, onOpenPlayer }) {
+function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
   const { t } = useI18n();
   const busy = loading || !team;
   const [tab, setTab] = useState("echipa");
@@ -2635,7 +2676,7 @@ function MyTeamView({ team, loading, onOpenPlayer }) {
       ) : (
         <CoverHeader
           image={COVERS.echipa}
-          eyebrow={team.league?.name || t("dash.noLeague")}
+          eyebrow={<LeagueLinkEyebrow league={team.league} onOpen={onOpenCompetitions} fallback={t("dash.noLeague")} />}
           title={team.name}
           right={<Badge team={badgeTeam} size={56} />}
         >
@@ -2855,7 +2896,7 @@ function LeagueRounds({ matches, onOpenMatch, onOpenClub }) {
   );
 }
 
-function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) {
+function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch, onOpenPlayer }) {
   const { t } = useI18n();
   const [tab, setTab] = useState("liga");
   const [leagues, setLeagues] = useState([]);
@@ -2894,14 +2935,25 @@ function Competitions({ isAdmin, team, onOpenClub, onOpenMatch, onOpenPlayer }) 
   useEffect(() => {
     api.listLeagues().then(({ leagues }) => {
       setLeagues(leagues);
-      // Default to the player's own team's league, falling back to the
-      // most recent season's LIGA (never a stale, already-closed one).
+      // Prefer an explicitly requested league (opened from a club header's
+      // league link), then the player's own team's league, then the most
+      // recent season's LIGA (never a stale, already-closed one).
+      const wanted = initialLeagueId && leagues.find(l => l.id === initialLeagueId);
       const own = team?.league?.id && leagues.find(l => l.id === team.league.id && l.type === "LIGA");
       const mostRecent = [...leagues].filter(l => l.type === "LIGA").sort((a, b) => (b.seasonNumber || 0) - (a.seasonNumber || 0))[0];
-      const first = own || mostRecent;
+      const first = wanted || own || mostRecent;
       if (first && !selectedId) setSelectedId(first.id);
     }).finally(() => setLoading(false));
   }, []);
+
+  // Re-open on a specific league whenever the caller changes the request
+  // (e.g. navigating from one club header to Competitions again).
+  useEffect(() => {
+    if (!initialLeagueId || !leagues.length) return;
+    if (!leagues.some(l => l.id === initialLeagueId)) return;
+    setSelectedId(initialLeagueId);
+    setTab("liga");
+  }, [initialLeagueId, leagues]);
 
   const selected = leagues.find(l => l.id === selectedId) || null;
   const isGlobalComp = !!selected && GLOBAL_COMP_TYPES.includes(selected.type);
@@ -4954,6 +5006,9 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   const [returnPage, setReturnPage] = useState("dashboard");
   const [chatPeerId, setChatPeerId] = useState(null);
   const [unreadDM, setUnreadDM] = useState({ count: 0, friendRequests: 0 });
+  // When the Competitions page is opened from a club header's league link,
+  // this carries which league it should land on.
+  const [compLeagueId, setCompLeagueId] = useState(null);
 
   const role = user.role.toLowerCase();
   const isAdmin = role === "admin";
@@ -4973,6 +5028,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   const openClub = (teamId) => { setReturnPage(p => (page === "club" || page === "playerProfile") ? p : page); setClubTeamId(teamId); setPage("club"); };
   const openPlayer = (userId) => { setReturnPage(p => (page === "club" || page === "playerProfile") ? p : page); setPlayerProfileId(userId); setPage("playerProfile"); };
   const openChat = (userId) => { setChatPeerId(userId ? { id: userId, at: Date.now() } : null); setPage("chat"); };
+  const openCompetitions = (leagueId) => { setCompLeagueId(leagueId || null); setPage("competitions"); };
 
   // Navbar unread badge (direct messages + pending friend requests).
   const refreshUnread = useCallback(() => {
@@ -5028,8 +5084,8 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
         {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} />}
         {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
-        {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} />}
-        {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
+        {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
+        {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} initialLeagueId={compLeagueId} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
         {page === "match" && (isAdmin
           ? <MatchSimulation team={team} isAdmin={isAdmin} onOpenMatch={openStadium} onOpenClub={openClub} />
           : <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />)}
@@ -5038,7 +5094,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
         {page === "stadium" && stadiumMatchId && (
           <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onOpenClub={openClub} />
         )}
-        {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} />}
+        {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
         {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} />}
         {(page === "chat" || page === "friends") && (
           <SocialPage

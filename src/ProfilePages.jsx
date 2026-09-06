@@ -5,7 +5,7 @@ import { FriendActionButton } from "./Social.jsx";
 import {
   C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtDateShort, fmtCompact,
   positionGroup, VALID_POSITIONS, PositionBadge, orderSquad, initials, FlagIcon, TROPHY_META, TRAIT_LIST, ATTRIBUTE_MAX,
-  CoverHeader, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
+  CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
   trophyScopeLabel, trophyPlaceLabel, LeagueFlag, Loader,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -191,7 +191,7 @@ export function SeasonHistoryTable({ seasonRecords }) {
    TEAM PROFILE VIEW — global header + tabbed sections.
    Shared by ClubPage (any club) and the "Echipa mea" menu.
 --------------------------------------------------------- */
-export function TeamProfileView({ data, onOpenPlayer }) {
+export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
   const { t } = useI18n();
   const [tab, setTab] = useState("lot");
   const { team, totalLevel, squad, lineup, trophies, seasonRecords, manager, lastSeasonTrophies, lastSeasonNumber, influenceRank } = data;
@@ -205,7 +205,7 @@ export function TeamProfileView({ data, onOpenPlayer }) {
       <div className="relative">
         <CoverHeader
           image={COVERS.echipa}
-          eyebrow={team.league?.name || t("dash.noLeague")}
+          eyebrow={<LeagueLinkEyebrow league={team.league} onOpen={onOpenCompetitions} fallback={t("dash.noLeague")} />}
           title={team.name}
           subtitle={managerName ? t("mt.managerLine", { name: managerName }) : null}
           right={
@@ -293,7 +293,7 @@ export function TeamProfileView({ data, onOpenPlayer }) {
 /* ---------------------------------------------------------
    CLUB PAGE
 --------------------------------------------------------- */
-export function ClubPage({ teamId, onBack, onOpenPlayer }) {
+export function ClubPage({ teamId, onBack, onOpenPlayer, onOpenCompetitions }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -312,7 +312,7 @@ export function ClubPage({ teamId, onBack, onOpenPlayer }) {
       <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase" style={{ color: C.slate, ...font }}>
         <ChevronLeft size={16} /> {t("pp.back")}
       </button>
-      <TeamProfileView data={data} onOpenPlayer={onOpenPlayer} />
+      <TeamProfileView data={data} onOpenPlayer={onOpenPlayer} onOpenCompetitions={onOpenCompetitions} />
     </div>
   );
 }

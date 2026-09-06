@@ -3,7 +3,7 @@ import { Trophy, Medal, Lock, Megaphone, ArrowUpRight } from "lucide-react";
 import { api } from "./lib/api";
 import {
   C, font, mono, fmtTime, fmtCompact, normalizeTeam,
-  Badge, Bar, Pill, Card, SectionTitle, ErrorNote, ResourceIcon, RESOURCE_ICON, ScoreBoxes, LeagueFlag, Loader,
+  Badge, Pill, Card, SectionTitle, ErrorNote, ResourceIcon, RESOURCE_ICON, ScoreBoxes, LeagueFlag, Loader,
   Skeleton, SkeletonMatchRow, TabSwap,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -79,10 +79,12 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     });
   };
 
-  const updateReward = (leagueId, patch) => {
+  const patchReward = (leagueId, rewardId, patch) => {
     setData(d => !d ? d : {
       ...d,
-      groups: d.groups.map(g => g.league.id === leagueId ? { ...g, reward: { ...g.reward, ...patch } } : g),
+      groups: d.groups.map(g => g.league.id === leagueId
+        ? { ...g, rewards: (g.rewards || []).map(r => r.id === rewardId ? { ...r, ...patch } : r) }
+        : g),
     });
   };
 
@@ -142,7 +144,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
     setError("");
     try {
       const { reward } = await api.collectPredictionReward(rewardId);
-      updateReward(leagueId, { collected: !!reward.collectedAt });
+      patchReward(leagueId, rewardId, { collected: !!reward.collectedAt });
       onUserChanged?.();
     } catch (e) {
       setError(e.message);
@@ -170,7 +172,7 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   return (
     <div className="flex flex-col gap-6">
       <SectionTitle
-        eyebrow={data ? t("pred.stakeEyebrow", { stake: fmtCompact(data.stake) }) : undefined}
+        eyebrow={data ? <span className="hidden sm:inline">{t("pred.stakeEyebrow", { stake: fmtCompact(data.stake) })}</span> : undefined}
         title={t("nav.predictions")}
         right={
           <div className="relative flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
@@ -253,12 +255,65 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   );
 }
 
+const MILESTONE_STEP = 5;
+
+/* Segmented progress bar — one segment per match in the group, filled for
+   WON picks. Coin markers sit at each +5-wins threshold (campionat only) and
+   at the very end (the "all picks won" bonus). A marker is amber once its
+   token is earned, solid green once collected. */
+function TokenMilestoneBar({ total, won, isLiga, rewards }) {
+  const { t } = useI18n();
+  const safeTotal = Math.max(1, total);
+  const markers = [];
+  if (isLiga) {
+    for (let k = MILESTONE_STEP; k < total; k += MILESTONE_STEP) markers.push({ at: k, milestone: k });
+  }
+  markers.push({ at: total, milestone: 0 }); // all-in bonus, at the end
+  const rewardFor = (ms) => (rewards || []).find(r => r.milestone === ms) || null;
+
+  return (
+    <div className="relative shrink-0 w-24 sm:w-40" style={{ paddingRight: 6 }}>
+      <div className="flex gap-[3px] h-2 rounded-full overflow-hidden" style={{ background: "#EEF0EC" }}>
+        {Array.from({ length: safeTotal }).map((_, i) => (
+          <span key={i} className="flex-1" style={{ background: i < won ? C.turf : "#E1E4DF" }} />
+        ))}
+      </div>
+      {markers.map(({ at, milestone }) => {
+        const r = rewardFor(milestone);
+        const earned = !!r;
+        const done = !!r?.collected;
+        return (
+          <span
+            key={milestone}
+            className="absolute -translate-x-1/2"
+            style={{ left: `${Math.min(100, (at / safeTotal) * 100)}%`, top: -5 }}
+            title={milestone === 0 ? t("pred.tokenAllWon") : t("pred.tokenMilestone", { n: milestone })}
+          >
+            <span
+              className="flex items-center justify-center rounded-full"
+              style={{
+                width: 18, height: 18,
+                background: done ? C.turf : earned ? "#FBE7C6" : "#EFF0ED",
+                border: `1.5px solid ${done ? C.turf : earned ? C.amber : "#D6D9D3"}`,
+                opacity: earned ? 1 : 0.65,
+              }}
+            >
+              <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={11} />
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function PredictionGroup({ group, busyKey, pulse, clearing, receipts, onPick, onCancelPick, onCollectCash, onCollectToken, onOpenMatch, onOpenClub, superbet, onApplySuperbet }) {
   const { t } = useI18n();
-  const { league, progress, reward, matches } = group;
+  const { league, progress, rewards = [], matches } = group;
   const Icon = isCupType(league.type) ? Trophy : Medal;
-  const claimable = reward && !reward.collected;
-  const collected = reward && reward.collected;
+  const isLiga = league.type === "LIGA";
+  const claimables = rewards.filter(r => !r.collected);
+  const anyCollected = rewards.some(r => r.collected);
 
   return (
     <Card style={{ padding: 0 }}>
@@ -268,36 +323,38 @@ function PredictionGroup({ group, busyKey, pulse, clearing, receipts, onPick, on
           <LeagueFlag flag={league.flag} size={15} fallbackGlobe />
           <span className="text-sm font-bold uppercase truncate" style={{ color: C.ink, ...font }}>{league.name}</span>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {claimable ? (
-            <button
-              disabled={busyKey === `reward:${reward.id}`}
-              onClick={() => onCollectToken(reward.id, league.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold uppercase transition-opacity disabled:opacity-50"
-              style={{ background: C.turf, color: C.chalk, ...font }}
-            >
-              <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={14} /> {t("pred.collectToken")}
-            </button>
-          ) : collected ? (
+        <div className="flex items-center gap-2.5 shrink-0">
+          <TokenMilestoneBar total={progress.total} won={progress.won} isLiga={isLiga} rewards={rewards} />
+          <span className="text-xs font-bold" style={{ color: C.slate, ...mono }}>{progress.won}/{progress.total}</span>
+          {claimables.length > 0 ? (
+            claimables.map(r => (
+              <button
+                key={r.id}
+                disabled={busyKey === `reward:${r.id}`}
+                onClick={() => onCollectToken(r.id, league.id)}
+                title={r.milestone === 0 ? t("pred.tokenAllWon") : t("pred.tokenMilestone", { n: r.milestone })}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold uppercase transition-opacity disabled:opacity-50"
+                style={{ background: C.turf, color: C.chalk, ...font }}
+              >
+                <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} /> +1
+              </button>
+            ))
+          ) : anyCollected ? (
             <Pill tone="green"><span className="inline-flex items-center gap-1"><ResourceIcon cell={RESOURCE_ICON.TOKENS} size={12} /> {t("pred.tokenCollected")}</span></Pill>
-          ) : (
-            <>
-              <div className="w-28"><Bar value={progress.won} max={Math.max(1, progress.total)} height={6} color={C.turf} /></div>
-              <span className="text-xs font-bold" style={{ color: C.slate, ...mono }}>{progress.won}/{progress.total}</span>
-              <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={14} />
-            </>
-          )}
+          ) : null}
         </div>
       </div>
 
       <div className="overflow-x-auto">
       <table className="w-full" style={{ tableLayout: "fixed", minWidth: 560 }}>
         <colgroup>
+          <col className="hidden sm:table-column" style={{ width: 48 }} />
           <col style={{ width: "auto" }} />
           <col style={{ width: 36 }} />
           <col style={{ width: 92 }} />
           <col style={{ width: 36 }} />
           <col style={{ width: "auto" }} />
+          <col className="hidden sm:table-column" style={{ width: 48 }} />
           <col style={{ width: 96 }} />
           <col style={{ width: 132 }} />
           <col style={{ width: 34 }} />
@@ -338,15 +395,16 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
   const openMatch = onOpenMatch ? () => onOpenMatch(match.id) : undefined;
   const hasSuper = !!mine?.superMultiplier;
   const canSuper = superbetAvailable && !hasSuper && !played && !match.locked;
+  // On phones only the crest is shown — the name is hidden to save width.
   const teamName = (tm) => tm?.id && onOpenClub
-    ? <button onClick={() => onOpenClub(tm.id)} className="text-sm font-semibold truncate block hover:underline max-w-full" style={{ color: C.ink, ...font }}>{tm.name}</button>
-    : <span className="text-sm font-semibold truncate block" style={{ color: C.ink, ...font }}>{tm?.name || t("pred.tbd")}</span>;
+    ? <button onClick={() => onOpenClub(tm.id)} className="hidden sm:block text-sm font-semibold truncate hover:underline max-w-full" style={{ color: C.ink, ...font }}>{tm.name}</button>
+    : <span className="hidden sm:block text-sm font-semibold truncate" style={{ color: C.ink, ...font }}>{tm?.name || t("pred.tbd")}</span>;
 
   const cell = "px-2 py-3 align-middle";
   const border = { borderBottom: `1px solid ${C.line}` };
 
-  // On row hover, a small line under each team name cycles between the
-  // team's crowd influence and its total squad level, each with its icon.
+  // On row hover, a marker on the far left (home) and far right (away) of the
+  // row cycles between the team's crowd influence and its total squad level.
   const [hover, setHover] = useState(false);
   const [metric, setMetric] = useState("influence");
   useEffect(() => {
@@ -362,11 +420,11 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
       : (side === "home" ? match.homeTotalLevel : match.awayTotalLevel);
     return (
       <span
-        className={`flex items-center gap-1 text-[10px] font-bold mt-0.5 ${align === "right" ? "justify-end" : "justify-start"}`}
-        style={{ height: 13, color: C.slate, ...mono, opacity: hover ? 1 : 0, transition: "opacity 140ms ease-out", pointerEvents: "none" }}
+        className={`flex items-center gap-1 text-xs font-bold ${align === "right" ? "justify-end" : "justify-start"}`}
+        style={{ height: 16, color: C.slate, ...mono, opacity: hover ? 1 : 0, transition: "opacity 140ms ease-out", pointerEvents: "none" }}
         title={isInf ? t("pred.influence") : t("pred.totalLevel")}
       >
-        {isInf ? <Megaphone size={11} color={C.turf} /> : <ResourceIcon cell={RESOURCE_ICON.LEVEL} size={11} />}
+        {isInf ? <Megaphone size={14} color={C.turf} /> : <ResourceIcon cell={RESOURCE_ICON.LEVEL} size={14} />}
         {fmtCompact(val ?? 0)}
       </span>
     );
@@ -374,9 +432,11 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
 
   return (
     <tr onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <td className={`${cell} hidden sm:table-cell text-right`} style={border}>
+        {peek("home", "right")}
+      </td>
       <td className={`${cell} text-right`} style={border}>
         <div className="flex flex-col items-end">{teamName(home)}</div>
-        {peek("home", "right")}
       </td>
       <td className={cell} style={border}>
         <div className="flex justify-center"><Badge team={home} size={26} /></div>
@@ -402,6 +462,8 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
       </td>
       <td className={`${cell} text-left`} style={border}>
         <div className="flex flex-col items-start">{teamName(away)}</div>
+      </td>
+      <td className={`${cell} hidden sm:table-cell text-left`} style={border}>
         {peek("away", "left")}
       </td>
       <td className={`${cell} text-center`} style={border}>
@@ -418,7 +480,7 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
             ×{superMult}
           </button>
         ) : mine ? (
-          <span className="text-[11px] whitespace-nowrap" style={{ color: C.slate, ...mono }}>{t("pred.stakeShort", { n: mine.stake })}</span>
+          <span className="hidden sm:inline text-[11px] whitespace-nowrap" style={{ color: C.slate, ...mono }}>{t("pred.stakeShort", { n: mine.stake })}</span>
         ) : null}
       </td>
       <td className={cell} style={border}>

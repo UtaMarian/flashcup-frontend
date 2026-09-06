@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   Shield, ChevronDown, AlertTriangle, Check, X, Info, Globe,
-  Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins,
+  Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins, ArrowUpRight,
 } from "lucide-react";
 import { useI18n } from "./i18n.jsx";
 import trofeuCampionat from "./img_background/trofee/trofeu_campionat.png";
@@ -990,6 +990,26 @@ export function CoverHeader({ image, eyebrow, title, subtitle, right, children, 
         {children && <div className="flex flex-wrap gap-x-8 gap-y-3">{children}</div>}
       </div>
     </div>
+  );
+}
+
+/**
+ * Cover-header eyebrow that shows a club's league name and, when `onOpen` is
+ * given and the league has an id, links to that league's Competitions page.
+ */
+export function LeagueLinkEyebrow({ league, onOpen, fallback = "" }) {
+  if (!league?.name) return fallback || null;
+  if (!onOpen || !league.id) return league.name;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(league.id)}
+      className="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
+      style={{ color: "inherit", ...font, fontWeight: 700, letterSpacing: "inherit" }}
+    >
+      {league.name}
+      <ArrowUpRight size={12} />
+    </button>
   );
 }
 

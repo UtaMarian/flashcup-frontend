@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Trophy, Building2, Shield, Pencil, Trash2, SlidersHorizontal, Archive, Medal, ChevronDown, Star,
-  Sparkles, Clock, Plus, X, Wrench, Bug,
+  Sparkles, Clock, Plus, X, Wrench, Bug, Megaphone,
 } from "lucide-react";
 import { api } from "./lib/api";
 import {
   C, font, mono, Badge, Pill, Dropdown, Card, SectionTitle, PrimaryButton, GhostButton,
   ErrorNote, SuccessNote, ConfirmModal, PrizeInfoHover, STATUS_LABEL, normalizeTeam, LogoPicker,
-  LeagueFlag, countryName, eventMeta, useCountdown, Loader, Jersey,
+  LeagueFlag, countryName, eventMeta, useCountdown, Loader, Jersey, fmtDate,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
-const TAB_IDS = ["leagues", "teams", "events", "changelog", "settings", "archive"];
+const TAB_IDS = ["leagues", "teams", "events", "announcements", "changelog", "settings", "archive"];
 
 /* ---------------------------------------------------------
    ADMIN PANEL — tabbed: Ligi & Sezon / Echipe / Setări globale / Arhivă & Istoric
@@ -64,6 +64,7 @@ export default function AdminPanel() {
       {tab === "leagues" && <LeaguesSeasonTab leagues={leagues} readiness={readiness} msg={msg} setMsg={setMsg} load={load} refreshReadiness={refreshReadiness} />}
       {tab === "teams" && <TeamsTab leagues={leagues} teams={teams} teamAssign={teamAssign} setTeamAssign={setTeamAssign} setMsg={setMsg} load={load} />}
       {tab === "events" && <EventsTab />}
+      {tab === "announcements" && <AnnouncementsAdminTab />}
       {tab === "changelog" && <ChangelogAdminTab />}
       {tab === "settings" && <GlobalSettingsTab />}
       {tab === "archive" && <ArchiveTab />}
@@ -978,6 +979,147 @@ function EventsTab() {
       {toCancel && (
         <ConfirmModal title="Oprește evenimentul" confirmLabel="Oprește" onConfirm={doCancel} onCancel={() => setToCancel(null)}>
           Sigur oprești <b>{eventMeta(toCancel.type).label}</b>? Efectele lui încetează imediat.
+        </ConfirmModal>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   POSTĂRI GENERALE — game-wide announcements shown on every
+   player's dashboard feed regardless of team.
+--------------------------------------------------------- */
+function AnnouncementsAdminTab() {
+  const { t } = useI18n();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.listAnnouncementsAdmin()
+      .then(({ announcements }) => setRows(announcements || []))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+  useEffect(load, [load]);
+
+  const create = async () => {
+    if (text.trim().length < 3) return;
+    setBusy(true); setError(""); setOk("");
+    try {
+      await api.createAnnouncement({ title: title.trim() || undefined, text: text.trim() });
+      setTitle(""); setText("");
+      setOk(t("annadm.created"));
+      load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const toggleActive = async (row) => {
+    setBusy(true); setError("");
+    try {
+      await api.updateAnnouncement(row.id, { active: !row.active });
+      load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const remove = async (id) => {
+    setBusy(true); setError(""); setConfirmId(null);
+    try {
+      await api.deleteAnnouncement(id);
+      setOk(t("annadm.deleted"));
+      load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {ok && <SuccessNote>{ok}</SuccessNote>}
+
+      <Card>
+        <SectionTitle eyebrow={t("annadm.eyebrow")} title={t("annadm.newTitle")} />
+        <div className="flex flex-col gap-3">
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            placeholder={t("annadm.titlePlaceholder")}
+            className="w-full text-sm outline-none px-3 py-2 rounded-lg"
+            style={{ border: `1px solid ${C.line}`, ...font }}
+          />
+          <textarea
+            value={text}
+            onChange={e => setText(e.target.value)}
+            placeholder={t("annadm.textPlaceholder")}
+            rows={3}
+            className="w-full text-sm outline-none resize-none px-3 py-2 rounded-lg"
+            style={{ border: `1px solid ${C.line}`, ...font }}
+          />
+          <div className="flex justify-end">
+            <PrimaryButton onClick={create} disabled={busy || text.trim().length < 3}>
+              <span className="inline-flex items-center gap-1.5"><Plus size={14} /> {t("annadm.publish")}</span>
+            </PrimaryButton>
+          </div>
+        </div>
+      </Card>
+
+      <Card style={{ padding: 0 }}>
+        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }}>
+          <span className="text-sm font-bold uppercase" style={{ color: C.ink, ...font }}>{t("annadm.listTitle")}</span>
+        </div>
+        {loading ? (
+          <div className="p-5"><Loader /></div>
+        ) : rows.length === 0 ? (
+          <p className="p-5 text-sm" style={{ color: C.slate, ...font }}>{t("annadm.empty")}</p>
+        ) : (
+          <div className="flex flex-col">
+            {rows.map(r => (
+              <div key={r.id} className="flex items-start gap-3 px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "#FCEED2" }}>
+                  <Megaphone size={15} color={C.amberDeep} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  {r.title && <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{r.title}</div>}
+                  <p className="text-sm whitespace-pre-wrap" style={{ color: C.ink, ...font }}>{r.text}</p>
+                  <div className="text-[11px] mt-1" style={{ color: C.slate, ...font }}>
+                    {fmtDate(r.createdAt)}{r.author ? ` · ${r.author.firstName} ${r.author.lastName}` : ""}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => toggleActive(r)}
+                    disabled={busy}
+                    className="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide"
+                    style={{ background: r.active ? C.turf : "#EEE", color: r.active ? C.chalk : C.slate, ...font }}
+                  >
+                    {r.active ? t("annadm.active") : t("annadm.hidden")}
+                  </button>
+                  <button onClick={() => setConfirmId(r.id)} disabled={busy} className="p-1.5 rounded-md hover:bg-black/[0.05]" title={t("annadm.delete")}>
+                    <Trash2 size={15} color={C.slate} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {confirmId && (
+        <ConfirmModal
+          title={t("annadm.confirmDeleteTitle")}
+          confirmLabel={t("annadm.delete")}
+          onConfirm={() => remove(confirmId)}
+          onCancel={() => setConfirmId(null)}
+        >
+          {t("annadm.confirmDeleteMsg")}
         </ConfirmModal>
       )}
     </div>
