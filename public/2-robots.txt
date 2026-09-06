@@ -1,0 +1,28 @@
+# Salvează ca /robots.txt (acum întoarce 404)
+# https://flashcup.live/robots.txt
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /joc/
+Disallow: /dashboard
+Disallow: /cont
+
+# Boți AI — lasă-i să intre. În 2026, ChatGPT / Perplexity / Google AI Overviews
+# sunt o sursă reală de trafic pentru „ce joc de manager de fotbal în română există".
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://flashcup.live/sitemap.xml
