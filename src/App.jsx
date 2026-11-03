@@ -2282,11 +2282,16 @@ function ShopPackTile({ tag, tagTone, iconCell, amount, unitLabel, bonus, priceL
   );
 }
 
+// Real-money purchases (Stripe) are switched off: the "Buy with real money"
+// tab and the Starter Pack are hidden. Flip to true (together with
+// REAL_MONEY_SHOP_ENABLED=true on the backend) to turn them back on.
+const REAL_MONEY_SHOP_ENABLED = false;
+
 function Shop({ user, onUpdate, onNavigate }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("money"); // "money" | "tokens"
+  const [tab, setTab] = useState(REAL_MONEY_SHOP_ENABLED ? "money" : "tokens"); // "money" | "tokens"
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -2380,7 +2385,7 @@ function Shop({ user, onUpdate, onNavigate }) {
   const gift = data?.dailyGift;
   const giftCd = useCountdown(gift && !gift.ready ? gift.availableAt : null);
   const starter = data?.starterPack;
-  const showStarter = data && !data.starterPackClaimed && starter;
+  const showStarter = REAL_MONEY_SHOP_ENABLED && data && !data.starterPackClaimed && starter;
 
   return (
     <div className="flex flex-col gap-5">
@@ -2462,7 +2467,8 @@ function Shop({ user, onUpdate, onNavigate }) {
         <Loader label={t("shop.loading")} />
       ) : (
         <div className="rounded-2xl p-4 md:p-6 flex flex-col gap-6" style={SHOP_PANEL}>
-          {/* TAB STRIP */}
+          {/* TAB STRIP — only shown when there is more than one tab */}
+          {REAL_MONEY_SHOP_ENABLED && (
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.05)" }}>
             {[["money", t("shop.tabMoney"), RESOURCE_ICON.CASH], ["tokens", t("shop.tabTokens"), RESOURCE_ICON.TOKENS]].map(([id, label, cell]) => {
               const on = tab === id;
@@ -2478,8 +2484,9 @@ function Shop({ user, onUpdate, onNavigate }) {
               );
             })}
           </div>
+          )}
 
-          {tab === "money" ? (
+          {REAL_MONEY_SHOP_ENABLED && tab === "money" ? (
             <>
               <div>
                 <ShopSectionHead icon={Zap} title={t("shop.energyPacks")} note={t("shop.energyPacksNote")} />
