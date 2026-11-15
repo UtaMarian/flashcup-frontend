@@ -339,6 +339,7 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
   const [editLogo, setEditLogo] = useState("");
   const [editColor1, setEditColor1] = useState("#1F6F4A");
   const [editColor2, setEditColor2] = useState("#FFFFFF");
+  const [editRival, setEditRival] = useState("");
   const [toDeleteTeam, setToDeleteTeam] = useState(null);
 
   const createTeam = async () => {
@@ -367,12 +368,13 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
     setEditLogo(t.logoUrl || "");
     setEditColor1(t.colorHex || "#1F6F4A");
     setEditColor2(t.colorHex2 || "#FFFFFF");
+    setEditRival(t.rivalTeamId || "");
   };
 
   const saveTeamName = async (teamId) => {
     setMsg({});
     try {
-      await api.updateTeam(teamId, { name: editName, logoUrl: editLogo, colorHex: editColor1, colorHex2: editColor2 });
+      await api.updateTeam(teamId, { name: editName, logoUrl: editLogo, colorHex: editColor1, colorHex2: editColor2, rivalTeamId: editRival });
       setEditingTeam(null);
       load();
       setMsg({ type: "ok", text: "Echipă actualizată." });
@@ -463,6 +465,15 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
                         <input type="color" value={editColor2} onChange={e => setEditColor2(e.target.value)}
                           title="Culoare 2" className="w-10 h-8 rounded cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
                         <Jersey primary={editColor1} secondary={editColor2} size={30} />
+                      </div>
+                      {/* Derby partner — a match between the two pays ×1.5 XP and rewards. */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>Rival (derby)</span>
+                        <select value={editRival} onChange={e => setEditRival(e.target.value)}
+                          className="flex-1 px-2 py-1 rounded text-sm outline-none" style={{ border: `1px solid ${C.line}`, background: "#fff", ...font }}>
+                          <option value="">— fără rival —</option>
+                          {teams.filter(x => x.id !== t.id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
                       </div>
                       <div className="flex items-center gap-3">
                         <button onClick={() => saveTeamName(t.id)} className="text-xs font-bold uppercase" style={{ color: C.turf, ...font }}>Salvează</button>

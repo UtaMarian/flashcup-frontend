@@ -63,6 +63,18 @@ const RO = {
     "Fault dur! {scorer} este avertizat cu cartonaș galben.",
     "Arbitrul scoate cartonașul galben pentru {scorer} după o intervenție dură.",
   ],
+  RED_SECOND: [
+    "Al doilea galben pentru {scorer}! Arbitrul îi arată roșul — echipa rămâne în zece oameni!",
+    "{scorer} faultează din nou și vede al doilea cartonaș galben. Eliminat!",
+  ],
+  RED_STRAIGHT: [
+    "Intrare foarte dură a lui {scorer}! Arbitrul scoate direct cartonașul roșu — eliminare!",
+    "ROȘU DIRECT! {scorer} este trimis la vestiare după un fault periculos.",
+  ],
+  PENALTY_GOAL: [
+    "Penalty! {scorer} își asumă responsabilitatea și execută impecabil — portarul pleacă în colțul opus! GOOOOL!",
+    "Lovitură de la 11 metri: {scorer} șutează puternic pe centru și înscrie! GOL din penalty!",
+  ],
   PENALTY_SOLO: [
     "Penalty! {scorer} își asumă responsabilitatea, dar trimite mingea în bară! Ocazie uriașă ratată!",
     "{scorer} execută lovitura de la 11 metri, însă portarul ghicește direcția și respinge! Ce ratare!",
@@ -105,6 +117,16 @@ const EN = {
   CARD: [
     "Rough challenge! {scorer} picks up a yellow card.",
   ],
+  RED_SECOND: [
+    "A second yellow for {scorer}! The referee shows red — down to ten men!",
+  ],
+  RED_STRAIGHT: [
+    "Straight red! {scorer} is sent off after a reckless challenge.",
+  ],
+  PENALTY_GOAL: [
+    "Penalty! {scorer} steps up and buries it — the keeper goes the wrong way! GOOOOAL!",
+    "From the spot: {scorer} smashes it down the middle and scores!",
+  ],
   PENALTY_SOLO: [
     "Penalty! {scorer} steps up but blazes it off the crossbar! Huge chance missed!",
   ],
@@ -124,6 +146,7 @@ export function matchCommentary(event, lang) {
   const bank = BANKS[lang];
   if (!bank) return null;
 
+  if (!event.scorer) return null; // nobody to name — the caller's plain line reads better
   const scorer = fullName(event.scorer);
   const assist = fullName(event.assistBy);
   const h = hashStr(event.id || `${event.type}-${event.minute}-${event.teamId}`);
@@ -132,7 +155,7 @@ export function matchCommentary(event, lang) {
   let pool;
   switch (event.type) {
     case "GOAL":
-      pool = (late && bank.GOAL_LATE.length && h % 2 === 0) ? bank.GOAL_LATE : (assist ? bank.GOAL_ASSIST : bank.GOAL_SOLO);
+      pool = event.detail === "PENALTY" ? bank.PENALTY_GOAL : (late && bank.GOAL_LATE.length && h % 2 === 0) ? bank.GOAL_LATE : (assist ? bank.GOAL_ASSIST : bank.GOAL_SOLO);
       break;
     case "CHANCE":
       pool = assist ? bank.CHANCE_ASSIST : bank.CHANCE_SOLO;
@@ -145,6 +168,9 @@ export function matchCommentary(event, lang) {
       break;
     case "CARD":
       pool = bank.CARD;
+      break;
+    case "RED_CARD":
+      pool = event.detail === "SECOND_YELLOW" ? bank.RED_SECOND : bank.RED_STRAIGHT;
       break;
     case "PENALTY_MISS":
       pool = assist ? bank.PENALTY_ASSIST : bank.PENALTY_SOLO;

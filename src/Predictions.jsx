@@ -20,6 +20,8 @@ function toMyPrediction(prediction) {
     outcome: prediction.outcome,
     payout: prediction.payout,
     collected: !!prediction.collectedAt,
+    odds: prediction.odds ?? null,
+    superMultiplier: prediction.superMultiplier ?? null,
   };
 }
 
@@ -126,12 +128,14 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   const pick = async (matchId, choice, wasNew) => {
     if (busyKey === `match:${matchId}`) return;
     setError("");
-    const prev = findMatch(matchId)?.myPrediction ?? null;
+    const current = findMatch(matchId);
+    const prev = current?.myPrediction ?? null;
     const stake = prev?.stake ?? data?.stake ?? 0;
     updateMatch(matchId, {
       myPrediction: {
         id: prev?.id ?? `tmp-${matchId}`, choice, stake,
         outcome: "PENDING", payout: null, collected: false,
+        odds: current?.odds?.[choice] ?? null, // the server locks the real price in its reply
         superMultiplier: prev?.superMultiplier ?? null,
       },
     });
@@ -539,7 +543,12 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
             ×{superMult}
           </button>
         ) : mine ? (
-          <span className="hidden sm:inline text-[11px] whitespace-nowrap" style={{ color: C.slate, ...mono }}>{t("pred.stakeShort", { n: mine.stake })}</span>
+          <span
+            className="hidden sm:inline text-[11px] whitespace-nowrap" style={{ color: C.slate, ...mono }}
+            title={mine.odds && !played ? t("pred.toWin", { n: fmtCompact(Math.round(mine.stake * mine.odds)) }) : undefined}
+          >
+            {t("pred.stakeShort", { n: mine.stake })}
+          </span>
         ) : null}
       </td>
       <td className={cell} style={border}>
@@ -586,17 +595,19 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
               } else if (match.locked) {
                 opacity = 0.35;
               }
+              // The price shown: the one locked on my pick, else the live quote.
+              const price = isMine && mine.odds ? mine.odds : (!match.locked ? match.odds?.[choice] : null);
               return (
                 <button
                   key={choice}
                   disabled={!clickable}
-                  title={removable ? t("pred.removeBet") : undefined}
+                  title={removable ? t("pred.removeBet") : price ? `${t("pred.odds")} ${price.toFixed(2)}` : undefined}
                   onClick={() => {
                     if (!clickable) return;
                     if (removable) onCancelPick(mine.id, match.id, choice);
                     else onPick(match.id, choice, !mine);
                   }}
-                  className={`w-8 h-8 rounded-md text-xs font-bold flex items-center justify-center disabled:cursor-not-allowed shrink-0 group/chip ${pulsing ? "fl-anim-bet-place" : ""} ${clearingThis ? "fl-anim-bet-clear" : ""}`}
+                  className={`w-8 h-9 rounded-md text-xs font-bold flex flex-col items-center justify-center leading-none gap-0.5 disabled:cursor-not-allowed shrink-0 group/chip ${pulsing ? "fl-anim-bet-place" : ""} ${clearingThis ? "fl-anim-bet-clear" : ""}`}
                   style={{
                     background: bg, color, opacity, ...font,
                     transition: "opacity 150ms ease-out, background 150ms ease-out",
@@ -604,6 +615,7 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
                 >
                   <span className={removable ? "group-hover/chip:hidden" : ""}>{choice}</span>
                   {removable && <span className="hidden group-hover/chip:inline">×</span>}
+                  {price != null && <span style={{ fontSize: 8.5, fontWeight: 600, opacity: 0.8, ...mono }}>{price.toFixed(2)}</span>}
                 </button>
               );
             })}

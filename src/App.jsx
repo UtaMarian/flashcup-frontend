@@ -8,8 +8,12 @@ import {
   MapPin, UserPlus, Target, Handshake, ArrowRightLeft, Vote,
   ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone,
   Sparkles, Clock, Inbox, FileText, Shield, Globe,
-  Gift, Ticket, Coins,
+  Gift, Ticket, Coins, Volume2, VolumeX,
 } from "lucide-react";
+import { playSound, useSoundMuted } from "./lib/sound";
+import MissionsCard from "./Missions.jsx";
+import TimingDrill from "./training/TimingDrill.jsx";
+import TraitsPanel from "./training/TraitsPanel.jsx";
 import { api, ApiError, getToken, setToken } from "./lib/api";
 import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "./lib/oauth";
 import backgroundLogin from "./img_background/background_login.png";
@@ -24,7 +28,7 @@ import {
   COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART,
   CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader, Skeleton, SkeletonRows, SkeletonPost, SkeletonMatchRow,
   TeamLink, useCountdown, EVENT_META, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker,
-  Jersey, PitchFormation,
+  Jersey, PitchFormation, dailyGiftFor,
 } from "./ui.jsx";
 import { useI18n, LANGS } from "./i18n.jsx";
 import { useCountUp, DUR, EASE, useReducedMotion } from "./lib/motion";
@@ -1015,9 +1019,9 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
                 <Gift size={14} color={C.amber} />
                 {giftReady ? (
                   <>
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyCashForLevel(lvl))}</span>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl).cash)}</span>
                     <ResourceIcon cell={RESOURCE_ICON.CASH} size={13} />
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+1</span>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl).tokens}</span>
                     <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} />
                     <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 3px rgba(242,169,59,0.30)" }} />
                   </>
@@ -1855,6 +1859,7 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
         <div className="flex flex-col gap-6">
     
           <RewardsPanel onUserChanged={onUserChanged} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
+          <MissionsCard onUserChanged={onUserChanged} />
           <Card>
             <SectionTitle title={t("dash.progress")} />
             <div className="flex flex-col gap-4">
@@ -2009,6 +2014,8 @@ function DrillCard({ drill, value, energy, busy, error, onTrain }) {
           <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t(`attr.${drill.traitKey}`)}</span>
           <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.35)", ...mono }}>T{attrTier(value)}</span>
         </div>
+        {/* what this attribute does on match day (utils/matchSim.js) */}
+        <div className="-mt-1.5 text-[11px] leading-snug" style={{ color: accent, ...font }}>{t(`attrfx.${drill.traitKey}`)}</div>
         <div className="relative text-4xl font-bold leading-none" style={{ color: C.chalk, fontVariantNumeric: "tabular-nums", ...mono }}>
           {Math.round(animatedValue)}
           {gainKey && (
@@ -2053,6 +2060,11 @@ function DrillCard({ drill, value, energy, busy, error, onTrain }) {
 function Training({ user, progression, onUpdate, onNavigate }) {
   const { t } = useI18n();
   const [rowErrors, setRowErrors] = useState({});
+  const [muted, toggleMuted] = useSoundMuted();
+  const reducedMotion = useReducedMotion();
+  const [activeDrill, setActiveDrill] = useState(null); // drill whose timing mini-game is open
+  const [quick, setQuick] = useState(() => { try { return localStorage.getItem("fl_quick_train") === "1"; } catch { return false; } });
+  const toggleQuick = () => setQuick(q => { try { localStorage.setItem("fl_quick_train", q ? "0" : "1"); } catch { /* storage blocked */ } return !q; });
   const [levelUp, setLevelUp] = useState(null);       // { level, accent }
   const [daily, setDaily] = useState(readDailyCount);
   const [pendingCount, setPendingCount] = useState({}); // field -> in-flight optimistic +1s
@@ -2097,16 +2109,17 @@ function Training({ user, progression, onUpdate, onNavigate }) {
     if (runningRef.current) return;
     runningRef.current = true;
     while (queueRef.current.length) {
-      const { key, field } = queueRef.current.shift();
+      const { key, field, quality } = queueRef.current.shift();
       const before = beforeLevelRef.current[key];
       try {
-        const { user: u, progression: p } = await api.train(key);
+        const { user: u, progression: p } = await api.train(key, quality || undefined);
         onUpdate(u, p);                 // server truth replaces the optimistic value…
         applyPending(field, -1);        // …and the matching pending +1 is retired
         setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
         if (p && before != null && p.level > before) {
           const d = DRILLS.find(x => x.traitKey === key);
           setLevelUp(prev => prev || { level: p.level, accent: d ? d.accentColor : C.amber });
+          playSound("levelUp");
         }
       } catch (e) {
         applyPending(field, -1);        // revert the optimistic bump
@@ -2117,19 +2130,31 @@ function Training({ user, progression, onUpdate, onNavigate }) {
     runningRef.current = false;
   }, [onUpdate, applyPending]);
 
-  const trainOne = useCallback((drill) => {
+  // `quality` ("perfect" | "good") comes from the timing mini-game and earns
+  // bonus XP; `silent` skips the click when the mini-game already made a sound.
+  const trainOne = useCallback((drill, quality = null, silent = false) => {
     const { field, traitKey: key } = drill;
     if ((user[field] || 0) + (pendingCount[field] || 0) >= ATTRIBUTE_MAX) return;
-    if (dispEnergy < TRAIN_ENERGY_COST) return;
+    if (dispEnergy < TRAIN_ENERGY_COST) { playSound("denied"); return; }
+    if (!silent) playSound("train");
     setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
     beforeLevelRef.current[key] = levelRef.current;
     applyPending(field, +1);                                   // visuals happen now…
     setDaily(prev => { const n = prev + 1; writeDailyCount(n); return n; });
-    queueRef.current.push({ key, field });
+    queueRef.current.push({ key, field, quality });
     processQueue();                                            // …request goes out after
   }, [user, pendingCount, dispEnergy, applyPending, processQueue]);
 
   const lowEnergy = dispEnergy < TRAIN_ENERGY_COST;
+
+  // A click on a drill opens the timing mini-game — unless the player chose
+  // quick mode (or asked the OS for reduced motion), where it trains directly.
+  const startDrill = (drill) => {
+    if (quick || reducedMotion) { trainOne(drill); return; }
+    if ((user[drill.field] || 0) + (pendingCount[drill.field] || 0) >= ATTRIBUTE_MAX) return;
+    if (lowEnergy) { playSound("denied"); return; }
+    setActiveDrill(drill);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -2159,6 +2184,7 @@ function Training({ user, progression, onUpdate, onNavigate }) {
             </div>
             <EnergyMeter energy={dispEnergy} accent={C.turf} />
             <p className="mt-2 text-[11px]" style={{ color: "rgba(255,255,255,0.45)", ...font }}>{t("train.costNote")}</p>
+            <p className="mt-1 text-[11px]" style={{ color: dispEnergy < 60 ? C.amber : "rgba(255,255,255,0.45)", ...font }}>{t("train.fitnessNote")}</p>
           </div>
 
           <div className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${C.amber}33` }}>
@@ -2186,7 +2212,28 @@ function Training({ user, progression, onUpdate, onNavigate }) {
         {/* drills */}
         <div className="mb-4 mt-7 flex items-end justify-between">
           <h3 className="text-xl font-bold uppercase" style={{ color: C.chalk, ...font, letterSpacing: 0.5 }}>{t("train.drillsTitle")}</h3>
-          <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.avgOverall")} {avg}</span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.avgOverall")} {avg}</span>
+            <button
+              onClick={toggleQuick}
+              className="rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider"
+              style={{ background: quick ? C.amber : "rgba(255,255,255,0.08)", color: quick ? C.ink : C.mist, ...font }}
+              title={t("train.quickHint")}
+              aria-pressed={quick}
+            >
+              {t("train.quick")}
+            </button>
+            <button
+              onClick={toggleMuted}
+              className="flex h-8 w-8 items-center justify-center rounded-full"
+              style={{ background: "rgba(255,255,255,0.08)", color: muted ? "rgba(255,255,255,0.4)" : C.chalk }}
+              title={t(muted ? "md.soundOff" : "md.soundOn")}
+              aria-label={t(muted ? "md.soundOff" : "md.soundOn")}
+              aria-pressed={!muted}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {DRILLS.map(drill => (
@@ -2197,10 +2244,12 @@ function Training({ user, progression, onUpdate, onNavigate }) {
               energy={dispEnergy}
               busy={(pendingCount[drill.field] || 0) > 0}
               error={rowErrors[drill.traitKey]}
-              onTrain={() => trainOne(drill)}
+              onTrain={() => startDrill(drill)}
             />
           ))}
         </div>
+
+        <TraitsPanel user={user} level={lvl} onUserUpdated={(u) => onUpdate(u, progression)} />
 
         {lowEnergy && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3" style={{ background: "rgba(196,72,60,0.12)", border: `1px solid ${C.red}44` }}>
@@ -2213,6 +2262,20 @@ function Training({ user, progression, onUpdate, onNavigate }) {
           </div>
         )}
       </div>
+
+      {activeDrill && (
+        <TimingDrill
+          drill={activeDrill}
+          value={dispValue(activeDrill.field)}
+          label={t(`attr.${activeDrill.traitKey}`)}
+          onCancel={() => setActiveDrill(null)}
+          onResult={(quality) => {
+            const drill = activeDrill;
+            setActiveDrill(null);
+            trainOne(drill, quality === "miss" ? null : quality, true);
+          }}
+        />
+      )}
 
       {levelUp && (
         <React.Suspense fallback={null}>
@@ -2413,6 +2476,23 @@ function Shop({ user, onUpdate, onNavigate }) {
               </>
             ) : t("shop.dailyGiftDesc")}
           </div>
+          {gift && (() => {
+            // Ready → the day about to be claimed; otherwise the streak held so far.
+            const day = gift.ready ? gift.nextStreak : gift.streak;
+            const lit = Math.min(day, gift.streakCap);
+            return (
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                <span className="flex gap-1" aria-hidden="true">
+                  {Array.from({ length: gift.streakCap }, (_, i) => (
+                    <span key={i} className="rounded-full" style={{ width: 7, height: 7, background: i < lit ? C.amber : "rgba(255,255,255,0.14)" }} />
+                  ))}
+                </span>
+                <span className="text-[11px] font-bold" style={{ color: C.amber, ...font }}>
+                  {t("shop.streak", { n: day, cap: gift.streakCap })}{gift.ready && gift.bonusPct > 0 ? ` · +${gift.bonusPct}%` : ""}
+                </span>
+              </div>
+            );
+          })()}
         </div>
         {gift && gift.ready ? (
           <button

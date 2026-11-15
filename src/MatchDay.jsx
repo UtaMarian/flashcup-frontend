@@ -1,24 +1,28 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import gsap from "gsap";
-import { Play, Pause, RotateCcw } from "lucide-react";
+import { Play, Pause, RotateCcw, Volume2, VolumeX, Star } from "lucide-react";
 import {
-  C, font, mono, Badge, GridCells, HOME_BLUE, AWAY_RED, COVERS, fmtCompact,
+  C, font, mono, Badge, GridCells, HOME_BLUE, AWAY_RED, COVERS, fmtCompact, PositionBadge,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 import { useReducedMotion } from "./lib/motion";
 import { matchCommentary } from "./lib/matchCommentary";
+import { computeRatings, fieldedPlayers, ratingColor } from "./lib/matchRatings";
+import { playSound, startAmbience, stopAmbience, useSoundMuted } from "./lib/sound";
+import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
+import PenaltyShootout, { kicksFromScore } from "./matchday/PenaltyShootout.jsx";
 
 const LIVE_WINDOW_MS = 3 * 60 * 1000; // confirmed with the user: ~2-3 minutes
 const MINUTE_SECONDS = 1; // 1 simulated minute ≈ 1 real second
 const HALFTIME_PAUSE_MS = 2000;
 const CELEBRATION_MS = 2500;
 
-const EVENT_WEIGHT = { GOAL: 5, CHANCE: 3, SHOT: 1.5, CORNER: 1, PENALTY_MISS: 2 };
+const KICK_INTERVAL_MS = 1500; // one shootout kick revealed every 1.5s
+const RATINGS_SHOWN = 11;
 
-// Friendly, immediately-readable glyphs for the event ticker — plain emoji
-// (no icon library) rendered inside a small team-tinted badge, in place of
-// the previous flat monochrome line icons.
-const EVENT_EMOJI = { GOAL: "⚽", SHOT: "🧤", CHANCE: "🔥", CORNER: "🚩", CARD: "🟨", PENALTY_MISS: "❌" };
+const EVENT_WEIGHT = { GOAL: 5, CHANCE: 3, SHOT: 1.5, CORNER: 1, PENALTY_MISS: 2 };
+// Crowd / referee reaction as the replay clock passes each event type.
+const EVENT_SOUND = { GOAL: "goal", SHOT: "ooh", CHANCE: "ooh", PENALTY_MISS: "ooh", CARD: "card", RED_CARD: "card" };
 
 function EventBadge({ type, color }) {
   return (
@@ -254,7 +258,7 @@ function EventTicker({ items, homeTeamId }) {
               <span>{line}</span>
             ) : (
               <span>
-                {t(`md.evt.${e.type}`)}{name ? ` — ${name}` : ""}
+                {t(e.type === "GOAL" && e.detail === "PENALTY" ? "md.evt.PENALTY_GOAL" : `md.evt.${e.type}`)}{name ? ` — ${name}` : ""}
                 {e.assistBy && <span style={{ color: "rgba(245,247,242,0.6)" }}> ({t("md.assistShort", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })})</span>}
               </span>
             )}
@@ -265,8 +269,90 @@ function EventTicker({ items, homeTeamId }) {
   );
 }
 
-function FullTimeCard({ match, homeTeam, awayTeam, goalEvents, mvp }) {
+/** Man of the match — the card flips in and its rating counts up from 0. */
+function MotmCard({ entry, team, color, reducedMotion }) {
   const { t } = useI18n();
+  const cardRef = useRef(null);
+  const numRef = useRef(null);
+
+  useEffect(() => {
+    if (!cardRef.current || !numRef.current) return;
+    if (reducedMotion) { numRef.current.textContent = entry.rating.toFixed(1); return; }
+    const counter = { v: 0 };
+    const tl = gsap.timeline();
+    tl.fromTo(cardRef.current,
+      { rotateY: -88, opacity: 0, scale: 0.9 },
+      { rotateY: 0, opacity: 1, scale: 1, duration: 0.7, ease: "back.out(1.5)" })
+      .to(counter, {
+        v: entry.rating, duration: 0.9, ease: "power2.out",
+        onUpdate: () => { if (numRef.current) numRef.current.textContent = counter.v.toFixed(1); },
+      }, 0.25);
+    return () => tl.kill();
+  }, [entry.player.id, entry.rating, reducedMotion]);
+
+  const line = [
+    entry.goals ? `⚽ ${entry.goals}` : null,
+    entry.assists ? `🅰️ ${entry.assists}` : null,
+  ].filter(Boolean).join("   ");
+
+  return (
+    <div style={{ perspective: 700 }}>
+      <div
+        ref={cardRef}
+        className="fl-anim-shimmer relative flex items-center gap-3 rounded-xl p-3"
+        style={{ background: `linear-gradient(120deg, ${C.amber}, #F7D08A 55%, ${C.amber})`, boxShadow: "0 8px 22px rgba(242,169,59,0.3)" }}
+      >
+        <div className="flex flex-col items-center justify-center rounded-lg shrink-0" style={{ width: 58, height: 58, background: C.ink }}>
+          <span ref={numRef} className="text-xl font-bold tabular-nums" style={{ color: C.amber, ...mono }}>{entry.rating.toFixed(1)}</span>
+          <Star size={11} color={C.amber} fill={C.amber} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(11,20,32,0.65)", ...font }}>{t("md.mvp")}</div>
+          <div className="text-base font-bold truncate" style={{ color: C.ink, ...font }}>{entry.player.firstName} {entry.player.lastName}</div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: color, border: "1px solid rgba(11,20,32,0.4)" }} />
+            <span className="text-[11px] font-bold truncate" style={{ color: "rgba(11,20,32,0.75)", ...font }}>{team?.name}</span>
+            {line && <span className="text-[11px] font-bold" style={{ color: C.ink, ...mono }}>{line}</span>}
+          </div>
+        </div>
+        <Badge team={team} size={36} />
+      </div>
+    </div>
+  );
+}
+
+function RatingsColumn({ team, color, entries, motmId }) {
+  return (
+    <div className="flex-1 min-w-0">
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <span className="w-2 h-2 rounded-full" style={{ background: color }} />
+        <span className="text-[10px] font-bold uppercase tracking-widest truncate" style={{ color: "rgba(245,247,242,0.7)", ...font }}>{team?.name}</span>
+      </div>
+      <div className="flex flex-col gap-1">
+        {entries.map((e, i) => (
+          <div key={e.player.id} className="fl-anim-pop flex items-center gap-1.5 text-xs" style={{ animationDelay: `${0.5 + i * 0.04}s`, color: C.chalk, ...font }}>
+            <span className="shrink-0 text-center rounded font-bold tabular-nums" style={{ width: 30, padding: "1px 0", background: ratingColor(e.rating), color: "#fff", ...mono }}>
+              {e.rating.toFixed(1)}
+            </span>
+            <PositionBadge pos={e.player.position} size="xs" />
+            <span className="truncate" style={{ fontWeight: e.player.id === motmId ? 700 : 400 }}>{e.player.lastName || e.player.firstName}</span>
+            {e.player.id === motmId && <Star size={10} color={C.amber} fill={C.amber} className="shrink-0" />}
+            {(e.goals > 0 || e.assists > 0) && (
+              <span className="shrink-0 ml-auto" style={{ color: "rgba(245,247,242,0.65)", fontSize: 10 }}>
+                {e.goals > 0 && `⚽${e.goals > 1 ? e.goals : ""}`}{e.assists > 0 && ` 🅰️${e.assists > 1 ? e.assists : ""}`}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FullTimeCard({ match, homeTeam, awayTeam, goalEvents, ratings, reducedMotion }) {
+  const { t } = useI18n();
+  const motm = ratings.motm;
+  const motmIsHome = motm ? motm.teamId === match.homeTeamId : false;
   return (
     <div className="fl-anim-pop rounded-xl p-4" style={{ background: "rgba(11,20,32,0.7)", border: "1px solid rgba(255,255,255,0.12)" }}>
       <div className="text-center text-xs font-bold uppercase tracking-widest mb-3" style={{ color: C.amber, ...font }}>{t("md.fulltime")}</div>
@@ -277,15 +363,19 @@ function FullTimeCard({ match, homeTeam, awayTeam, goalEvents, mvp }) {
           <div key={e.id} className="flex items-center gap-2 text-xs" style={{ color: C.chalk, ...font }}>
             <span className="w-8 shrink-0" style={mono}>{e.minute}'</span>
             <span className="w-2 h-2 rounded-full shrink-0" style={{ background: e.teamId === match.homeTeamId ? HOME_BLUE : AWAY_RED }} />
-            <span>{e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "?"}</span>
+            <span>{e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "?"}{e.detail === "PENALTY" ? " (pen.)" : ""}</span>
             {e.assistBy && <span style={{ color: "rgba(245,247,242,0.55)" }}>({t("md.assistShort", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })})</span>}
           </div>
         ))}
       </div>
-      {mvp && (
-        <div className="flex items-center gap-2 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}>
-          <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded" style={{ background: C.amber, color: C.ink, ...font }}>{t("md.mvp")}</span>
-          <span className="text-sm font-bold" style={{ color: C.chalk, ...font }}>{mvp.player.firstName} {mvp.player.lastName}</span>
+      {motm && (
+        <div className="flex flex-col gap-3 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}>
+          <MotmCard entry={motm} team={motmIsHome ? homeTeam : awayTeam} color={motmIsHome ? HOME_BLUE : AWAY_RED} reducedMotion={reducedMotion} />
+          <div className="text-[10px] uppercase tracking-widest" style={{ color: "rgba(245,247,242,0.55)", ...font }}>{t("md.ratings")}</div>
+          <div className="flex gap-4">
+            <RatingsColumn team={homeTeam} color={HOME_BLUE} entries={ratings.home.slice(0, RATINGS_SHOWN)} motmId={motm.player.id} />
+            <RatingsColumn team={awayTeam} color={AWAY_RED} entries={ratings.away.slice(0, RATINGS_SHOWN)} motmId={motm.player.id} />
+          </div>
         </div>
       )}
     </div>
@@ -318,9 +408,26 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
     return Date.now() - new Date(match.simulatedAt).getTime() < LIVE_WINDOW_MS;
   }, [match.simulatedAt]);
 
+  // Knockout tie settled on penalties → the stored kick order (or, for
+  // shootouts played before it was stored, one rebuilt from the score).
+  const kicks = useMemo(() => {
+    if (!match.penaltyScore) return [];
+    return match.penaltyKicks?.length ? match.penaltyKicks : kicksFromScore(match.penaltyScore, match.id);
+  }, [match.penaltyKicks, match.penaltyScore, match.id]);
+  const hasKicks = kicks.length > 0;
+
+  const ratings = useMemo(() => computeRatings({
+    match,
+    homePlayers: fieldedPlayers(match.homeLineup, match.homeSquad),
+    awayPlayers: fieldedPlayers(match.awayLineup, match.awaySquad),
+  }), [match]);
+
+  const [muted, toggleMuted] = useSoundMuted();
+
   const startsPlaying = isLive && !reducedMotion;
   const [virtualMinute, setVirtualMinute] = useState(startsPlaying ? 0 : totalMinutes);
   const [playing, setPlaying] = useState(startsPlaying);
+  const [shootoutStep, setShootoutStep] = useState(startsPlaying ? 0 : kicks.length);
   const [halftimeBanner, setHalftimeBanner] = useState(false);
   const [celebration, setCelebration] = useState(null);
   const [playKey, setPlayKey] = useState(0);
@@ -332,9 +439,16 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
   const halftimeShownRef = useRef(!startsPlaying);
   const prevMinuteRef = useRef(virtualMinute);
 
+  const kickoffKeyRef = useRef(-1);
+  const everPlayedRef = useRef(false);
+
+  const clockDone = virtualMinute >= totalMinutes;
+  const finished = clockDone && shootoutStep >= kicks.length;
+
   // Playback clock — 1 simulated minute per real second, with a pause at 45'.
+  // Once the 90 are up, a shootout (if any) takes over — see the effect below.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || clockDone) return;
     const tick = (ts) => {
       if (lastTsRef.current == null) lastTsRef.current = ts;
       const dtSeconds = (ts - lastTsRef.current) / 1000;
@@ -354,7 +468,7 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
           return 45;
         }
         if (next >= totalMinutes) {
-          setPlaying(false);
+          if (!hasKicks) setPlaying(false);
           return totalMinutes;
         }
         return next;
@@ -366,20 +480,64 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       lastTsRef.current = null;
     };
-  }, [playing, totalMinutes]);
+  }, [playing, clockDone, totalMinutes, hasKicks]);
+
+  // Penalty shootout — after the final whistle, one kick is revealed every
+  // KICK_INTERVAL_MS (pausing with the play button, like the clock).
+  useEffect(() => {
+    if (!playing || !hasKicks || !clockDone) return;
+    if (shootoutStep >= kicks.length) { setPlaying(false); return; }
+    const tm = setTimeout(() => setShootoutStep(s => s + 1), shootoutStep === 0 ? KICK_INTERVAL_MS + 500 : KICK_INTERVAL_MS);
+    return () => clearTimeout(tm);
+  }, [playing, hasKicks, clockDone, shootoutStep, kicks.length]);
 
   // Goal celebration — detects the clock crossing a goal's minute going
   // forward (not on backward scrubs). Split from the auto-hide timer below:
   // `virtualMinute` changes every animation frame, so a timeout scheduled
   // in *this* effect would get cancelled by its own cleanup on the very
   // next frame, before it ever had a chance to fire.
+  // The same crossing drives the crowd — but only while actually playing,
+  // so dragging the scrubber across ten events stays silent.
   useEffect(() => {
     const prev = prevMinuteRef.current;
     prevMinuteRef.current = virtualMinute;
     if (virtualMinute <= prev) return;
     const justScored = goalEvents.find(e => e.minute > prev && e.minute <= virtualMinute);
     if (justScored) setCelebration(justScored);
-  }, [virtualMinute, goalEvents]);
+    if (playing) {
+      const crossed = timeline.filter(e => e.minute > prev && e.minute <= virtualMinute);
+      const loudest = crossed.find(e => e.type === "GOAL") || crossed.find(e => EVENT_SOUND[e.type]);
+      if (loudest) playSound(EVENT_SOUND[loudest.type]);
+    }
+  }, [virtualMinute, goalEvents, timeline, playing]);
+
+  /* --- sound: stadium murmur while the replay runs, whistles at the
+     kickoff / half-time / full-time marks, and each shootout kick --- */
+  useEffect(() => {
+    if (!playing) return;
+    everPlayedRef.current = true;
+    startAmbience();
+    return stopAmbience;
+  }, [playing, muted]);
+
+  useEffect(() => {
+    if (!playing || kickoffKeyRef.current === playKey || prevMinuteRef.current > 0.5) return;
+    kickoffKeyRef.current = playKey;
+    playSound("kickoff");
+  }, [playing, playKey]);
+
+  useEffect(() => { if (halftimeBanner) playSound("halftime"); }, [halftimeBanner]);
+
+  useEffect(() => { if (clockDone && everPlayedRef.current) playSound("fulltime"); }, [clockDone]);
+
+  useEffect(() => {
+    if (!playing || shootoutStep === 0) return;
+    const kick = kicks[shootoutStep - 1];
+    if (!kick) return;
+    playSound("kick");
+    playSound(shootoutStep >= kicks.length ? "goal" : kick.scored ? "cheer" : "ooh");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shootoutStep]);
 
   // Auto-hides the celebration a fixed time after it's set — only re-runs
   // when `celebration` itself changes (once per goal), so the timer isn't
@@ -441,26 +599,16 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
     return Math.max(8, Math.min(92, (home / total) * 100));
   }, [virtualMinute, timeline, match.homeTeamId, match.awayTeamId]);
 
-  const mvp = useMemo(() => {
-    const score = new Map();
-    const bump = (player, pts) => {
-      if (!player) return;
-      const cur = score.get(player.id) || { points: 0, player };
-      cur.points += pts;
-      score.set(player.id, cur);
-    };
-    for (const e of goalEvents) { bump(e.scorer, 2); bump(e.assistBy, 1); }
-    const ranked = [...score.values()].sort((a, b) => b.points - a.points);
-    return ranked[0] || null;
-  }, [goalEvents]);
-
-  const finished = virtualMinute >= totalMinutes;
+  // Running shootout tally — only the kicks revealed so far.
+  const pensHome = kicks.slice(0, shootoutStep).filter(k => k.side === "HOME" && k.scored).length;
+  const pensAway = kicks.slice(0, shootoutStep).filter(k => k.side === "AWAY" && k.scored).length;
 
   const togglePlay = () => {
     if (finished) {
       halftimeShownRef.current = false;
       prevMinuteRef.current = 0;
       setVirtualMinute(0);
+      setShootoutStep(0);
       setPlaying(true);
       setPlayKey(k => k + 1);
       return;
@@ -473,6 +621,7 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
     const v = Number(e.target.value);
     if (v < prevMinuteRef.current) halftimeShownRef.current = v >= 45; // scrubbed backward past halftime
     setVirtualMinute(v);
+    setShootoutStep(v >= totalMinutes ? kicks.length : 0); // the shootout only exists past the final whistle
   };
 
   const celebrationIsHome = celebration ? celebration.teamId === match.homeTeamId : false;
@@ -507,15 +656,27 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
               {t("md.replay")}
             </span>
           )}
-          <span className="text-2xl font-bold" style={{ ...mono, color: C.chalk }}>{finished ? t("md.fulltime") : clockLabel(virtualMinute)}</span>
-          <button
-            onClick={togglePlay}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
-            style={{ background: "rgba(255,255,255,0.12)", color: C.chalk }}
-            title={finished ? t("md.watchReplay") : playing ? t("md.pause") : t("md.play")}
-          >
-            {finished ? <RotateCcw size={16} /> : playing ? <Pause size={16} /> : <Play size={16} />}
-          </button>
+          <span className="text-2xl font-bold" style={{ ...mono, color: C.chalk }}>{clockDone ? t("md.fulltime") : clockLabel(virtualMinute)}</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleMuted}
+              className="w-9 h-9 rounded-full flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.12)", color: muted ? "rgba(245,247,242,0.5)" : C.chalk }}
+              title={t(muted ? "md.soundOff" : "md.soundOn")}
+              aria-label={t(muted ? "md.soundOff" : "md.soundOn")}
+              aria-pressed={!muted}
+            >
+              {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+            <button
+              onClick={togglePlay}
+              className="w-9 h-9 rounded-full flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.12)", color: C.chalk }}
+              title={finished ? t("md.watchReplay") : playing ? t("md.pause") : t("md.play")}
+            >
+              {finished ? <RotateCcw size={16} /> : playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center justify-center gap-6 md:gap-10">
@@ -525,8 +686,11 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
           </div>
           <div className="flex flex-col items-center">
             <div className="text-4xl font-bold" style={{ ...mono, color: C.chalk }}>{homeScore} – {awayScore}</div>
-            {finished && match.penaltyScore && (
-              <span className="text-xs" style={{ color: "rgba(245,247,242,0.7)", ...font }}>pen. {match.penaltyScore}</span>
+            {match.isDerby && (
+              <span className="mt-0.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider" style={{ background: "rgba(210,69,59,0.25)", color: "#F0A79F", ...font }}>{t("derby.badge")}</span>
+            )}
+            {clockDone && hasKicks && (
+              <span className="text-xs tabular-nums" style={{ color: "rgba(245,247,242,0.7)", ...font }}>pen. {pensHome}-{pensAway}</span>
             )}
           </div>
           <div className="flex flex-col items-center gap-2">
@@ -535,10 +699,15 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5">
-          <StatCompareRow label={t("vs.influence")} home={match.homeInfluence || 0} away={match.awayInfluence || 0} />
-          <StatCompareRow label={t("vs.totalLevel")} home={match.homeTotalLevel || 0} away={match.awayTotalLevel || 0} />
-        </div>
+        <PitchReplay
+          match={match}
+          minute={virtualMinute}
+          timeline={timeline}
+          celebration={celebration}
+          homeChoreo={homeChoreo}
+          awayChoreo={awayChoreo}
+          reducedMotion={reducedMotion}
+        />
 
         <MomentumBar pct={momentumPct} />
 
@@ -548,6 +717,15 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
           className="w-full"
           aria-label={t("md.momentum")}
         />
+
+        {clockDone && hasKicks && (
+          <PenaltyShootout kicks={kicks} step={shootoutStep} homeTeam={homeTeam} awayTeam={awayTeam} reducedMotion={reducedMotion} />
+        )}
+
+        <div className="flex flex-col gap-2.5">
+          <StatCompareRow label={t("vs.influence")} home={match.homeInfluence || 0} away={match.awayInfluence || 0} />
+          <StatCompareRow label={t("vs.totalLevel")} home={match.homeTotalLevel || 0} away={match.awayTotalLevel || 0} />
+        </div>
 
         {tifoCount > 0 && <TabBar active={activeTab} onChange={setActiveTab} tifoCount={tifoCount} />}
 
@@ -561,7 +739,7 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
           </div>
         )}
 
-        {finished && <FullTimeCard match={match} homeTeam={homeTeam} awayTeam={awayTeam} goalEvents={goalEvents} mvp={mvp} />}
+        {finished && <FullTimeCard match={match} homeTeam={homeTeam} awayTeam={awayTeam} goalEvents={goalEvents} ratings={ratings} reducedMotion={reducedMotion} />}
       </div>
 
       {celebration && <GoalOverlay event={celebration} homeTeam={homeTeam} awayTeam={awayTeam} isHome={celebrationIsHome} />}

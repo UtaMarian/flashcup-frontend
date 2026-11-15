@@ -231,6 +231,39 @@ export const TACTIC_STYLE_LABELS = { ECHILIBRAT: "Echilibrat", OFENSIV: "Ofensiv
 export const TACTIC_MARKING_LABELS = { ZONAL: "Zonal", OM_LA_OM: "Om la om" };
 export const TACTIC_PRESSING_LABELS = { SCAZUT: "Scăzut", MEDIU: "Mediu", RIDICAT: "Ridicat" };
 
+// Tactic matchups — kept in sync with flashleague-backend/src/utils/tactics.js.
+// Each style beats exactly one other; the pressing / marking tables say how
+// that choice fares against an opposing style (-1 stifles it, +1 feeds it).
+export const TACTIC_STYLE_BEATS = { CONTRAATAC: "OFENSIV", OFENSIV: "POSESIE", POSESIE: "DEFENSIV", DEFENSIV: "CONTRAATAC" };
+export const TACTIC_PRESSING_VS_STYLE = { RIDICAT: { POSESIE: -1, CONTRAATAC: 1 }, SCAZUT: { CONTRAATAC: -1, POSESIE: 1 } };
+export const TACTIC_MARKING_VS_STYLE = { OM_LA_OM: { CONTRAATAC: -1, POSESIE: 1 } };
+/** Energy at kickoff below which a player performs under his level (matchSim.js fitness). */
+export const FULL_FITNESS_ENERGY = 60;
+
+/**
+ * How `own` setup fares against `opp` setup ({ style, marking, pressing }).
+ * Returns [{ good, mine: [kind, value], theirs: [kind, value] }] — kind is
+ * "style" | "press" | "mark", matching the `tac.<kind>.<value>` i18n keys.
+ */
+export function tacticMatchup(own, opp) {
+  if (!own || !opp) return [];
+  const out = [];
+  const add = (good, mine, theirs) => out.push({ good, mine, theirs });
+  if (TACTIC_STYLE_BEATS[own.style] === opp.style) add(true, ["style", own.style], ["style", opp.style]);
+  if (TACTIC_STYLE_BEATS[opp.style] === own.style) add(false, ["style", own.style], ["style", opp.style]);
+  // my pressing / marking against their style
+  const myPress = TACTIC_PRESSING_VS_STYLE[own.pressing]?.[opp.style];
+  if (myPress) add(myPress < 0, ["press", own.pressing], ["style", opp.style]);
+  const myMark = TACTIC_MARKING_VS_STYLE[own.marking]?.[opp.style];
+  if (myMark) add(myMark < 0, ["mark", own.marking], ["style", opp.style]);
+  // their pressing / marking against my style
+  const theirPress = TACTIC_PRESSING_VS_STYLE[opp.pressing]?.[own.style];
+  if (theirPress) add(theirPress > 0, ["style", own.style], ["press", opp.pressing]);
+  const theirMark = TACTIC_MARKING_VS_STYLE[opp.marking]?.[own.style];
+  if (theirMark) add(theirMark > 0, ["style", own.style], ["mark", opp.marking]);
+  return out;
+}
+
 /** Attributes are trained one point at a time, up to this ceiling. */
 export const ATTRIBUTE_MAX = 1000;
 
@@ -501,6 +534,31 @@ export function dailyCashForLevel(level) {
 }
 
 /** Flat cash stake per prediction, scaled by level. Kept in sync with flashleague-backend/src/utils/predictions.js. */
+/**
+ * What the next daily-gift claim pays, login streak included — mirrors
+ * dailyGiftState() in flashleague-backend players.controller.js: claiming
+ * within 48h keeps the streak, each day adds +15% cash up to day 7, and
+ * every 7th day adds 2 bonus tokens.
+ */
+export function dailyGiftFor(user, level) {
+  const last = user?.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
+  const alive = !!last && Date.now() - last < 2 * 24 * 60 * 60 * 1000;
+  const nextStreak = (alive ? user.giftStreak || 0 : 0) + 1;
+  const bonusPct = (Math.min(nextStreak, 7) - 1) * 15;
+  return {
+    cash: Math.round(dailyCashForLevel(level) * (1 + bonusPct / 100)),
+    tokens: 1 + (nextStreak % 7 === 0 ? 2 : 0),
+    nextStreak,
+    bonusPct,
+  };
+}
+
+/** A derby: either club names the other as its rival (Team.rivalTeamId). */
+export function isDerbyPair(home, away) {
+  if (!home || !away) return false;
+  return home.rivalTeamId === away.id || away.rivalTeamId === home.id;
+}
+
 export function betAmountForLevel(level) {
   return Math.max(1, level) * 10;
 }

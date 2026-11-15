@@ -55,7 +55,10 @@ export const api = {
   playerMe: () => request("/players/me"),
   updateProfile: (payload) => request("/players/me", { method: "PATCH", body: payload }),
   changePassword: (payload) => request("/players/me/password", { method: "PATCH", body: payload }),
-  train: (attribute) => request("/players/me/train", { method: "POST", body: { attribute } }),
+  train: (attribute, quality) => request("/players/me/train", { method: "POST", body: { attribute, quality } }),
+  chooseTrait: (tier, trait) => request("/players/me/trait", { method: "POST", body: { tier, trait } }),
+  getMissions: () => request("/missions/me"),
+  claimMission: (key) => request(`/missions/${key}/claim`, { method: "POST" }),
   getShop: () => request("/players/me/shop"),
   createShopCheckout: (kind, packId) => request("/players/me/shop/checkout", { method: "POST", body: { kind, packId } }),
   getShopOrderStatus: (sessionId) => request(`/players/me/shop/orders/${sessionId}`),
@@ -123,6 +126,7 @@ export const api = {
   // manager
   kickPlayer: (userId) => request(`/manager/kick/${userId}`, { method: "POST" }),
   getLineup: () => request("/manager/lineup"),
+  getScouting: () => request("/manager/scouting"),
   saveLineup: (payload) => request("/manager/lineup", { method: "PUT", body: payload }),
   updateTeamColors: (payload) => request("/manager/team", { method: "PATCH", body: payload }),
 

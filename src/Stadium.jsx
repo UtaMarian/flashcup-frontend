@@ -12,6 +12,7 @@ import {
   CoverHeader, Tabs, TabSwap, COVERS, COMPETITION_META, ScoreBoxes,
   StickerSprite, STICKERS, FlagIcon, fmtCompact, RESOURCE_ICON, ResourceIcon,
   FORMATIONS, Loader, Skeleton, SkeletonMatchRow, GridCells, HOME_BLUE, AWAY_RED,
+  isDerbyPair,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 import { useReducedMotion } from "./lib/motion";
@@ -443,6 +444,9 @@ function LineupPitch({ team, lineup, side }) {
                 <div key={i} className="flex flex-col items-center gap-0.5" style={{ width: 52 }}>
                   <div className="relative w-8 h-8 rounded-full flex items-center justify-center" style={{ background: "rgba(255,255,255,0.14)" }}>
                     <Shirt size={17} color={p ? positionColor(pos).bg : "rgba(255,255,255,0.4)"} strokeWidth={2.3} />
+                    {p && p.id === lineup.captainId && (
+                      <span className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold" style={{ background: C.chalk, color: C.ink, ...mono }} title={t("lu.captain")}>C</span>
+                    )}
                     {mismatch && (
                       <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full flex items-center justify-center" style={{ background: C.amber }} title={t("stad.outOfPosition")}>
                         <AlertTriangle size={8} color={C.ink} strokeWidth={3} />
@@ -600,6 +604,7 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
                 <div className="text-4xl font-bold" style={{ ...mono, color: C.chalk }}>vs</div>
                 <span className="text-xs" style={{ color: "rgba(245,247,242,0.7)", ...font }}>{fmtDate(match.scheduledAt)}</span>
                 <Pill tone={locked ? "slate" : "amber"}>{locked ? t("stad.badgeLocked") : t("stad.badgeOpen")}</Pill>
+                {match.isDerby && <Pill tone="red">{t("derby.badge")}</Pill>}
               </div>
               <button
                 onClick={() => awayTeam && onOpenClub?.(awayTeam.id)}
@@ -809,6 +814,9 @@ function MatchCard({ m, onOpenMatch, onOpenClub }) {
             <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: meta.accent, color: "#fff", ...font }}>
               {compLabel}
             </span>
+            {isDerbyPair(m.homeTeam, m.awayTeam) && (
+              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: C.red, color: "#fff", ...font }} title={t("derby.badge")}>Derby</span>
+            )}
             {m.bracketRound && (
               <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: "rgba(255,255,255,0.10)", color: C.chalk, ...font }}>
                 {t(`bracket.${m.bracketRound}`)}

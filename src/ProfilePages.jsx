@@ -8,6 +8,8 @@ import {
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
   trophyScopeLabel, trophyPlaceLabel, LeagueFlag, Loader,
 } from "./ui.jsx";
+import AchievementGrid from "./Achievements.jsx";
+import { TraitPill, parseTraits } from "./training/TraitsPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 
 const FLAGGED_TROPHY_TYPES = new Set(["LIGA", "CUPA_INTERNA", "MVP_LIGA", "SUPERCUPA_NATIONALA", "GHETA_AUR"]);
@@ -350,7 +352,8 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
   if (error) return <ErrorPage error={error} onBack={onBack} />;
   if (!data) return <Loader full />;
 
-  const { user, trophies, teamHistory, transfers = [], seasonStats } = data;
+  const { user, trophies, teamHistory, transfers = [], seasonStats, achievements = [] } = data;
+  const traits = Object.values(parseTraits(user.traitsJson));
   // MVP · Campionat (MVP_LIGA) and the Golden Boot (GHETA_AUR) are personal
   // awards — they belong under "Distincții", not the club-trophy cabinet.
   const PERSONAL_TROPHY_TYPES = new Set(["MVP_LIGA", "GHETA_AUR"]);
@@ -479,6 +482,16 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
             </div>
           ))}
         </div>
+      </Card>
+
+      <Card>
+        <SectionTitle title={t("ach.title")} />
+        {traits.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            {traits.map(tr => <TraitPill key={tr} trait={tr} />)}
+          </div>
+        )}
+        <AchievementGrid achievements={achievements} />
       </Card>
 
       <Card>
