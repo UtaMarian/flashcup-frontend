@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Mail, Shield, FileText, Inbox, Check, RefreshCw, MailOpen, Sparkles, Wrench, Bug } from "lucide-react";
+import { Mail, Shield, FileText, Inbox, Check, RefreshCw, MailOpen, Sparkles, Wrench, Bug, Reply, Send, AlertTriangle } from "lucide-react";
 import { api } from "./lib/api";
 import {
   C, font, mono, Card, SectionTitle, PrimaryButton, GhostButton,
@@ -322,6 +322,98 @@ const FILTERS = [
   { id: "RESOLVED", key: "fa.filterResolved" },
 ];
 
+/** Admin email replies under a contact message: history + composer. */
+function ReplyThread({ message, onReplied }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState("");
+  const [resolve, setResolve] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const replies = message.replies || [];
+
+  const send = async () => {
+    const text = body.trim();
+    if (text.length < 2) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const res = await api.replyContactMessage(message.id, text, resolve);
+      setBody("");
+      setOpen(false);
+      setNotice(res.emailDelivered ? t("fa.replySent", { email: message.email }) : t("fa.replyNotDelivered"));
+      onReplied(res.message);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      {replies.length > 0 && (
+        <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: `3px solid ${C.line}` }}>
+          <div className="text-[10px] font-bold uppercase tracking-wide" style={{ color: C.mist, ...font }}>{t("fa.replies", { n: replies.length })}</div>
+          {replies.map(r => (
+            <div key={r.id} className="text-sm" style={{ color: C.ink, ...font }}>
+              <div className="flex items-center gap-2 flex-wrap text-[11px] mb-0.5" style={{ color: C.mist }}>
+                <b style={{ color: C.slate }}>{r.admin ? `${r.admin.firstName} ${r.admin.lastName}` : "Admin"}</b>
+                <span style={mono}>{fmtDate(r.createdAt)}</span>
+                <span className="inline-flex items-center gap-1" style={{ color: r.emailDelivered ? C.turf : C.amberDeep }}>
+                  {r.emailDelivered ? <Check size={11} /> : <AlertTriangle size={11} />}
+                  {r.emailDelivered ? t("fa.emailDelivered") : t("fa.emailNotDelivered")}
+                </span>
+              </div>
+              <p className="whitespace-pre-wrap leading-relaxed" style={{ color: C.slate }}>{r.body}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {notice && <SuccessNote>{notice}</SuccessNote>}
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      {!open ? (
+        <div>
+          <button
+            onClick={() => { setOpen(true); setNotice(""); }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
+            style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}
+          >
+            <Reply size={13} /> {t("fa.reply")}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <textarea
+            value={body}
+            onChange={e => setBody(e.target.value)}
+            maxLength={5000}
+            rows={5}
+            autoFocus
+            placeholder={t("fa.replyPlaceholder", { email: message.email })}
+            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+            style={{ border: `1px solid ${C.line}`, background: C.paper, color: C.ink, ...font }}
+          />
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="flex items-center gap-1.5 text-xs" style={{ color: C.slate, ...font }}>
+              <input type="checkbox" checked={resolve} onChange={e => setResolve(e.target.checked)} />
+              {t("fa.resolveOnReply")}
+            </label>
+            <div className="ml-auto flex items-center gap-2">
+              <GhostButton onClick={() => { setOpen(false); setError(""); }} disabled={busy}>{t("fa.cancel")}</GhostButton>
+              <PrimaryButton onClick={send} disabled={busy || body.trim().length < 2}>
+                <span className="inline-flex items-center gap-1.5"><Send size={13} /> {busy ? t("fa.sending") : t("fa.send")}</span>
+              </PrimaryButton>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FormsAdmin() {
   const { t } = useI18n();
   const [filter, setFilter] = useState("");
@@ -356,6 +448,15 @@ export function FormsAdmin() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  // A reply came back with the updated message (status may now be RESOLVED).
+  const applyReply = (message) => {
+    setMessages(list => {
+      if (filter && message.status !== filter) return list.filter(m => m.id !== message.id);
+      return list.map(m => (m.id === message.id ? message : m));
+    });
+    api.listContactMessages(filter).then(({ counts }) => setCounts(counts)).catch(() => {});
   };
 
   return (
@@ -456,6 +557,8 @@ export function FormsAdmin() {
                 </button>
               )}
             </div>
+
+            <ReplyThread message={m} onReplied={applyReply} />
           </Card>
         ))}
       </div>

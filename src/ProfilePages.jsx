@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, Users, Target, Zap, Swords, Handshake, TrendingUp, MessageCircle } from "lucide-react";
+import { ChevronLeft, Users, Target, Zap, Swords, Handshake, TrendingUp, MessageCircle, Gauge } from "lucide-react";
 import { api } from "./lib/api";
 import { FriendActionButton } from "./Social.jsx";
 import {
@@ -8,9 +8,11 @@ import {
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
   trophyScopeLabel, trophyPlaceLabel, LeagueFlag, Loader,
 } from "./ui.jsx";
-import AchievementGrid from "./Achievements.jsx";
+import AchievementGrid, { PrestigeCrest } from "./Achievements.jsx";
 import { TraitPill, parseTraits } from "./training/TraitsPanel.jsx";
 import { useI18n } from "./i18n.jsx";
+import { authorityTier } from "./Authority.jsx";
+import { PlayerCardView } from "./PlayerCard.jsx";
 
 const FLAGGED_TROPHY_TYPES = new Set(["LIGA", "CUPA_INTERNA", "MVP_LIGA", "SUPERCUPA_NATIONALA", "GHETA_AUR"]);
 const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
@@ -228,6 +230,11 @@ export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
           <IconStat dark iconCell={RESOURCE_ICON.LEVEL} label={t("vs.totalLevel")} value={totalLevel} />
           <IconStat dark icon={Users} label={t("dash.players")} value={squad.length} />
           <IconStat dark iconCell={RESOURCE_ICON.CASH} label={t("pp.clubBudget")} value={budget} />
+          {manager && team.managerAuthority != null && (
+            <span title={t(`auth.effect.${authorityTier(team.managerAuthority)}`)}>
+              <IconStat dark icon={Gauge} label={t("auth.short")} value={`${team.managerAuthority} · ${t(`auth.tier.${authorityTier(team.managerAuthority)}`)}`} />
+            </span>
+          )}
         </CoverHeader>
 
         {lastTrophies.length > 0 && (
@@ -322,7 +329,7 @@ export function ClubPage({ teamId, onBack, onOpenPlayer, onOpenCompetitions }) {
 /* ---------------------------------------------------------
    PLAYER PROFILE PAGE
 --------------------------------------------------------- */
-export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage }) {
+export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, onUserChanged }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -352,7 +359,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
   if (error) return <ErrorPage error={error} onBack={onBack} />;
   if (!data) return <Loader full />;
 
-  const { user, trophies, teamHistory, transfers = [], seasonStats, achievements = [] } = data;
+  const { user, trophies, teamHistory, transfers = [], seasonStats, achievements = [], card } = data;
   const traits = Object.values(parseTraits(user.traitsJson));
   // MVP · Campionat (MVP_LIGA) and the Golden Boot (GHETA_AUR) are personal
   // awards — they belong under "Distincții", not the club-trophy cabinet.
@@ -373,7 +380,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
           : t("role.PLAYER")}
         title={
           <div className="flex flex-col gap-1.5">
-            <span className="inline-flex items-center gap-2.5"><FlagIcon nationality={user.nationality} size={22} />{user.firstName} {user.lastName}</span>
+            <span className="inline-flex items-center gap-2.5"><FlagIcon nationality={user.nationality} size={22} />{user.firstName} {user.lastName}<PrestigeCrest achievements={achievements} size={30} /></span>
             {user.team && (
               <button
                 onClick={() => onOpenClub(user.team.id)}
@@ -419,6 +426,12 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
         <IconStat dark icon={Swords} label={t("pp.stat.matchesCareer")} value={user.totalMatches} />
         <IconStat dark iconCell={RESOURCE_ICON.MVP} label="MVP" value={user.mvpCount ?? 0} />
       </CoverHeader>
+
+      {card && (
+        <div className="flex justify-center">
+          <PlayerCardView card={card} width={260} />
+        </div>
+      )}
 
       {((user.mvpCount ?? 0) > 0 || distinctions.length > 0) && (
         <Card>
@@ -491,7 +504,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage })
             {traits.map(tr => <TraitPill key={tr} trait={tr} />)}
           </div>
         )}
-        <AchievementGrid achievements={achievements} />
+        <AchievementGrid achievements={achievements} canClaim={!!me?.id && me.id === user.id} onClaimed={() => onUserChanged?.()} />
       </Card>
 
       <Card>

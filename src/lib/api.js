@@ -13,9 +13,10 @@ export function setToken(next) {
 }
 
 class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, body = null) {
     super(message);
     this.status = status;
+    this.body = body; // parsed error payload (e.g. { error, suggestions })
   }
 }
 
@@ -23,19 +24,49 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // fetch only rejects when the request never got a response (offline,
+    // DNS, connection reset) — surface a readable, retryable error.
+    throw new ApiError("Conexiune eșuată — verifică internetul și încearcă din nou.", 0);
+  }
 
   const isJson = res.headers.get("content-type")?.includes("application/json");
   const data = isJson ? await res.json() : null;
 
   if (!res.ok) {
-    throw new ApiError(data?.error || `Eroare ${res.status}`, res.status);
+    throw new ApiError(data?.error || `Eroare ${res.status}`, res.status, data);
   }
   return data;
+}
+
+/** Random idempotency key for a POST that may be retried (matches the backend's [A-Za-z0-9_-]{8,64}). */
+export function newRequestId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/**
+ * Retries `fn` on transient failures only — no response at all (status 0) or
+ * a gateway error while the API restarts (502/503/504). Only use it for
+ * idempotent calls (GETs, or POSTs carrying an idempotency key).
+ */
+export async function withNetworkRetry(fn, { retries = 2, delays = [1000, 3000] } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const transient = e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504;
+      if (!transient || attempt >= retries) throw e;
+      await new Promise(r => setTimeout(r, delays[Math.min(attempt, delays.length - 1)]));
+    }
+  }
 }
 
 export const api = {
@@ -86,6 +117,7 @@ export const api = {
   addComment: (postId, text) => request(`/posts/${postId}/comments`, { method: "POST", body: { text } }),
   deleteComment: (postId, commentId) => request(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" }),
   getTeamProfile: (id) => request(`/teams/${id}/profile`, { auth: false }),
+  getTeamAuthority: (id) => request(`/teams/${id}/authority`, { auth: false }),
 
   // announcements (game-wide admin posts)
   listAnnouncements: () => request("/announcements"),
@@ -122,6 +154,13 @@ export const api = {
   getMatch: (id) => request(`/matches/${id}`, { auth: false }),
   simulateMatch: (id) => request(`/matches/${id}/simulate`, { method: "POST" }),
   addChoreography: (id, payload) => request(`/matches/${id}/choreography`, { method: "POST", body: payload }),
+  // live broadcast
+  getLive: (id, chatAfter) => request(`/matches/${id}/live${chatAfter ? `?chatAfter=${encodeURIComponent(chatAfter)}` : ""}`),
+  chant: (id) => request(`/matches/${id}/chant`, { method: "POST" }),
+  sendMatchChat: (id, text) => request(`/matches/${id}/chat`, { method: "POST", body: { text } }),
+  // achievements
+  myAchievements: () => request("/missions/achievements"),
+  claimAchievement: (key) => request(`/missions/achievements/${encodeURIComponent(key)}/claim`, { method: "POST" }),
 
   // manager
   kickPlayer: (userId) => request(`/manager/kick/${userId}`, { method: "POST" }),
@@ -139,8 +178,14 @@ export const api = {
   createTransferListing: (playerId, price) => request("/manager/transfer-listings", { method: "POST", body: { playerId, price } }),
   withdrawTransferListing: (id) => request(`/manager/transfer-listings/${id}`, { method: "DELETE" }),
   buyTransferListing: (id) => request(`/manager/transfer-listings/${id}/buy`, { method: "POST" }),
+  getTransferHub: () => request("/manager/transfer-hub"),
+  getShortlist: () => request("/manager/shortlist"),
+  addToShortlist: (playerId) => request("/manager/shortlist", { method: "POST", body: { playerId } }),
+  removeFromShortlist: (playerId) => request(`/manager/shortlist/${playerId}`, { method: "DELETE" }),
   // transfers — player side + public
   myTransferOffers: () => request("/players/me/transfer-offers"),
+  getMyCard: () => request("/players/me/card"),
+  updateMyCard: (payload) => request("/players/me/card", { method: "PATCH", body: payload }),
   acceptTransferOffer: (id) => request(`/players/me/transfer-offers/${id}/accept`, { method: "POST" }),
   declineTransferOffer: (id) => request(`/players/me/transfer-offers/${id}/decline`, { method: "POST" }),
   getTransfers: () => request("/transfers", { auth: false }),
@@ -179,6 +224,7 @@ export const api = {
   // admin — game settings
   getGameSettings: () => request("/admin/settings"),
   updateGameSettings: (payload) => request("/admin/settings", { method: "PATCH", body: payload }),
+  getAdminStats: (days = 30) => request(`/admin/stats?days=${days}`),
 
   // events (Evenimente)
   getActiveEvents: () => request("/events/active"),
@@ -195,6 +241,7 @@ export const api = {
   submitContactMessage: (payload) => request("/contact", { method: "POST", body: payload }),
   listContactMessages: (status) => request(`/contact${status ? `?status=${status}` : ""}`),
   updateContactMessage: (id, status) => request(`/contact/${id}`, { method: "PATCH", body: { status } }),
+  replyContactMessage: (id, body, resolve = true) => request(`/contact/${id}/reply`, { method: "POST", body: { body, resolve } }),
 
   // friends & direct messages
   chatFriends: () => request("/chat/friends"),

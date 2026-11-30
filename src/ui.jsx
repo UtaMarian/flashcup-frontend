@@ -2,34 +2,34 @@ import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   Shield, ChevronDown, AlertTriangle, Check, X, Info, Globe,
-  Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins, ArrowUpRight,
+  Dumbbell, Zap, Gift, Sparkles, Target, MapPin, Megaphone, Trophy, Coins, ArrowUpRight, Flame,
 } from "lucide-react";
 import { useI18n } from "./i18n.jsx";
-import trofeuCampionat from "./img_background/trofee/trofeu_campionat.png";
-import trofeuCupaInterna from "./img_background/trofee/trofeu_cupainterna.png";
-import trofeuCupaCampionilor from "./img_background/trofee/trofeu_cupacampionilor.png";
-import trofeuCupaInternationala from "./img_background/trofee/trofeu_cupainternationala.png";
-import trofeuSupercupaNationala from "./img_background/trofee/supercupa_nationala.png";
-import trofeuSupercupaInternationala from "./img_background/trofee/supercupa_inter.png";
-import trofeuGheataAur from "./img_background/trofee/golden_boot.png";
-import resurseSprite from "./img_background/trofee/resurse.png";
-import coverCampionat from "./img_background/covers/campionat_cover.png";
-import coverCupaCampionilor from "./img_background/covers/cupacampionilor_cover.png";
-import coverEchipa from "./img_background/covers/echipa_cover.png";
-import coverPredictii from "./img_background/covers/predictii_cover.png";
-import coverStadion from "./img_background/covers/stadion_cover.png";
-import choreoStickerSheet from "./img_background/coregrafii.png";
-import levelUpArt from "./img_background/levelup.png";
-import tutorialStickerSheet from "./img_background/stickere_tutorial.png";
-import mvpLigaSheet from "./img_background/mvp_liga.png";
+import trofeuCampionat from "./img_background/trofee/trofeu_campionat.webp";
+import trofeuCupaInterna from "./img_background/trofee/trofeu_cupainterna.webp";
+import trofeuCupaCampionilor from "./img_background/trofee/trofeu_cupacampionilor.webp";
+import trofeuCupaInternationala from "./img_background/trofee/trofeu_cupainternationala.webp";
+import trofeuSupercupaNationala from "./img_background/trofee/supercupa_nationala.webp";
+import trofeuSupercupaInternationala from "./img_background/trofee/supercupa_inter.webp";
+import trofeuGheataAur from "./img_background/trofee/golden_boot.webp";
+import resurseSprite from "./img_background/trofee/resurse.webp";
+import coverCampionat from "./img_background/covers/campionat_cover.webp";
+import coverCupaCampionilor from "./img_background/covers/cupacampionilor_cover.webp";
+import coverEchipa from "./img_background/covers/echipa_cover.webp";
+import coverPredictii from "./img_background/covers/predictii_cover.webp";
+import coverStadion from "./img_background/covers/stadion_cover.webp";
+import choreoStickerSheet from "./img_background/coregrafii.webp";
+import levelUpArt from "./img_background/levelup.webp";
+import tutorialStickerSheet from "./img_background/stickere_tutorial.webp";
+import mvpLigaSheet from "./img_background/mvp_liga.webp";
 import evErling from "./img_background/events/erling.jpg";
-import evMessi from "./img_background/events/messi.jpeg";
+import evMessi from "./img_background/events/messi.webp";
 import evWall from "./img_background/events/wall.jpg";
-import evBall from "./img_background/events/wp8255680.jpg";
+import evBall from "./img_background/events/wp8255680.webp";
 import evPitch from "./img_background/events/photo-1434648957308-5e6a859697e8.avif";
-import iconCash from "./img_background/cash.png";
-import iconToken from "./img_background/token.png";
-import iconLevel from "./img_background/level.png";
+import iconCash from "./img_background/cash.webp";
+import iconToken from "./img_background/token.webp";
+import iconLevel from "./img_background/level.webp";
 
 /** Full-bleed artwork for the level-up celebration card. */
 export const LEVELUP_ART = levelUpArt;
@@ -609,8 +609,8 @@ export const TROPHY_META = {
 
 /**
  * Cash / tokens / level use their own standalone artwork
- * (img_background/{cash,token,level}.png). Energy / MVP / medal still come
- * from the 3x2 sprite sheet (img_background/trofee/resurse.png), cropped
+ * (img_background/{cash,token,level}.webp). Energy / MVP / medal still come
+ * from the 3x2 sprite sheet (img_background/trofee/resurse.webp), cropped
  * one cell at a time. ResourceIcon takes the same `{ cell }` for both.
  */
 const SPRITE_COLS = 3;
@@ -675,7 +675,7 @@ export function MvpMedal({ count, size = 76 }) {
 }
 
 /**
- * Choreography stickers — one 4×2 sprite sheet (img_background/coregrafii.png).
+ * Choreography stickers — one 4×2 sprite sheet (img_background/coregrafii.webp).
  * Each entry crops one tile; `value` is the key stored in a choreography
  * cell ({ type: "sticker", value: "flame" }). Kept in sync with STICKER_KEYS
  * in flashleague-backend/src/controllers/matches.controller.js.
@@ -963,6 +963,19 @@ export function Pill({ children, tone = "green" }) {
   return (
     <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide" style={{ background: t.bg, color: t.color, ...font }}>
       {children}
+    </span>
+  );
+}
+
+/** Red pulsing "LIVE" tag for a match currently being broadcast. */
+export function LivePill({ small = false }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded font-bold uppercase tracking-widest ${small ? "px-1.5 py-0 text-[9px]" : "px-2 py-0.5 text-[10px]"}`}
+      style={{ background: "#E5484D", color: "#fff", ...font }}
+    >
+      <span className="fl-live-dot rounded-full" style={{ width: small ? 5 : 6, height: small ? 5 : 6, background: "#fff" }} />
+      Live
     </span>
   );
 }
@@ -1732,6 +1745,7 @@ export const EVENT_META = {
   FAST_ENERGY_REGEN:         { label: "Regenerare energie rapidă",   icon: Zap,       accent: "#1F6F4A", tint: "#E4F1E9", cover: evBall,   link: "training",    linkLabel: "Mergi la antrenament" },
   REWARD_WHEEL:              { label: "Roata recompenselor",         icon: Sparkles,  accent: "#B4791C", tint: "#FCEED2", cover: evWall,   link: "events",      linkLabel: "Învârte roata" },
   POSITION_CHANGE:           { label: "Schimbă poziția jucătorului", icon: MapPin,    accent: "#2E6BC6", tint: "#E3ECF9", cover: evPitch,  link: "events",      linkLabel: "Schimbă poziția" },
+  DERBY_WEEK:                { label: "Săptămâna derby-urilor",      icon: Flame,     accent: "#C4483C", tint: "#F6E1DF", cover: evWall,   link: "match",       linkLabel: "Vezi meciurile" },
   SUPERBET:                  { label: "Superpariu ×10",              icon: Target,    accent: "#C4483C", tint: "#F6E1DF", cover: evMessi,  link: "predictions", linkLabel: "Mergi la predicții" },
 };
 export function eventMeta(type) {

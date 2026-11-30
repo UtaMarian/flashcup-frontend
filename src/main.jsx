@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "flag-icons/css/flag-icons.min.css";
 import "./styles/animations.css";
+// Last, so utilities win ties exactly as with the old runtime CDN (which appended its <style> at the end of <head>).
+import "./styles/tailwind.css";
 import App from "./App.jsx";
 import { I18nProvider } from "./i18n.jsx";
 

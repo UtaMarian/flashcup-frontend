@@ -7,7 +7,7 @@ import {
 import { useI18n } from "./i18n.jsx";
 import { useReducedMotion } from "./lib/motion";
 import { matchCommentary } from "./lib/matchCommentary";
-import { computeRatings, fieldedPlayers, ratingColor } from "./lib/matchRatings";
+import { computeRatings, fieldedPlayers, ratingColor, applyStoredRatings } from "./lib/matchRatings";
 import { playSound, startAmbience, stopAmbience, useSoundMuted } from "./lib/sound";
 import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
 import PenaltyShootout, { kicksFromScore } from "./matchday/PenaltyShootout.jsx";
@@ -404,9 +404,11 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
   const goalEvents = useMemo(() => timeline.filter(e => e.type === "GOAL"), [timeline]);
 
   const isLive = useMemo(() => {
-    if (!match.simulatedAt) return false;
+    // Broadcast live already (status LIVE → PLAYED): fans just watched it
+    // unfold, so don't auto-play the replay again — show the final state.
+    if (!match.simulatedAt || match.liveStartedAt) return false;
     return Date.now() - new Date(match.simulatedAt).getTime() < LIVE_WINDOW_MS;
-  }, [match.simulatedAt]);
+  }, [match.simulatedAt, match.liveStartedAt]);
 
   // Knockout tie settled on penalties → the stored kick order (or, for
   // shootouts played before it was stored, one rebuilt from the score).
@@ -416,11 +418,11 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
   }, [match.penaltyKicks, match.penaltyScore, match.id]);
   const hasKicks = kicks.length > 0;
 
-  const ratings = useMemo(() => computeRatings({
+  const ratings = useMemo(() => applyStoredRatings(computeRatings({
     match,
     homePlayers: fieldedPlayers(match.homeLineup, match.homeSquad),
     awayPlayers: fieldedPlayers(match.awayLineup, match.awaySquad),
-  }), [match]);
+  }), match.playerRatings), [match]);
 
   const [muted, toggleMuted] = useSoundMuted();
 

@@ -261,3 +261,38 @@
   .fl-ts-card:hover { transform: none !important; }
   .fl-skeleton { animation: none !important; background-position: 0 0; }
 }
+
+/* ---- Live match broadcast ---- */
+@keyframes fl-live-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+.fl-live-dot { animation: fl-live-dot 1.2s ease-in-out infinite; }
+@keyframes fl-goal-flash {
+  0% { opacity: 0; transform: scale(0.85); }
+  15% { opacity: 1; transform: scale(1.04); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.98); }
+}
+.fl-goal-flash { animation: fl-goal-flash 3.2s ease-out forwards; }
+@keyframes fl-chant-burst {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.fl-chant-burst { animation: fl-chant-burst 0.45s ease-out; }
+
+/* ---- Achievement stickers ---- */
+@keyframes fl-holo {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes fl-sticker-peel {
+  0% { transform: rotate(var(--fl-tilt, 0deg)) scale(0.4); opacity: 0; }
+  60% { transform: rotate(var(--fl-tilt, 0deg)) scale(1.12); opacity: 1; }
+  100% { transform: rotate(var(--fl-tilt, 0deg)) scale(1); }
+}
+.fl-sticker-peel { animation: fl-sticker-peel 0.6s cubic-bezier(.2,.9,.3,1.3) both; }
+@media (prefers-reduced-motion: reduce) {
+  .fl-live-dot, .fl-goal-flash, .fl-chant-burst, .fl-sticker-peel { animation: none !important; }
+}

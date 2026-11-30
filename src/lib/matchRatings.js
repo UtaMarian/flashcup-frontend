@@ -1,5 +1,5 @@
 /**
- * Player ratings (4.0–10.0) for a played match, derived on the client from
+ * Player ratings (6.0–10.0) for a played match, derived on the client from
  * what the match already stores: the event timeline, the final score and
  * who was on the pitch. Presentation only — nothing here feeds rewards or
  * the trophy-case MVP (that one is decided by crowd influence, on the server).
@@ -67,7 +67,7 @@ function rateSide({ players, teamId, opponentId, goalsFor, goalsAgainst, events,
       teamId,
       goals,
       assists,
-      rating: Math.round(Math.max(4, Math.min(10, score)) * 10) / 10,
+      rating: Math.round(Math.max(6, Math.min(10, score)) * 10) / 10,
     };
   });
 }
@@ -93,6 +93,22 @@ export function computeRatings({ match, homePlayers, awayPlayers }) {
 
   const motm = [...home, ...away].sort(byRating)[0] || null;
   return { home, away, motm };
+}
+
+/**
+ * Overlay the ratings the server stored at the final whistle (6.0–10.0,
+ * authoritative — they feed the player card) onto the client-side list,
+ * then re-sort and re-pick the man of the match. Matches played before
+ * ratings were stored keep the client estimate.
+ */
+export function applyStoredRatings(ratings, stored) {
+  if (!stored || !stored.length) return ratings;
+  const byId = new Map(stored.map(r => [r.userId, r.rating]));
+  const byRating = (a, b) => b.rating - a.rating || b.goals - a.goals || b.assists - a.assists;
+  const over = (list) => list.map(e => (byId.has(e.player.id) ? { ...e, rating: byId.get(e.player.id) } : e)).sort(byRating);
+  const home = over(ratings.home);
+  const away = over(ratings.away);
+  return { home, away, motm: [...home, ...away].sort(byRating)[0] || null };
 }
 
 /** Chip colour for a rating value. */

@@ -1,50 +1,21 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import {
-  Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart,
-  ChevronRight, ChevronDown, Zap, Lock, Mail, Eye, EyeOff, Plus,
-  Play, Check, X, AlertTriangle, Crown, TrendingUp,
-  ShieldCheck, Swords, Search, Ban, UserCog,
-  Newspaper, Heart, MessageCircle, UserX, RefreshCw,
-  MapPin, UserPlus, Target, Handshake, ArrowRightLeft, Vote,
-  ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone,
-  Sparkles, Clock, Inbox, FileText, Shield, Globe,
-  Gift, Ticket, Coins, Volume2, VolumeX,
-} from "lucide-react";
-import { playSound, useSoundMuted } from "./lib/sound";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, UserCog, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Inbox, Globe, Gift, Ticket, Coins } from "lucide-react";
 import MissionsCard from "./Missions.jsx";
-import TimingDrill from "./training/TimingDrill.jsx";
-import TraitsPanel from "./training/TraitsPanel.jsx";
-import { api, ApiError, getToken, setToken } from "./lib/api";
-import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "./lib/oauth";
-import backgroundLogin from "./img_background/background_login.png";
-import backgroundApp from "./img_background/background_app.png";
-import logoImg from "./img_background/logo.png";
-import {
-  C, font, mono, VALID_POSITIONS, POSITION_LABELS, POSITION_GROUPS, positionGroup, PositionBadge, orderSquad, RoleBadge, FormStrip,
-  TRAIT_LIST, ATTRIBUTE_MAX, initials, normalizeTeam, fmtDate, fmtDateShort, STATUS_LABEL, ROLE_LABEL,
-  Badge, Stat, Bar, Pill, Dropdown, Card, SectionTitle, PrimaryButton, GhostButton,
-  ErrorNote, SuccessNote, EnergyPill, ConfirmModal, ModalShell, PrizeInfoHover, dailyCashForLevel,
-  fmtCompact, fmtExact, postFont,
-  COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART,
-  CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, LeagueFlag, Loader, Skeleton, SkeletonRows, SkeletonPost, SkeletonMatchRow,
-  TeamLink, useCountdown, EVENT_META, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker,
-  Jersey, PitchFormation, dailyGiftFor,
-} from "./ui.jsx";
-import { useI18n, LANGS } from "./i18n.jsx";
-import { useCountUp, DUR, EASE, useReducedMotion } from "./lib/motion";
-import { DRILLS } from "./training/drills";
-import { attrTier, attrTierRatio, prestigeTier } from "./training/xpMath";
+import { AchievementSpotlight } from "./Achievements.jsx";
+import { AuthorityCard } from "./Authority.jsx";
 
-/* Drill card photos — dropped into src/img_training/ by the user; the page
-   still builds and runs (gradient placeholder) while the folder is empty. */
-const DRILL_IMG_FILES = import.meta.glob("./img_training/*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
-function drillImg(id) {
-  const hit = Object.entries(DRILL_IMG_FILES).find(
-    ([p]) => p.split("/").pop().replace(/\.[^.]+$/, "") === id
-  );
-  return hit ? hit[1] : null;
-}
-const DRILL_ICON = { speed: Zap, technique: Sparkles, passing: Handshake, physical: Dumbbell, defense: ShieldCheck, attack: Target };
+import { setVisibleInterval } from "./lib/poll";
+import { api, getToken, setToken } from "./lib/api";
+import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "./lib/oauth";
+import backgroundLogin from "./img_background/background_login.webp";
+import backgroundApp from "./img_background/background_app.webp";
+import logoImg from "./img_background/logo.webp";
+import { C, font, mono, VALID_POSITIONS, PositionBadge, orderSquad, RoleBadge, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Pill, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, EnergyPill, ModalShell, fmtCompact, fmtExact, postFont, COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, Loader, Skeleton, SkeletonRows, SkeletonPost, TeamLink, useCountdown, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker, Jersey, PitchFormation, dailyGiftFor } from "./ui.jsx";
+import { useI18n, LANGS } from "./i18n.jsx";
+import { useCountUp, DUR, useReducedMotion } from "./lib/motion";
+
+
+
 
 // Code-split: these are secondary screens (not the auth/dashboard critical
 // path), so most users shouldn't pay for their bundle weight on every load.
@@ -64,9 +35,14 @@ const ChangelogPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({
 const Predictions = React.lazy(() => import("./Predictions.jsx"));
 const AdminPanel = React.lazy(() => import("./Admin.jsx"));
 const Lineup = React.lazy(() => import("./Lineup.jsx"));
-// Level-up celebration (gsap + canvas-confetti) — off the critical path,
-// only pulled in the first time a training session crosses a level.
-const LevelUpBurst = React.lazy(() => import("./training/LevelUpBurst.jsx"));
+const TransferHub = React.lazy(() => import("./TransferHub.jsx"));
+const MyCardEditor = React.lazy(() => import("./PlayerCard.jsx").then(m => ({ default: m.MyCardEditor })));
+const Training = React.lazy(() => import("./TrainingPage.jsx"));
+const Shop = React.lazy(() => import("./ShopPage.jsx"));
+const Competitions = React.lazy(() => import("./CompetitionsPage.jsx"));
+const UsersAdmin = React.lazy(() => import("./UsersAdminPage.jsx"));
+const MatchSimulation = React.lazy(() => import("./MatchSimulationPage.jsx"));
+
 
 /* ---------------------------------------------------------
    AUTH SCREEN — wired to POST /api/auth/login & /register
@@ -1736,7 +1712,7 @@ function AnnouncementsList({ announcements }) {
   );
 }
 
-function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChanged, onOpenClub, onOpenMatch }) {
+function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChanged, onOpenClub, onOpenMatch, onOpenPlayer }) {
   const { t } = useI18n();
   const [items, setItems] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
@@ -1860,6 +1836,7 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
     
           <RewardsPanel onUserChanged={onUserChanged} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
           <MissionsCard onUserChanged={onUserChanged} />
+          <AchievementSpotlight onUserChanged={onUserChanged} onOpenProfile={onOpenPlayer ? () => onOpenPlayer(user.id) : undefined} />
           <Card>
             <SectionTitle title={t("dash.progress")} />
             <div className="flex flex-col gap-4">
@@ -1892,801 +1869,6 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
   );
 }
 
-/* ---------------------------------------------------------
-   TRAINING — wired to POST /api/players/me/train
-
-   Same logic as before: a serialized queue keeps the API calls
-   in order (energy / XP stay correct) while every card reacts on
-   its own. The only motion is the bar/number growth after a
-   session; "Sesiune rapidă" turns even that off (instant). A
-   crossed level still fires <LevelUpBurst> (unless fast mode).
---------------------------------------------------------- */
-const TRAIN_ENERGY_COST = 10;
-const TRAIN_XP_GAIN = 80;
-const DAILY_KEY = "fl_trainDaily";
-const DAILY_TARGET = 5;
-
-const TIER_DARK = "#0C1A26";
-const PANEL_DARK = { background: "radial-gradient(150% 100% at 50% -10%, #12283A 0%, #0A1826 55%, #08131F 100%)" };
-
-function todayKey() { return new Date().toISOString().slice(0, 10); }
-function readDailyCount() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DAILY_KEY) || "{}");
-    return raw.date === todayKey() ? (raw.count || 0) : 0;
-  } catch { return 0; }
-}
-function writeDailyCount(n) {
-  try { localStorage.setItem(DAILY_KEY, JSON.stringify({ date: todayKey(), count: Math.max(0, n) })); } catch { /* ignore */ }
-}
-
-/** Segmented energy meter (10 blocks), matching the reference mock. */
-function EnergyMeter({ energy, accent }) {
-  const blocks = Array.from({ length: 10 });
-  return (
-    <div className="flex gap-1">
-      {blocks.map((_, i) => {
-        const fill = Math.max(0, Math.min(1, energy / 10 - i));
-        return (
-          <div key={i} className="relative h-6 flex-1 overflow-hidden rounded-[3px]" style={{ background: "rgba(255,255,255,0.06)" }}>
-            <div className="absolute inset-y-0 left-0 rounded-[3px]" style={{ width: `${fill * 100}%`, background: energy < 20 ? C.red : accent }} />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Circular XP ring around the level number. */
-function LevelRing({ level, ratio }) {
-  const R = 34;
-  const CIRC = 2 * Math.PI * R;
-  return (
-    <div className="relative h-24 w-24 shrink-0">
-      <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90">
-        <circle cx="40" cy="40" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
-        <circle
-          cx="40" cy="40" r={R} fill="none" stroke={C.amber} strokeWidth="6" strokeLinecap="round"
-          strokeDasharray={CIRC}
-          strokeDashoffset={CIRC * (1 - ratio)}
-          style={{ transition: `stroke-dashoffset ${DUR.slow}ms ${EASE.out}` }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center text-3xl font-bold" style={{ color: C.chalk, ...mono }}>
-        {level}
-      </div>
-    </div>
-  );
-}
-
-/** One drill card — photo banner + live attribute stat. The number/bar move
-    optimistically the moment you click (parent applies a pending delta); this
-    card just reacts to `value` changing and never blocks on the request. */
-function DrillCard({ drill, value, energy, busy, error, onTrain }) {
-  const { t } = useI18n();
-  const animatedValue = useCountUp(value, { duration: DUR.slow });
-  const prevValueRef = useRef(value);
-  const [gainKey, setGainKey] = useState(null);
-  const [shakeNonce, setShakeNonce] = useState(0);
-  const atMax = value >= ATTRIBUTE_MAX;
-  const accent = drill.accentColor;
-  const Icon = DRILL_ICON[drill.id] || Dumbbell;
-  const img = drillImg(drill.id);
-  const tierPct = attrTierRatio(value, ATTRIBUTE_MAX) * 100;
-
-  useEffect(() => {
-    if (value > prevValueRef.current) setGainKey(Date.now());
-    prevValueRef.current = value;
-  }, [value]);
-  useEffect(() => {
-    if (!gainKey) return;
-    const tm = setTimeout(() => setGainKey(null), 1100);
-    return () => clearTimeout(tm);
-  }, [gainKey]);
-  useEffect(() => {
-    if (error) setShakeNonce(n => n + 1);
-  }, [error]);
-
-  const disabled = energy < TRAIN_ENERGY_COST || atMax;
-  const status = atMax ? t("train.status.max") : value < 40 ? t("train.status.raw") : t("train.status.growing");
-
-  return (
-    <div
-      key={shakeNonce}
-      className={`fl-ts-card relative flex flex-col overflow-hidden rounded-xl ${error ? "fl-anim-shake" : ""} ${gainKey ? "fl-anim-ts-glow" : ""}`}
-      style={{ background: TIER_DARK, border: `1px solid ${accent}33`, "--glow": accent }}
-    >
-      {/* photo banner */}
-      <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16 / 9", background: `linear-gradient(150deg, ${accent}44, ${accent}11 60%, ${TIER_DARK})` }}>
-        {img && <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" />}
-        <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${TIER_DARK} 2%, transparent 60%)` }} />
-        <div className="absolute left-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full" style={{ background: accent, color: "#0A1826" }}>
-          <Icon size={16} />
-        </div>
-        <div className="absolute right-2.5 top-2.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide" style={{ background: "rgba(8,19,31,0.7)", color: accent, ...font }}>
-          {status}
-        </div>
-      </div>
-
-      {/* stat block */}
-      <div className="flex flex-col gap-2.5 p-4 pt-3">
-        <div className="flex items-end justify-between">
-          <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t(`attr.${drill.traitKey}`)}</span>
-          <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.35)", ...mono }}>T{attrTier(value)}</span>
-        </div>
-        {/* what this attribute does on match day (utils/matchSim.js) */}
-        <div className="-mt-1.5 text-[11px] leading-snug" style={{ color: accent, ...font }}>{t(`attrfx.${drill.traitKey}`)}</div>
-        <div className="relative text-4xl font-bold leading-none" style={{ color: C.chalk, fontVariantNumeric: "tabular-nums", ...mono }}>
-          {Math.round(animatedValue)}
-          {gainKey && (
-            <span key={gainKey} className="fl-anim-rise pointer-events-none absolute -top-1 left-full ml-2 text-base font-bold" style={{ color: accent, ...mono }}>
-              +1
-            </span>
-          )}
-        </div>
-
-        <div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${tierPct}%`, background: accent, transition: `width ${DUR.slow}ms ${EASE.out}` }}
-            />
-          </div>
-          <div className="mt-1 flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.4)", ...mono }}>
-            <span>{value} / {ATTRIBUTE_MAX}</span>
-            <span>+1 · {TRAIN_ENERGY_COST} EN</span>
-          </div>
-        </div>
-
-        <button
-          onClick={onTrain}
-          disabled={disabled}
-          className="relative mt-1 flex h-9 items-center justify-center gap-2 overflow-hidden rounded-lg text-[11px] font-bold uppercase tracking-wide transition-opacity disabled:opacity-30 active:scale-[0.98]"
-          style={{ background: atMax ? C.turf : accent, color: "#0A1826", ...font }}
-        >
-          {busy && (
-            <span className="fl-anim-charge pointer-events-none absolute inset-y-0 left-0 w-1/2" style={{ background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)" }} />
-          )}
-          {busy ? <RefreshCw size={13} className="animate-spin" /> : atMax ? <Check size={13} /> : <Play size={12} />}
-          {atMax ? t("train.status.max") : t("train.trainAction")}
-        </button>
-
-        {error && <div className="text-[11px]" style={{ color: "#F5A9A0", ...font }}>{error}</div>}
-      </div>
-    </div>
-  );
-}
-
-function Training({ user, progression, onUpdate, onNavigate }) {
-  const { t } = useI18n();
-  const [rowErrors, setRowErrors] = useState({});
-  const [muted, toggleMuted] = useSoundMuted();
-  const reducedMotion = useReducedMotion();
-  const [activeDrill, setActiveDrill] = useState(null); // drill whose timing mini-game is open
-  const [quick, setQuick] = useState(() => { try { return localStorage.getItem("fl_quick_train") === "1"; } catch { return false; } });
-  const toggleQuick = () => setQuick(q => { try { localStorage.setItem("fl_quick_train", q ? "0" : "1"); } catch { /* storage blocked */ } return !q; });
-  const [levelUp, setLevelUp] = useState(null);       // { level, accent }
-  const [daily, setDaily] = useState(readDailyCount);
-  const [pendingCount, setPendingCount] = useState({}); // field -> in-flight optimistic +1s
-  const queueRef = useRef([]);
-  const runningRef = useRef(false);
-  const beforeLevelRef = useRef({});                  // key -> level before the queued call (level-up detection)
-
-  const lvl = progression?.level ?? user.level;
-  const levelRef = useRef(lvl);
-  useEffect(() => { levelRef.current = lvl; }, [lvl]);
-
-  const applyPending = useCallback((field, delta) => {
-    setPendingCount(prev => {
-      const n = { ...prev };
-      n[field] = Math.max(0, (n[field] || 0) + delta);
-      if (!n[field]) delete n[field];
-      return n;
-    });
-  }, []);
-
-  // Optimistic view — every value on the page reflects the clicks already made,
-  // before the server has confirmed them. The server stays the source of truth
-  // and reconciles on each response (or reverts the delta on error).
-  const pendingTotal = Object.values(pendingCount).reduce((a, b) => a + b, 0);
-  const dispValue = (field) => Math.min(ATTRIBUTE_MAX, (user[field] || 0) + (pendingCount[field] || 0));
-  const dispEnergy = Math.max(0, user.energy - TRAIN_ENERGY_COST * pendingTotal);
-  const xpInto = progression?.xpIntoLevel ?? 0;
-  const xpNext = progression?.xpForNextLevel ?? null;
-  const dispXpInto = xpNext ? Math.min(xpNext, xpInto + TRAIN_XP_GAIN * pendingTotal) : xpInto;
-  const dispRatio = xpNext ? Math.min(1, dispXpInto / xpNext) : 1;
-  const avg = Math.round(DRILLS.reduce((s, d) => s + dispValue(d.field), 0) / DRILLS.length);
-  let weak = null;
-  for (const d of DRILLS) {
-    const v = dispValue(d.field);
-    if (!weak || v < weak.value) weak = { drill: d, value: v };
-  }
-  const tierName = t(`train.tier${prestigeTier(lvl)}`);
-
-  // The queue keeps the API calls serialized (so the server applies them in
-  // order) — but the click handler never awaits it, so the UI is never blocked.
-  const processQueue = useCallback(async () => {
-    if (runningRef.current) return;
-    runningRef.current = true;
-    while (queueRef.current.length) {
-      const { key, field, quality } = queueRef.current.shift();
-      const before = beforeLevelRef.current[key];
-      try {
-        const { user: u, progression: p } = await api.train(key, quality || undefined);
-        onUpdate(u, p);                 // server truth replaces the optimistic value…
-        applyPending(field, -1);        // …and the matching pending +1 is retired
-        setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
-        if (p && before != null && p.level > before) {
-          const d = DRILLS.find(x => x.traitKey === key);
-          setLevelUp(prev => prev || { level: p.level, accent: d ? d.accentColor : C.amber });
-          playSound("levelUp");
-        }
-      } catch (e) {
-        applyPending(field, -1);        // revert the optimistic bump
-        setDaily(prev => { const n = Math.max(0, prev - 1); writeDailyCount(n); return n; });
-        setRowErrors(prev => ({ ...prev, [key]: e.message }));
-      }
-    }
-    runningRef.current = false;
-  }, [onUpdate, applyPending]);
-
-  // `quality` ("perfect" | "good") comes from the timing mini-game and earns
-  // bonus XP; `silent` skips the click when the mini-game already made a sound.
-  const trainOne = useCallback((drill, quality = null, silent = false) => {
-    const { field, traitKey: key } = drill;
-    if ((user[field] || 0) + (pendingCount[field] || 0) >= ATTRIBUTE_MAX) return;
-    if (dispEnergy < TRAIN_ENERGY_COST) { playSound("denied"); return; }
-    if (!silent) playSound("train");
-    setRowErrors(prev => (prev[key] ? { ...prev, [key]: null } : prev));
-    beforeLevelRef.current[key] = levelRef.current;
-    applyPending(field, +1);                                   // visuals happen now…
-    setDaily(prev => { const n = prev + 1; writeDailyCount(n); return n; });
-    queueRef.current.push({ key, field, quality });
-    processQueue();                                            // …request goes out after
-  }, [user, pendingCount, dispEnergy, applyPending, processQueue]);
-
-  const lowEnergy = dispEnergy < TRAIN_ENERGY_COST;
-
-  // A click on a drill opens the timing mini-game — unless the player chose
-  // quick mode (or asked the OS for reduced motion), where it trains directly.
-  const startDrill = (drill) => {
-    if (quick || reducedMotion) { trainOne(drill); return; }
-    if ((user[drill.field] || 0) + (pendingCount[drill.field] || 0) >= ATTRIBUTE_MAX) return;
-    if (lowEnergy) { playSound("denied"); return; }
-    setActiveDrill(drill);
-  };
-
-  return (
-    <div className="flex flex-col gap-6">
-      <SectionTitle eyebrow={t("train.eyebrow")} title={t("nav.training")} />
-
-      <div className="rounded-2xl p-5 sm:p-7" style={PANEL_DARK}>
-        {/* header row */}
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="flex items-center gap-4 rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <LevelRing level={lvl} ratio={dispRatio} />
-            <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.generalLevel")}</div>
-              <div className="text-lg font-bold uppercase" style={{ color: C.chalk, ...font }}>{tierName}</div>
-              <div className="text-xs" style={{ color: "rgba(255,255,255,0.5)", ...mono }}>{dispXpInto} / {xpNext ?? "—"} XP</div>
-              {xpNext != null && (
-                <div className="mt-0.5 text-[11px] font-bold" style={{ color: C.amber, ...font }}>
-                  {t("train.xpToNext").replace("{n}", String(Math.max(0, xpNext - dispXpInto)))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[10px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("dash.energy")}</span>
-              <span className="text-xl font-bold" style={{ color: C.chalk, fontVariantNumeric: "tabular-nums", ...mono }}>{dispEnergy}<span className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>/100</span></span>
-            </div>
-            <EnergyMeter energy={dispEnergy} accent={C.turf} />
-            <p className="mt-2 text-[11px]" style={{ color: "rgba(255,255,255,0.45)", ...font }}>{t("train.costNote")}</p>
-            <p className="mt-1 text-[11px]" style={{ color: dispEnergy < 60 ? C.amber : "rgba(255,255,255,0.45)", ...font }}>{t("train.fitnessNote")}</p>
-          </div>
-
-          <div className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${C.amber}33` }}>
-            <div className="text-[10px] uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("train.coachTip")}</div>
-            <p className="mt-1 text-sm leading-snug" style={{ color: "rgba(255,255,255,0.8)", ...font }}>{t("train.tipBody")}</p>
-            {weak && (
-              <div className="mt-2 text-[11px] font-bold" style={{ color: weak.drill.accentColor, ...font }}>
-                {t("train.priority").replace("{a}", t(`attr.${weak.drill.traitKey}`)).replace("{v}", String(weak.value))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* daily objective */}
-        <div className="mt-4 flex items-center gap-4 rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-          <span className="text-[10px] uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("train.dailyGoal")}</span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
-            <div className="h-full rounded-full" style={{ width: `${Math.min(100, (daily / DAILY_TARGET) * 100)}%`, background: `linear-gradient(90deg, ${C.amber}, ${C.amberDeep})`, transition: `width ${DUR.slow}ms ${EASE.out}` }} />
-          </div>
-          <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)", ...mono }}>
-            {Math.min(daily, DAILY_TARGET)} / {DAILY_TARGET} {t("train.drillsShort")}
-          </span>
-        </div>
-
-        {/* drills */}
-        <div className="mb-4 mt-7 flex items-end justify-between">
-          <h3 className="text-xl font-bold uppercase" style={{ color: C.chalk, ...font, letterSpacing: 0.5 }}>{t("train.drillsTitle")}</h3>
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.avgOverall")} {avg}</span>
-            <button
-              onClick={toggleQuick}
-              className="rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider"
-              style={{ background: quick ? C.amber : "rgba(255,255,255,0.08)", color: quick ? C.ink : C.mist, ...font }}
-              title={t("train.quickHint")}
-              aria-pressed={quick}
-            >
-              {t("train.quick")}
-            </button>
-            <button
-              onClick={toggleMuted}
-              className="flex h-8 w-8 items-center justify-center rounded-full"
-              style={{ background: "rgba(255,255,255,0.08)", color: muted ? "rgba(255,255,255,0.4)" : C.chalk }}
-              title={t(muted ? "md.soundOff" : "md.soundOn")}
-              aria-label={t(muted ? "md.soundOff" : "md.soundOn")}
-              aria-pressed={!muted}
-            >
-              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-            </button>
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {DRILLS.map(drill => (
-            <DrillCard
-              key={drill.id}
-              drill={drill}
-              value={dispValue(drill.field)}
-              energy={dispEnergy}
-              busy={(pendingCount[drill.field] || 0) > 0}
-              error={rowErrors[drill.traitKey]}
-              onTrain={() => startDrill(drill)}
-            />
-          ))}
-        </div>
-
-        <TraitsPanel user={user} level={lvl} onUserUpdated={(u) => onUpdate(u, progression)} />
-
-        {lowEnergy && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3" style={{ background: "rgba(196,72,60,0.12)", border: `1px solid ${C.red}44` }}>
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.7)", ...font }}>{t("train.costNote")}</p>
-            {onNavigate && (
-              <button onClick={() => onNavigate("shop")} className="text-xs font-bold uppercase" style={{ color: C.amber, ...font }}>
-                {t("page.shop")}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {activeDrill && (
-        <TimingDrill
-          drill={activeDrill}
-          value={dispValue(activeDrill.field)}
-          label={t(`attr.${activeDrill.traitKey}`)}
-          onCancel={() => setActiveDrill(null)}
-          onResult={(quality) => {
-            const drill = activeDrill;
-            setActiveDrill(null);
-            trainOne(drill, quality === "miss" ? null : quality, true);
-          }}
-        />
-      )}
-
-      {levelUp && (
-        <React.Suspense fallback={null}>
-          <LevelUpBurst
-            level={levelUp.level}
-            accent={levelUp.accent}
-            labels={{ levelUp: t("train.levelUp") }}
-            onDone={() => setLevelUp(null)}
-          />
-        </React.Suspense>
-      )}
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------
-   SHOP — buy energy with cash
-   GET /api/players/me/shop, POST /api/players/me/shop/energy
---------------------------------------------------------- */
-/* Dark "fantasy shop" surface — a single boxed panel that holds the tabs and grids. */
-const SHOP_PANEL = { background: C.ink, border: "1px solid rgba(255,255,255,0.08)" };
-const SHOP_CARD = { background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.09)" };
-
-function ShopSectionHead({ icon: Icon, title, note }) {
-  return (
-    <div className="flex items-start gap-2.5 mb-3">
-      <div className="flex items-center justify-center rounded-lg shrink-0 mt-0.5" style={{ width: 30, height: 30, background: "rgba(242,169,59,0.14)" }}>
-        <Icon size={16} color={C.amber} />
-      </div>
-      <div>
-        <div className="text-sm font-bold uppercase tracking-wide" style={{ color: C.chalk, ...font }}>{title}</div>
-        {note && <div className="text-xs" style={{ color: C.mist, ...font }}>{note}</div>}
-      </div>
-    </div>
-  );
-}
-
-function ShopPackTile({ tag, tagTone, iconCell, amount, unitLabel, bonus, priceLabel, onBuy, busy, disabled }) {
-  const { t } = useI18n();
-  return (
-    <div className="relative rounded-xl p-3.5 flex flex-col items-center text-center" style={SHOP_CARD}>
-      {tag && (
-        <span
-          className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide whitespace-nowrap"
-          style={{ background: tagTone, color: C.chalk, ...font }}
-        >
-          {tag}
-        </span>
-      )}
-      {bonus > 0 && (
-        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: "rgba(242,169,59,0.16)", color: C.amber, ...mono }}>
-          +{bonus}%
-        </span>
-      )}
-      <div className="mt-2 mb-1"><ResourceIcon cell={iconCell} size={34} /></div>
-      <div className="text-xl font-bold" style={{ color: C.chalk, ...mono }}>{amount}</div>
-      <div className="text-[10px] uppercase tracking-wide mb-3" style={{ color: C.mist, ...font }}>{unitLabel}</div>
-      <button
-        onClick={onBuy}
-        disabled={busy || disabled}
-        className="mt-auto w-full py-2 rounded-lg text-sm font-bold tracking-wide transition-opacity disabled:opacity-40"
-        style={{ background: C.amber, color: C.ink, ...font }}
-      >
-        {busy ? t("shop.buying") : priceLabel}
-      </button>
-    </div>
-  );
-}
-
-// Real-money purchases (Stripe) are switched off: the "Buy with real money"
-// tab and the Starter Pack are hidden. Flip to true (together with
-// REAL_MONEY_SHOP_ENABLED=true on the backend) to turn them back on.
-const REAL_MONEY_SHOP_ENABLED = false;
-
-function Shop({ user, onUpdate, onNavigate }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState(REAL_MONEY_SHOP_ENABLED ? "money" : "tokens"); // "money" | "tokens"
-  const [busyId, setBusyId] = useState(null);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-
-  const reload = () => api.getShop().then(setData).catch(() => {});
-  useEffect(() => {
-    api.getShop().then(setData).catch(e => setError(e.message)).finally(() => setLoading(false));
-  }, []);
-
-  const eur = (n) => `${Number(n).toFixed(2)} €`;
-
-  const settle = (r, msg) => { onUpdate(r.user, r.progression); setError(""); setDone(msg); reload(); };
-
-  // Real-money packs (energy / currency / bundle / starter) go through
-  // Stripe Checkout: the browser is redirected to Stripe's hosted payment
-  // page, and the resources are granted server-side by a webhook once
-  // payment is confirmed — never client-side here. See handleStripeReturn
-  // below for what happens when the player comes back.
-  const buyReal = async (kind, pack) => {
-    setBusyId(pack.id); setError(""); setDone("");
-    try {
-      const { url } = await api.createShopCheckout(kind, pack.id);
-      window.location.href = url;
-    } catch (e) { setError(e.message); setBusyId(null); }
-  };
-
-  // Runs once on mount: if the browser just came back from Stripe Checkout
-  // (success_url/cancel_url both point back at the app with a `shop=` query
-  // param), report the outcome and, on success, poll briefly for the
-  // webhook to finish granting resources (it's normally near-instant, but
-  // isn't guaranteed to have landed before the redirect does).
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const outcome = params.get("shop");
-    if (!outcome) return;
-    const sessionId = params.get("session_id");
-    window.history.replaceState({}, "", window.location.pathname);
-
-    if (outcome === "cancel") { setError(t("shop.paymentCancelled")); return; }
-    if (outcome !== "success" || !sessionId) return;
-
-    setDone(t("shop.paymentProcessing"));
-    let cancelled = false;
-    (async () => {
-      for (let attempt = 0; attempt < 6; attempt++) {
-        try {
-          const order = await api.getShopOrderStatus(sessionId);
-          if (cancelled) return;
-          if (order.status === "PAID") {
-            const parts = [
-              order.grant.cash ? `+${fmtCompact(order.grant.cash)} ${t("shop.cash")}` : null,
-              order.grant.energy ? `+${fmtCompact(order.grant.energy)} ${t("shop.energyUnit")}` : null,
-              order.grant.tokens ? `+${order.grant.tokens} ${t("shop.walletTokens")}` : null,
-            ].filter(Boolean).join(" ");
-            api.playerMe().then(r => onUpdate(r.user, r.progression)).catch(() => {});
-            setDone(t("shop.paymentSuccess", { summary: parts }));
-            reload();
-            return;
-          }
-          if (order.status === "FAILED" || order.status === "EXPIRED") {
-            setDone(""); setError(t("shop.paymentError"));
-            return;
-          }
-        } catch { /* keep polling — order row may not exist for a beat */ }
-        await new Promise(r => setTimeout(r, 1500));
-      }
-      if (!cancelled) { setDone(""); setError(t("shop.paymentError")); }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const buyTokens = async (pack) => {
-    setBusyId(pack.id); setError(""); setDone("");
-    try {
-      const r = await api.buyTokenEnergy(pack.id);
-      settle(r, t("shop.purchased", { summary: `+${fmtCompact(r.purchase.energyGained)} ${t("shop.energyUnit")}` }));
-    } catch (e) { setError(e.message); } finally { setBusyId(null); }
-  };
-
-  const claimGift = async () => {
-    setBusyId("gift"); setError(""); setDone("");
-    try {
-      const r = await api.claimDailyGift();
-      onUpdate(r.user, r.progression); setError("");
-      setDone(t("shop.dailyGiftClaimed", { cash: fmtCompact(r.claim.cash), tokens: r.claim.tokens }));
-      reload();
-    } catch (e) { setError(e.message); } finally { setBusyId(null); }
-  };
-
-  const gift = data?.dailyGift;
-  const giftCd = useCountdown(gift && !gift.ready ? gift.availableAt : null);
-  const starter = data?.starterPack;
-  const showStarter = REAL_MONEY_SHOP_ENABLED && data && !data.starterPackClaimed && starter;
-
-  return (
-    <div className="flex flex-col gap-5">
-      <CoverHeader image={COVERS.stadion} eyebrow={t("page.shop")} title={t("shop.title")}>
-        <IconStat dark iconCell={RESOURCE_ICON.ENERGY} label={t("dash.energy")} value={fmtCompact(user.energy)} />
-        <IconStat dark iconCell={RESOURCE_ICON.CASH} label={t("shop.cashAvailable")} value={fmtCompact(user.cash)} />
-        <IconStat dark iconCell={RESOURCE_ICON.TOKENS} label={t("shop.walletTokens")} value={fmtCompact(user.tokens)} />
-      </CoverHeader>
-
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {done && <SuccessNote>{done}</SuccessNote>}
-
-      {/* DAILY GIFT — manual claim */}
-      <div className="rounded-2xl p-4 flex items-center gap-4 flex-wrap" style={{ ...SHOP_PANEL, borderLeft: `3px solid ${C.amber}` }}>
-        <div className="flex items-center justify-center rounded-xl shrink-0" style={{ width: 46, height: 46, background: "rgba(242,169,59,0.16)" }}>
-          <Gift size={22} color={C.amber} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold uppercase tracking-wide" style={{ color: C.chalk, ...font }}>{t("shop.dailyGiftTitle")}</div>
-          <div className="text-xs flex items-center gap-1.5 flex-wrap" style={{ color: C.mist, ...font }}>
-            {gift ? (
-              <>
-                <span>+{fmtCompact(gift.cash)}</span><ResourceIcon cell={RESOURCE_ICON.CASH} size={12} />
-                <span>+{gift.tokens}</span><ResourceIcon cell={RESOURCE_ICON.TOKENS} size={12} />
-              </>
-            ) : t("shop.dailyGiftDesc")}
-          </div>
-          {gift && (() => {
-            // Ready → the day about to be claimed; otherwise the streak held so far.
-            const day = gift.ready ? gift.nextStreak : gift.streak;
-            const lit = Math.min(day, gift.streakCap);
-            return (
-              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                <span className="flex gap-1" aria-hidden="true">
-                  {Array.from({ length: gift.streakCap }, (_, i) => (
-                    <span key={i} className="rounded-full" style={{ width: 7, height: 7, background: i < lit ? C.amber : "rgba(255,255,255,0.14)" }} />
-                  ))}
-                </span>
-                <span className="text-[11px] font-bold" style={{ color: C.amber, ...font }}>
-                  {t("shop.streak", { n: day, cap: gift.streakCap })}{gift.ready && gift.bonusPct > 0 ? ` · +${gift.bonusPct}%` : ""}
-                </span>
-              </div>
-            );
-          })()}
-        </div>
-        {gift && gift.ready ? (
-          <button
-            onClick={claimGift}
-            disabled={busyId === "gift"}
-            className="px-5 py-2 rounded-lg text-sm font-bold tracking-wide transition-opacity disabled:opacity-40"
-            style={{ background: C.amber, color: C.ink, ...font }}
-          >
-            {busyId === "gift" ? t("shop.buying") : t("shop.dailyGiftClaim")}
-          </button>
-        ) : gift ? (
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg" style={{ background: "rgba(255,255,255,0.05)" }}>
-            <Clock size={13} color={C.mist} />
-            <span className="text-xs font-bold" style={{ color: C.mist, ...mono }}>{t("shop.dailyGiftNext", { time: giftCd.label })}</span>
-          </div>
-        ) : null}
-      </div>
-
-      {/* STARTER PACK — one-time discounted offer */}
-      {showStarter && (
-        <div className="rounded-2xl p-4 flex items-center gap-4 flex-wrap" style={{ background: "rgba(242,169,59,0.06)", border: `1px solid ${C.amber}` }}>
-          <div className="flex items-center justify-center rounded-xl shrink-0" style={{ width: 46, height: 46, background: "rgba(242,169,59,0.18)" }}>
-            <Sparkles size={22} color={C.amber} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold uppercase tracking-wide" style={{ color: C.ink, ...font }}>{t("shop.starterTitle")}</div>
-            <div className="text-xs mb-1.5" style={{ color: C.slate, ...font }}>{t("shop.starterDesc")}</div>
-            <div className="flex items-center gap-2 flex-wrap text-xs font-bold" style={{ color: C.ink, ...mono }}>
-              <span className="flex items-center gap-1">+{fmtCompact(starter.cash)}<ResourceIcon cell={RESOURCE_ICON.CASH} size={13} /></span>
-              <span className="flex items-center gap-1">+{fmtCompact(starter.energy)}<ResourceIcon cell={RESOURCE_ICON.ENERGY} size={13} /></span>
-              <span className="flex items-center gap-1">+{starter.tokens}<ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} /></span>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <div className="text-[11px] line-through" style={{ color: C.slate, ...mono }}>{eur(starter.valueEur)}</div>
-              <div className="text-lg font-bold" style={{ color: C.ink, ...mono }}>{eur(starter.priceEur)}</div>
-            </div>
-            <button
-              onClick={() => buyReal("starter", { id: "starter_pack" })}
-              disabled={busyId === "starter_pack"}
-              className="px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide transition-opacity disabled:opacity-40"
-              style={{ background: C.amber, color: C.ink, ...font }}
-            >
-              {busyId === "starter_pack" ? t("shop.buying") : t("shop.buy")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {loading || !data ? (
-        <Loader label={t("shop.loading")} />
-      ) : (
-        <div className="rounded-2xl p-4 md:p-6 flex flex-col gap-6" style={SHOP_PANEL}>
-          {/* TAB STRIP — only shown when there is more than one tab */}
-          {REAL_MONEY_SHOP_ENABLED && (
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.05)" }}>
-            {[["money", t("shop.tabMoney"), RESOURCE_ICON.CASH], ["tokens", t("shop.tabTokens"), RESOURCE_ICON.TOKENS]].map(([id, label, cell]) => {
-              const on = tab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => setTab(id)}
-                  className="flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors"
-                  style={{ background: on ? C.amber : "transparent", color: on ? C.ink : C.mist, ...font }}
-                >
-                  <ResourceIcon cell={cell} size={16} /> {label}
-                </button>
-              );
-            })}
-          </div>
-          )}
-
-          {REAL_MONEY_SHOP_ENABLED && tab === "money" ? (
-            <>
-              <div>
-                <ShopSectionHead icon={Zap} title={t("shop.energyPacks")} note={t("shop.energyPacksNote")} />
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  {data.energyPacks.map(p => (
-                    <ShopPackTile
-                      key={p.id}
-                      tag={p.tag === "POPULAR" ? t("shop.tagPopular") : null}
-                      tagTone={C.turf}
-                      iconCell={RESOURCE_ICON.ENERGY}
-                      amount={fmtCompact(p.energy)}
-                      unitLabel={t("shop.energyUnit")}
-                      bonus={p.bonus}
-                      priceLabel={eur(p.priceEur)}
-                      busy={busyId === p.id}
-                      onBuy={() => buyReal("energy", p)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <ShopSectionHead icon={TrendingUp} title={t("shop.currencyPacks")} note={t("shop.currencyPacksNote")} />
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  {data.currencyPacks.map(p => (
-                    <ShopPackTile
-                      key={p.id}
-                      tag={p.tag === "BEST_VALUE" ? t("shop.tagBestValue") : null}
-                      tagTone={C.red}
-                      iconCell={RESOURCE_ICON.CASH}
-                      amount={fmtCompact(p.cash)}
-                      unitLabel={t("shop.cash")}
-                      bonus={p.bonus}
-                      priceLabel={eur(p.priceEur)}
-                      busy={busyId === p.id}
-                      onBuy={() => buyReal("currency", p)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* SUPER VALUE BUNDLE */}
-              <div className="rounded-xl p-4 flex items-center gap-4 flex-wrap" style={{ background: "rgba(242,169,59,0.08)", border: "1px solid rgba(242,169,59,0.35)" }}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold uppercase tracking-wide" style={{ color: C.chalk, ...font }}>{t("shop.bundleTitle")}</span>
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: C.red, color: C.chalk, ...font }}>{t("shop.bundleValue")}</span>
-                  </div>
-                  <div className="text-xs flex items-center gap-1.5 mt-0.5" style={{ color: C.mist, ...font }}>
-                    +{fmtCompact(data.bundle.cash)}<ResourceIcon cell={RESOURCE_ICON.CASH} size={12} />
-                    +{fmtCompact(data.bundle.energy)}<ResourceIcon cell={RESOURCE_ICON.ENERGY} size={12} />
-                  </div>
-                </div>
-                <button
-                  onClick={() => buyReal("bundle", { id: "bundle_super" })}
-                  disabled={busyId === "bundle_super"}
-                  className="px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide transition-opacity disabled:opacity-40"
-                  style={{ background: C.amber, color: C.ink, ...font }}
-                >
-                  {busyId === "bundle_super" ? t("shop.buying") : eur(data.bundle.priceEur)}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div>
-                <ShopSectionHead icon={Zap} title={t("shop.energyRefills")} note={t("shop.energyRefillsNote")} />
-                <div className="flex flex-col gap-2">
-                  {data.tokenEnergyPacks.map(p => {
-                    const tooPoor = user.tokens < p.tokens;
-                    return (
-                      <div key={p.id} className="rounded-xl p-3 flex items-center gap-3" style={SHOP_CARD}>
-                        <ResourceIcon cell={RESOURCE_ICON.ENERGY} size={26} />
-                        <div className="min-w-0 flex-1">
-                          <span className="text-sm font-bold" style={{ color: C.chalk, ...mono }}>{fmtCompact(p.energy)}</span>
-                          <span className="text-[10px] uppercase tracking-wide ml-1.5" style={{ color: C.mist, ...font }}>{t("shop.energyUnit")}</span>
-                          {p.bonus > 0 && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: "rgba(242,169,59,0.16)", color: C.amber, ...mono }}>+{p.bonus}%</span>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => buyTokens(p)}
-                          disabled={tooPoor || busyId === p.id}
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold transition-opacity disabled:opacity-40"
-                          style={{ background: "transparent", color: C.amber, border: `1px solid ${C.amber}`, ...font }}
-                        >
-                          <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={14} />
-                          {busyId === p.id ? "…" : tooPoor ? t("shop.notEnoughTokens") : p.tokens}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] mt-2" style={{ color: C.mist, ...font }}>{t("shop.regenNote")}</p>
-              </div>
-
-              {/* EARN TOKENS */}
-              <div className="rounded-xl p-4 flex items-center gap-4 flex-wrap" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.09)" }}>
-                <div className="flex items-center justify-center rounded-xl shrink-0" style={{ width: 44, height: 44, background: "rgba(242,169,59,0.16)" }}>
-                  <Ticket size={20} color={C.amber} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold uppercase tracking-wide" style={{ color: C.chalk, ...font }}>{t("shop.earnTokensTitle")}</div>
-                  <div className="text-xs" style={{ color: C.mist, ...font }}>{t("shop.earnTokensDesc")}</div>
-                </div>
-                <button
-                  onClick={() => onNavigate?.("events")}
-                  className="px-5 py-2.5 rounded-lg text-sm font-bold tracking-wide"
-                  style={{ background: C.amber, color: C.ink, ...font }}
-                >
-                  {t("shop.goToEvents")}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------
    ECHIPA MEA — read-only view styled after the Manager screen:
@@ -2880,831 +2062,6 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
   );
 }
 
-/* ---------------------------------------------------------
-   COMPETITIONS — real leagues/standings/matches
---------------------------------------------------------- */
-const BRACKET_ROUND_ORDER = ["PRELIMINARY", "R64", "R32", "R16", "QF", "SF", "F"];
-// Cup tabs — all national now, scoped to the selected LIGA (matched by
-// parentLeagueId). The continental competitions moved into the competition
-// dropdown (GLOBAL_COMP_TYPES) instead of being tabs.
-const TAB_CUP_TYPE = {
-  cupaInterna: "CUPA_INTERNA",
-  supercupaNationala: "SUPERCUPA_NATIONALA",
-};
-const PER_LEAGUE_CUP_TABS = new Set(["cupaInterna", "supercupaNationala"]);
-// Season-wide competitions picked from the dropdown (not tabs). Selecting one
-// hides the tab bar and shows only its bracket.
-const GLOBAL_COMP_TYPES = ["CUPA_CAMPIONILOR", "CUPA_INTERNATIONALA", "SUPERCUPA_INTERNATIONALA"];
-
-function LeagueRounds({ matches, onOpenMatch, onOpenClub }) {
-  const { t } = useI18n();
-  const rounds = useMemo(() => {
-    const byRound = new Map();
-    for (const m of matches) {
-      if (!byRound.has(m.round)) byRound.set(m.round, []);
-      byRound.get(m.round).push(m);
-    }
-    return [...byRound.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([round, ms]) => ({ round, matches: ms }));
-  }, [matches]);
-
-  const roundKey = rounds.map(r => r.round).join(",");
-  const [open, setOpen] = useState(() => new Set());
-  useEffect(() => {
-    const next = new Set();
-    const withPlayed = rounds.filter(r => r.matches.some(m => m.status === "PLAYED"));
-    const withScheduled = rounds.filter(r => r.matches.some(m => m.status === "SCHEDULED"));
-    if (withPlayed.length) next.add(withPlayed[withPlayed.length - 1].round);
-    if (withScheduled.length) next.add(withScheduled[0].round);
-    if (next.size === 0 && rounds.length) next.add(rounds[0].round);
-    setOpen(next);
-  }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const toggle = (round) => setOpen(prev => {
-    const next = new Set(prev);
-    next.has(round) ? next.delete(round) : next.add(round);
-    return next;
-  });
-
-  if (rounds.length === 0) {
-    return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.noMatches")}</p></Card>;
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {rounds.map(r => {
-        const isOpen = open.has(r.round);
-        const playedCount = r.matches.filter(m => m.status === "PLAYED").length;
-        const allPlayed = playedCount === r.matches.length;
-        return (
-          <div key={r.round} className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
-            <button onClick={() => toggle(r.round)} className="w-full flex items-center justify-between px-4 py-3" style={{ background: "#F7F8F6" }}>
-              <span className="text-sm font-bold uppercase tracking-wide" style={{ color: C.ink, ...font }}>{t("comp.round", { n: r.round })}</span>
-              <div className="flex items-center gap-3">
-                <Pill tone={allPlayed ? "green" : "slate"}>{t("comp.playedCount", { n: playedCount, total: r.matches.length })}</Pill>
-                <ChevronDown size={16} color={C.slate} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 150ms" }} />
-              </div>
-            </button>
-            {isOpen && (
-              <div className="flex flex-col">
-                {r.matches.map(m => (
-                  <div
-                    key={m.id}
-                    onClick={() => onOpenMatch?.(m.id)}
-                    className="flex items-center gap-2 px-4 py-2.5 cursor-pointer transition-colors hover:bg-black/[0.02]"
-                    style={{ borderTop: `1px solid ${C.line}` }}
-                  >
-                    <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
-                      <TeamLink team={m.homeTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                    </div>
-                    <div className="shrink-0 text-center" style={{ minWidth: 96 }}>
-                      {m.status === "PLAYED" ? (
-                        <span className="text-sm font-bold" style={mono}>
-                          {m.homeGoals} – {m.awayGoals}
-                          {m.penaltyScore && <span className="block text-[9px] font-normal" style={{ color: C.slate }}>pen. {m.penaltyScore}</span>}
-                        </span>
-                      ) : (
-                        <span className="text-[11px]" style={{ color: C.slate, ...mono }}>{fmtDateShort(m.scheduledAt)}</span>
-                      )}
-                    </div>
-                    <div className="flex-1 flex items-center gap-2 min-w-0">
-                      <TeamLink team={m.awayTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                    </div>
-                    <ArrowUpRight size={14} color={C.mist} className="shrink-0" />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch, onOpenPlayer }) {
-  const { t } = useI18n();
-  const [tab, setTab] = useState("liga");
-  const [leagues, setLeagues] = useState([]);
-  const [selectedId, setSelectedId] = useState("");
-  const [standings, setStandings] = useState(null);
-  const [matches, setMatches] = useState([]);
-  const [cupMatches, setCupMatches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState(null);
-  const [error, setError] = useState("");
-  const [currentSeason, setCurrentSeason] = useState(null);
-
-  useEffect(() => {
-    api.getCurrentSeason().then(({ season }) => setCurrentSeason(season)).catch(() => {});
-  }, []);
-
-  const tabs = [
-    { id: "liga", label: t("comp.tab.liga") },
-    { id: "cupaInterna", label: t("comp.tab.cupaInterna") },
-    { id: "supercupaNationala", label: t("comp.tab.supercupaNationala") },
-    { id: "marcatori", label: t("comp.tab.marcatori") },
-    { id: "clasamentJucatori", label: t("comp.tab.clasamentJucatori") },
-    { id: "clasamentEchipe", label: t("comp.tab.clasamentEchipe") },
-  ];
-
-  // Players only ever browse the current season's competitions — past
-  // seasons' leagues live on in the DB (for TeamSeasonRecord/archive), but
-  // stay out of this dropdown once a new season starts.
-  const inCurrentSeason = l => !currentSeason || l.seasonNumber === currentSeason.number;
-  const ligaLeagues = leagues.filter(l => l.type === "LIGA" && inCurrentSeason(l));
-  // Season-wide continental competitions live in the same dropdown now.
-  const globalComps = leagues
-    .filter(l => GLOBAL_COMP_TYPES.includes(l.type) && inCurrentSeason(l))
-    .sort((a, b) => GLOBAL_COMP_TYPES.indexOf(a.type) - GLOBAL_COMP_TYPES.indexOf(b.type));
-
-  useEffect(() => {
-    api.listLeagues().then(({ leagues }) => {
-      setLeagues(leagues);
-      // Prefer an explicitly requested league (opened from a club header's
-      // league link), then the player's own team's league, then the most
-      // recent season's LIGA (never a stale, already-closed one).
-      const wanted = initialLeagueId && leagues.find(l => l.id === initialLeagueId);
-      const own = team?.league?.id && leagues.find(l => l.id === team.league.id && l.type === "LIGA");
-      const mostRecent = [...leagues].filter(l => l.type === "LIGA").sort((a, b) => (b.seasonNumber || 0) - (a.seasonNumber || 0))[0];
-      const first = wanted || own || mostRecent;
-      if (first && !selectedId) setSelectedId(first.id);
-    }).finally(() => setLoading(false));
-  }, []);
-
-  // Re-open on a specific league whenever the caller changes the request
-  // (e.g. navigating from one club header to Competitions again).
-  useEffect(() => {
-    if (!initialLeagueId || !leagues.length) return;
-    if (!leagues.some(l => l.id === initialLeagueId)) return;
-    setSelectedId(initialLeagueId);
-    setTab("liga");
-  }, [initialLeagueId, leagues]);
-
-  const selected = leagues.find(l => l.id === selectedId) || null;
-  const isGlobalComp = !!selected && GLOBAL_COMP_TYPES.includes(selected.type);
-  const activeLeague = selected && selected.type === "LIGA" ? selected : null;
-  const leagueId = activeLeague?.id || ""; // LIGA-scoped children read this
-
-  useEffect(() => {
-    if (!leagueId || tab !== "liga") return;
-    setStandings(null); // show the skeleton while this league's table loads
-    api.getStandings(leagueId).then(({ standings }) => setStandings(standings)).catch(() => setStandings([]));
-    api.getLeagueMatches(leagueId).then(({ matches }) => setMatches(matches)).catch(() => setMatches([]));
-  }, [leagueId, tab]);
-
-  // A dropdown-selected continental comp shows its own bracket; otherwise the
-  // Cupa Națională / Supercupa Națională tabs show the LIGA's national knockout.
-  const cupLeague = isGlobalComp
-    ? selected
-    : PER_LEAGUE_CUP_TABS.has(tab)
-      ? leagues.find(l => l.type === TAB_CUP_TYPE[tab] && l.parentLeagueId === leagueId)
-      : null;
-
-  const reloadCup = useCallback(() => {
-    if (!cupLeague) { setCupMatches([]); return; }
-    api.getLeagueMatches(cupLeague.id).then(({ matches }) => setCupMatches(matches)).catch(() => setCupMatches([]));
-  }, [cupLeague?.id]);
-
-  useEffect(() => { reloadCup(); }, [reloadCup]);
-
-  const simulateCupMatch = async (id) => {
-    setError(""); setBusyId(id);
-    try {
-      await api.simulateMatch(id);
-      reloadCup();
-    } catch (e) { setError(e.message); } finally { setBusyId(null); }
-  };
-
-  const compLabel = l => l.type === "LIGA" ? `${l.name} (${t(`status.${l.status}`)})` : l.name;
-  const dropdownOptions = [...ligaLeagues, ...globalComps];
-  const labels = Object.fromEntries(dropdownOptions.map(l => [l.id, compLabel(l)]));
-
-  const cupRounds = BRACKET_ROUND_ORDER
-    .map(name => ({ name, matches: cupMatches.filter(m => m.bracketRound === name) }))
-    .filter(r => r.matches.length > 0);
-
-  if (loading) return <Loader />;
-
-  return (
-    <div className="flex flex-col gap-6">
-      <CoverHeader
-        dense
-        image={COVERS.campionat}
-        eyebrow={currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : t("nav.competitions")}
-        title={t("nav.competitions")}
-        right={dropdownOptions.length > 0
-          ? <Dropdown value={selectedId} options={dropdownOptions.map(l => l.id)} onChange={setSelectedId} labels={labels} />
-          : null}
-      />
-
-      {!isGlobalComp && <Tabs tabs={tabs} active={tab} onChange={setTab} />}
-
-      <TabSwap k={isGlobalComp ? `g:${selectedId}` : tab} className="flex flex-col gap-6">
-      {ligaLeagues.length === 0 && !isGlobalComp && <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.noChampionship")}</p></Card>}
-
-      {tab === "liga" && activeLeague && (
-        <div className="flex flex-col gap-6">
-          {activeLeague.status === "DRAFT" && (
-            <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.draftBefore")} <b>{t("status.DRAFT")}</b> {t("comp.draftAfter")}</p></Card>
-          )}
-          <Card style={{ padding: 0 }}>
-            <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-2" style={{ borderBottom: `1px solid ${C.line}` }}>
-              <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-                <LeagueFlag flag={activeLeague.flag} size={18} /> {activeLeague.name} · {t("comp.standings")}
-              </h3>
-              <div className="flex items-center gap-3">
-                <span className="hidden sm:flex items-center gap-3">
-                  <Pill tone="green">{t("comp.qualChampions", { n: activeLeague.qualifyChampionsSlots })}</Pill>
-                  <Pill tone="amber">{t("comp.qualInternational", { n: activeLeague.qualifyInternationalSlots })}</Pill>
-                </span>
-                <PrizeInfoHover
-                  title={t("comp.prizesLeague")}
-                  rows={[
-                    [t("comp.pz.champion"), t("comp.pz.championV")],
-                    [t("comp.pz.cl", { x: 1 + activeLeague.qualifyChampionsSlots }), t("comp.pz.clV")],
-                    [t("comp.pz.ic", { a: 2 + activeLeague.qualifyChampionsSlots, b: 1 + activeLeague.qualifyChampionsSlots + activeLeague.qualifyInternationalSlots }), t("comp.pz.icV")],
-                    [t("comp.pz.rest"), t("comp.pz.restV")],
-                  ]}
-                />
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 620 }}>
-              <thead>
-                <tr style={{ background: C.ink }}>
-                  {[t("comp.th.pos"), t("comp.th.team"), t("comp.th.form"), t("comp.th.mp"), t("comp.th.w"), t("comp.th.d"), t("comp.th.l"), t("comp.th.gd"), t("comp.th.pts")].map((h, hi) => (
-                    <th key={hi} className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.chalk, ...font }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {standings === null && Array.from({ length: 8 }, (_, i) => (
-                  <tr key={`sk-${i}`} style={{ borderTop: `1px solid ${C.line}` }} aria-hidden="true">
-                    <td className="px-4 py-2.5"><Skeleton w={16} h={11} /></td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <Skeleton w={22} h={22} rounded={999} />
-                        <Skeleton w="60%" h={11} />
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5"><Skeleton w={80} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={18} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={24} h={11} /></td>
-                    <td className="px-4 py-2.5"><Skeleton w={24} h={11} /></td>
-                  </tr>
-                ))}
-                {standings !== null && standings.map((row, i) => {
-                  const championsEnd = activeLeague.qualifyChampionsSlots;
-                  const internationalEnd = championsEnd + activeLeague.qualifyInternationalSlots;
-                  const rowBg = i < championsEnd ? "#F3FAF6" : i < internationalEnd ? "#FCEED2" : "transparent";
-                  return (
-                  <tr key={row.team.id} style={{ borderTop: `1px solid ${C.line}`, background: rowBg }}>
-                    <td className="px-4 py-2.5" style={mono}>{i + 1}</td>
-                    <td className="px-4 py-2.5">
-                      <button onClick={() => onOpenClub(row.team.id)} className="font-semibold flex items-center gap-2 hover:underline" style={{ color: C.ink, ...font }}>
-                        <Badge team={normalizeTeam(row.team)} size={22} />{row.team.name}
-                      </button>
-                    </td>
-                    <td className="px-4 py-2.5"><FormStrip results={row.form} size={18} /></td>
-                    <td className="px-4 py-2.5" style={mono}>{row.mj}</td>
-                    <td className="px-4 py-2.5" style={mono}>{row.v}</td>
-                    <td className="px-4 py-2.5" style={mono}>{row.e}</td>
-                    <td className="px-4 py-2.5" style={mono}>{row.inf}</td>
-                    <td className="px-4 py-2.5" style={mono}>{row.gd > 0 ? `+${row.gd}` : row.gd}</td>
-                    <td className="px-4 py-2.5 font-bold" style={mono}>{row.pct}</td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </div>
-          </Card>
-
-          <LeagueRounds matches={matches} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
-        </div>
-      )}
-
-      {(isGlobalComp || TAB_CUP_TYPE[tab]) && (
-        <div className="flex flex-col gap-4">
-          {error && <ErrorNote>{error}</ErrorNote>}
-          {!isGlobalComp && PER_LEAGUE_CUP_TABS.has(tab) && !activeLeague && <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.chooseLeagueFirst")}</p></Card>}
-          {(isGlobalComp || activeLeague) && !cupLeague && (
-            <Card><p className="text-sm" style={{ color: C.slate, ...font }}>
-              {tab === "cupaInterna" ? t("comp.cupInternaNotGen")
-                : tab === "supercupaNationala" ? t("comp.supercupNotGen")
-                : t("comp.cupSeasonNotGen")}
-            </p></Card>
-          )}
-          {cupLeague && (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-                  <LeagueFlag flag={cupLeague.flag} size={18} /> {cupLeague.name}
-                </h3>
-                <PrizeInfoHover
-                  title={t("comp.prizesFor", { name: cupLeague.name })}
-                  rows={cupLeague.type === "CUPA_INTERNA" ? [
-                    [t("comp.pz.cupWinner"), t("comp.pz.cupWinnerV")],
-                    [t("comp.pz.cupFinalist"), t("comp.pz.cupFinalistV")],
-                    [t("comp.pz.cupSemi"), t("comp.pz.cupSemiV")],
-                    [t("comp.pz.cupQuarter"), t("comp.pz.cupQuarterV")],
-                  ] : (cupLeague.type === "SUPERCUPA_NATIONALA" || cupLeague.type === "SUPERCUPA_INTERNATIONALA") ? [
-                    [t("comp.pz.supercupWinner"), t("comp.pz.supercupWinnerV")],
-                  ] : [
-                    [t("comp.pz.qualify"), cupLeague.type === "CUPA_CAMPIONILOR" ? t("comp.pz.qualifyCLV") : t("comp.pz.qualifyICV")],
-                  ]}
-                />
-              </div>
-            <div className="overflow-x-auto pb-2">
-              <div className="flex gap-6" style={{ minWidth: cupRounds.length * 260 }}>
-                {cupRounds.map(round => (
-                  <div key={round.name} className="flex flex-col gap-4" style={{ width: 240 }}>
-                    <div className="h-16 flex items-end justify-center">
-                      {round.name === "F" && (TROPHY_META[cupLeague.type]?.image) && (
-                        <img
-                          src={TROPHY_META[cupLeague.type].image}
-                          alt={t(`trophy.${cupLeague.type}.label`)}
-                          className="h-16 w-auto object-contain fl-anim-trophy-in fl-trophy-float"
-                          style={{ filter: "drop-shadow(0 4px 10px rgba(11,20,32,0.28))" }}
-                          title={t("comp.trophyTitle", { name: cupLeague.name })}
-                        />
-                      )}
-                    </div>
-                    <div className="text-xs uppercase tracking-widest font-bold text-center" style={{ color: C.amberDeep, ...font }}>
-                      {t(`bracket.${round.name}`)}
-                    </div>
-                    <div className="flex flex-col gap-4 justify-around flex-1">
-                      {round.matches.map(m => {
-                        const ready = m.homeTeamId && m.awayTeamId;
-                        const played = m.status === "PLAYED";
-                        const linkable = ready && onOpenMatch;
-                        return (
-                          <div
-                            key={m.id}
-                            onClick={linkable ? () => onOpenMatch(m.id) : undefined}
-                            style={{ cursor: linkable ? "pointer" : "default" }}
-                          >
-                          <Card style={{ padding: 12 }}>
-                            <div className="flex flex-col gap-1.5">
-                              {[["home", m.homeTeam], ["away", m.awayTeam]].map(([side, teamObj]) => (
-                                <div key={side} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded" style={{ background: played && ((side === "home" ? m.homeGoals : m.awayGoals) > (side === "home" ? m.awayGoals : m.homeGoals)) ? "#F3FAF6" : "transparent" }}>
-                                  {teamObj
-                                    ? <TeamLink team={teamObj} size={16} onClick={onOpenClub} nameStyle={{ fontSize: 12 }} />
-                                    : <span className="text-xs font-semibold truncate" style={{ color: C.slate, ...font }}>{t("comp.tbd")}</span>}
-                                  {played && <span className="text-xs font-bold" style={mono}>{side === "home" ? m.homeGoals : m.awayGoals}</span>}
-                                </div>
-                              ))}
-                            </div>
-                            {played && m.penaltyScore && (
-                              <div className="text-[10px] text-center mt-1.5" style={{ color: C.slate, ...font }}>pen. {m.penaltyScore}</div>
-                            )}
-                            {!played && (
-                              <div className="text-[10px] text-center mt-1.5" style={{ color: C.slate, ...font }}>{fmtDate(m.scheduledAt)}</div>
-                            )}
-                            {isAdmin && !played && ready && (
-                              <button onClick={(e) => { e.stopPropagation(); simulateCupMatch(m.id); }} disabled={busyId === m.id}
-                                className="w-full mt-2 px-2 py-1.5 rounded text-[10px] font-bold uppercase" style={{ background: C.turf, color: C.chalk, ...font, opacity: busyId === m.id ? 0.5 : 1 }}>
-                                {busyId === m.id ? "…" : t("comp.simulate")}
-                              </button>
-                            )}
-                          </Card>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!isGlobalComp && tab === "marcatori" && !activeLeague && (
-        <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.chooseLeagueRight")}</p></Card>
-      )}
-      {!isGlobalComp && tab === "marcatori" && activeLeague && (
-        <LeagueTopScorers leagueId={leagueId} onOpenClub={onOpenClub} onOpenPlayer={onOpenPlayer} />
-      )}
-
-      {!isGlobalComp && tab === "clasamentJucatori" && !activeLeague && (
-        <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.chooseLeagueRight")}</p></Card>
-      )}
-      {!isGlobalComp && tab === "clasamentJucatori" && activeLeague && (
-        <LeagueInfluenceBoard leagueId={leagueId} onOpenClub={onOpenClub} />
-      )}
-
-      {!isGlobalComp && tab === "clasamentEchipe" && <GlobalTeamInfluenceBoard onOpenClub={onOpenClub} />}
-      </TabSwap>
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------
-   INFLUENCE LEADERBOARDS — stats-only tables (Competiții)
---------------------------------------------------------- */
-const PODIUM_TINT = { 1: "#FCEED2", 2: "#EEF0ED", 3: "#F3E7DA" };
-const PODIUM_INK = { 1: C.amberDeep, 2: C.slate, 3: "#9C6B3E" };
-
-function InfluencePrizeBar({ prizes, unit }) {
-  const { t } = useI18n();
-  if (!prizes?.length) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[10px] uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("comp.seasonEndPrizes")}</span>
-      {prizes.map(p => (
-        <span key={p.rank} className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: PODIUM_TINT[p.rank], color: PODIUM_INK[p.rank], ...font }}>
-          {t("comp.placePrize", { rank: p.rank, cash: fmtCompact(p.cash) })}{p.tokens ? ` · ${p.tokens} ${unit}` : ""}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function LeagueInfluenceBoard({ leagueId, onOpenClub }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setData(null); setError("");
-    api.getLeagueInfluenceBoard(leagueId).then(setData).catch(e => setError(e.message));
-  }, [leagueId]);
-
-  if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
-  if (!data) return <Loader />;
-
-  const { league, players, prizes } = data;
-
-  return (
-    <Card style={{ padding: 0 }}>
-      <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-3" style={{ borderBottom: `1px solid ${C.line}` }}>
-        <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-          <LeagueFlag flag={league.flag} size={18} /> {league.name} · {t("comp.playerInfluenceRanking")}
-        </h3>
-        <InfluencePrizeBar prizes={prizes} unit="tokens" />
-      </div>
-      {players.length === 0 ? (
-        <p className="text-sm px-5 py-6" style={{ color: C.slate, ...font }}>{t("comp.noPlayerInfluence")}</p>
-      ) : (
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: 520 }}>
-          <thead>
-            <tr>
-              {[t("comp.th.pos"), t("comp.th.player"), t("comp.th.team"), t("comp.th.influence")].map((h, hi) => (
-                <th key={hi} className="text-left px-4 py-2 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {players.map(row => (
-              <tr key={row.user?.id || row.rank} style={{ borderTop: `1px solid ${C.line}`, background: PODIUM_TINT[row.rank] || "transparent" }}>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: PODIUM_INK[row.rank] || C.ink }}>{row.rank}</td>
-                <td className="px-4 py-2.5">
-                  <span className="font-semibold inline-flex items-center gap-1.5" style={{ color: C.ink, ...font }}>
-                    {row.user?.nationality && <FlagIcon nationality={row.user.nationality} size={13} />}
-                    {row.user ? `${row.user.firstName} ${row.user.lastName}` : "—"}
-                    {row.user && <span className="text-[10px]" style={{ color: C.slate }}>{t("comp.lvlAbbr", { n: row.user.level })}</span>}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5">
-                  {row.team ? (
-                    <button onClick={() => onOpenClub(row.team.id)} className="inline-flex items-center gap-2 hover:underline" style={{ color: C.ink, ...font }}>
-                      <Badge team={normalizeTeam(row.team)} size={20} />{row.team.name}
-                    </button>
-                  ) : "—"}
-                </td>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: C.turf }}>
-                  <span className="inline-flex items-center gap-1.5">{fmtCompact(row.influence)} <Megaphone size={13} color={C.turf} /></span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function LeagueTopScorers({ leagueId, onOpenClub, onOpenPlayer }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setData(null); setError("");
-    api.getLeagueTopScorers(leagueId).then(setData).catch(e => setError(e.message));
-  }, [leagueId]);
-
-  if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
-  if (!data) return <Loader />;
-
-  const { league, scorers } = data;
-
-  return (
-    <Card style={{ padding: 0 }}>
-      <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-3" style={{ borderBottom: `1px solid ${C.line}` }}>
-        <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-          <LeagueFlag flag={league?.flag} size={18} /> {league?.name} · {t("comp.topScorersRanking")}
-        </h3>
-        <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: C.slate, ...font }}>
-          <img src={TROPHY_META.GHETA_AUR.image} alt="" className="h-5 w-auto object-contain" />
-          {t("comp.goldenBootNote")}
-        </span>
-      </div>
-      {scorers.length === 0 ? (
-        <p className="text-sm px-5 py-6" style={{ color: C.slate, ...font }}>{t("comp.noScorers")}</p>
-      ) : (
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: 480 }}>
-          <thead>
-            <tr>
-              {[t("comp.th.pos"), t("comp.th.player"), t("comp.th.team"), t("comp.th.g"), t("comp.th.a")].map((h, hi) => (
-                <th key={hi} className="text-left px-4 py-2 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {scorers.map(row => (
-              <tr key={row.user?.id || row.rank} style={{ borderTop: `1px solid ${C.line}`, background: PODIUM_TINT[row.rank] || "transparent" }}>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: PODIUM_INK[row.rank] || C.ink }}>{row.rank}</td>
-                <td className="px-4 py-2.5">
-                  {row.user ? (
-                    <button onClick={() => onOpenPlayer?.(row.user.id)} className="font-semibold inline-flex items-center gap-1.5 hover:underline" style={{ color: C.ink, ...font }}>
-                      {row.user.nationality && <FlagIcon nationality={row.user.nationality} size={13} />}
-                      {row.user.firstName} {row.user.lastName}
-                      <span className="text-[10px]" style={{ color: C.slate }}>{t("comp.lvlAbbr", { n: row.user.level })}</span>
-                    </button>
-                  ) : "—"}
-                </td>
-                <td className="px-4 py-2.5">
-                  {row.team ? (
-                    <button onClick={() => onOpenClub(row.team.id)} className="inline-flex items-center gap-2 hover:underline" style={{ color: C.ink, ...font }}>
-                      <Badge team={normalizeTeam(row.team)} size={20} />{row.team.name}
-                    </button>
-                  ) : "—"}
-                </td>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: C.ink }}>{row.goals}</td>
-                <td className="px-4 py-2.5" style={{ ...mono, color: C.slate }}>{row.assists}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function GlobalTeamInfluenceBoard({ onOpenClub }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api.getTeamInfluenceBoard().then(setData).catch(e => setError(e.message));
-  }, []);
-
-  if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
-  if (!data) return <Loader />;
-
-  const { season, teams, prizes } = data;
-
-  return (
-    <Card style={{ padding: 0 }}>
-      <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-3" style={{ borderBottom: `1px solid ${C.line}` }}>
-        <h3 className="font-bold uppercase" style={{ color: C.ink, ...font }}>
-          {t("comp.globalTeamInfluence")}{season ? ` · ${t("dash.season", { n: season.number })}` : ""}
-        </h3>
-        <InfluencePrizeBar prizes={prizes} unit="tokens" />
-      </div>
-      {teams.length === 0 ? (
-        <p className="text-sm px-5 py-6" style={{ color: C.slate, ...font }}>{t("comp.noTeamInfluence")}</p>
-      ) : (
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: 420 }}>
-          <thead>
-            <tr>
-              {[t("comp.th.pos"), t("comp.th.team"), t("comp.th.influence")].map((h, hi) => (
-                <th key={hi} className="text-left px-4 py-2 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {teams.map(row => (
-              <tr key={row.team?.id || row.rank} style={{ borderTop: `1px solid ${C.line}`, background: PODIUM_TINT[row.rank] || "transparent" }}>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: PODIUM_INK[row.rank] || C.ink }}>{row.rank}</td>
-                <td className="px-4 py-2.5">
-                  {row.team ? (
-                    <button onClick={() => onOpenClub(row.team.id)} className="inline-flex items-center gap-2 font-semibold hover:underline" style={{ color: C.ink, ...font }}>
-                      <Badge team={normalizeTeam(row.team)} size={22} />{row.team.name}
-                    </button>
-                  ) : "—"}
-                </td>
-                <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: C.turf }}>
-                  <span className="inline-flex items-center gap-1.5">{fmtCompact(row.influence)} <Megaphone size={13} color={C.turf} /></span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-/* ---------------------------------------------------------
-   MATCHES — real matches; admin can force-simulate
---------------------------------------------------------- */
-function MatchSimulation({ team, isAdmin, onOpenMatch, onOpenClub }) {
-  const { t } = useI18n();
-  const [leagues, setLeagues] = useState([]);
-  const [leagueId, setLeagueId] = useState("");
-  const [matches, setMatches] = useState([]);
-  const [expanded, setExpanded] = useState(null);
-  const [matchDetail, setMatchDetail] = useState(null);
-  const [busyId, setBusyId] = useState(null);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-  const [simBusy, setSimBusy] = useState(false);
-  const [confirmSim, setConfirmSim] = useState(false);
-
-  useEffect(() => {
-    api.listLeagues().then(({ leagues }) => {
-      setLeagues(leagues);
-      const initial = team?.league?.id || leagues[0]?.id || "";
-      setLeagueId(initial);
-    });
-  }, [team?.league?.id]);
-
-  const reload = useCallback(() => {
-    if (!leagueId) return;
-    api.getLeagueMatches(leagueId).then(({ matches }) => setMatches(matches)).catch(() => setMatches([]));
-  }, [leagueId]);
-
-  useEffect(() => { reload(); }, [reload]);
-
-  const toggleExpand = async (m) => {
-    if (expanded === m.id) { setExpanded(null); setMatchDetail(null); return; }
-    setExpanded(m.id);
-    try {
-      const { match } = await api.getMatch(m.id);
-      setMatchDetail(match);
-    } catch { setMatchDetail(null); }
-  };
-
-  const simulate = async (id) => {
-    setError(""); setDone(""); setBusyId(id);
-    try {
-      await api.simulateMatch(id);
-      reload();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const currentLeague = leagues.find(l => l.id === leagueId);
-
-  const runSimulateLeague = async () => {
-    setConfirmSim(false);
-    setError(""); setDone(""); setSimBusy(true);
-    try {
-      const { simulated, remaining } = await api.simulateLeague(leagueId);
-      if (simulated === 0 && remaining === 0) setDone(t("mm.simLeagueNone"));
-      else if (remaining > 0) setDone(t("mm.simLeaguePartial", { n: simulated, r: remaining }));
-      else setDone(t("mm.simLeagueDone", { n: simulated }));
-      reload();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSimBusy(false);
-    }
-  };
-
-  const labels = Object.fromEntries(leagues.map(l => [l.id, `${l.name} (${t(`status.${l.status}`)})`]));
-  const played = matches.filter(m => m.status === "PLAYED");
-  const scheduled = matches.filter(m => m.status === "SCHEDULED" && m.homeTeamId && m.awayTeamId);
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <SectionTitle eyebrow={t("mm.eyebrow")} title={t("nav.match")} />
-        <div className="flex items-center gap-2 flex-wrap">
-          {leagues.length > 0 && <Dropdown value={leagueId} options={leagues.map(l => l.id)} onChange={setLeagueId} labels={labels} />}
-          {isAdmin && leagueId && scheduled.length > 0 && (
-            <button
-              onClick={() => setConfirmSim(true)}
-              disabled={simBusy}
-              className="px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wide inline-flex items-center gap-1.5 disabled:opacity-50"
-              style={{ background: C.turf, color: C.chalk, ...font }}
-            >
-              <Play size={13} /> {simBusy ? t("mm.simulateLeagueBusy") : t("mm.simulateLeague")}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {done && <SuccessNote>{done}</SuccessNote>}
-
-      {confirmSim && (
-        <ConfirmModal
-          title={t("mm.simLeagueTitle")}
-          confirmLabel={t("mm.simulateLeague")}
-          onConfirm={runSimulateLeague}
-          onCancel={() => setConfirmSim(false)}
-        >
-          {t("mm.simLeagueBody", { league: currentLeague?.name || "", n: scheduled.length })}
-        </ConfirmModal>
-      )}
-
-      {!isAdmin && (
-        <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("mm.playerNote")}</p></Card>
-      )}
-
-      <Card>
-        <h3 className="font-bold uppercase mb-4 text-sm" style={{ color: C.ink, ...font }}>{t("mm.scheduled")}</h3>
-        <div className="flex flex-col gap-2">
-          {scheduled.length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("mm.noScheduled")}</span>}
-          {scheduled.map(m => (
-            <div key={m.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg gap-3 flex-wrap" style={{ background: "#F7F8F6" }}>
-              <span className="text-sm font-semibold inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-                <TeamLink team={m.homeTeam} size={18} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                <span style={{ color: C.slate }}>vs</span>
-                <TeamLink team={m.awayTeam} size={18} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-              </span>
-              <div className="flex items-center gap-3">
-                <span className="text-xs" style={{ color: C.slate, ...mono }}>{fmtDate(m.scheduledAt)}</span>
-                {onOpenMatch && (
-                  <button onClick={() => onOpenMatch(m.id)} className="px-3 py-1.5 rounded text-xs font-bold uppercase" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>
-                    {t("mm.stadium")}
-                  </button>
-                )}
-                {isAdmin && (
-                  <button onClick={() => simulate(m.id)} disabled={busyId === m.id}
-                    className="px-3 py-1.5 rounded text-xs font-bold uppercase" style={{ background: C.turf, color: C.chalk, ...font, opacity: busyId === m.id ? 0.5 : 1 }}>
-                    {busyId === m.id ? "…" : t("mm.simulateNow")}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card>
-        <h3 className="font-bold uppercase mb-4 text-sm" style={{ color: C.ink, ...font }}>{t("mm.played")}</h3>
-        <div className="flex flex-col gap-2">
-          {played.length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("mm.noPlayed")}</span>}
-          {played.map(m => (
-            <div key={m.id} className="rounded-lg" style={{ background: "#F7F8F6" }}>
-              <div onClick={() => toggleExpand(m)} className="w-full flex items-center justify-between gap-2 px-3 py-2.5 cursor-pointer">
-                <div className="flex-1 flex justify-end min-w-0">
-                  <TeamLink team={m.homeTeam} size={18} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                </div>
-                <span className="text-sm font-bold px-2 flex items-center gap-2 shrink-0" style={mono}>
-                  {m.homeGoals} – {m.awayGoals}
-                  {m.penaltyScore && <span className="text-[10px] font-normal" style={{ color: C.slate, ...font }}>(pen. {m.penaltyScore})</span>}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <TeamLink team={m.awayTeam} size={18} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                </div>
-                {onOpenMatch && (
-                  <button onClick={(e) => { e.stopPropagation(); onOpenMatch(m.id); }} className="shrink-0 px-2.5 py-1 rounded text-[10px] font-bold uppercase" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>
-                    {t("mm.viewMatch")}
-                  </button>
-                )}
-              </div>
-              {expanded === m.id && matchDetail && (
-                <div className="px-4 pb-3 pt-1 flex flex-col gap-1.5" style={{ borderTop: `1px solid ${C.line}` }}>
-                  {matchDetail.events.filter(e => e.type === "GOAL").length === 0 && <span className="text-xs" style={{ color: C.slate }}>{t("mm.noEvents")}</span>}
-                  {matchDetail.events.filter(e => e.type === "GOAL").map(e => (
-                    <div key={e.id} className="flex items-center gap-2 text-xs" style={{ color: C.ink, ...font }}>
-                      <Swords size={12} color={e.teamId === m.homeTeamId ? C.turf : C.red} />
-                      <span style={mono}>{e.minute}'</span>
-                      {t("mm.goal")} — {e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "?"}
-                      {e.assistBy && <span style={{ color: C.slate }}> ({t("mm.assistBy", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })})</span>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------
    PROFILE
@@ -3751,6 +2108,10 @@ function Profile({ user, team, onUpdate, onLogout, onOpenProfile }) {
         right={<GhostButton onClick={onOpenProfile}>{t("prof.viewPublic")}</GhostButton>} />
 
       {msg.text && (msg.type === "ok" ? <SuccessNote>{msg.text}</SuccessNote> : <ErrorNote>{msg.text}</ErrorNote>)}
+
+      <React.Suspense fallback={<Loader />}>
+        <MyCardEditor />
+      </React.Suspense>
 
       <Card>
         <h3 className="font-bold uppercase mb-4 text-sm" style={{ color: C.ink, ...font }}>{t("prof.personalData")}</h3>
@@ -3840,8 +2201,8 @@ function ManagerPollFeed({ team, onChanged }) {
 
   useEffect(() => {
     load();
-    const iv = setInterval(load, 30000);
-    return () => clearInterval(iv);
+    const stopPoll = setVisibleInterval(load, 30000);
+    return stopPoll;
   }, [load]);
 
   const act = async (fn) => {
@@ -3886,28 +2247,38 @@ function ManagerPollFeed({ team, onChanged }) {
   const hLeft = Math.max(0, Math.floor(msLeft / 3600000));
   const mLeft = Math.max(0, Math.floor((msLeft % 3600000) / 60000));
   const cand = poll.candidate;
+  const nc = poll.kind === "NO_CONFIDENCE";
+  const need = poll.requiredPct || 51;
+  const accent = nc ? C.red : "#3A5A8C";
 
   return (
-    <div className="rounded-xl p-5" style={{ background: "#EEF4FF", border: "1.5px solid #3A5A8C" }}>
+    <div className="rounded-xl p-5" style={{ background: nc ? "#FBEDEB" : "#EEF4FF", border: `1.5px solid ${accent}` }}>
       {error && <div className="mb-2"><ErrorNote>{error}</ErrorNote></div>}
       <div className="flex items-center gap-2 mb-2">
-        <Vote size={16} color="#3A5A8C" />
-        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "#3A5A8C", ...font }}>{t("poll.headerNew")}</span>
+        <Vote size={16} color={accent} />
+        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: accent, ...font }}>{nc ? t("poll.headerNoConfidence") : t("poll.headerNew")}</span>
       </div>
-      <div className="text-sm font-semibold mb-3" style={{ color: C.ink, ...font }}>
-        {t("poll.questionPre")} <b>{cand.firstName} {cand.lastName}</b>{cand.position ? ` (${cand.position})` : ""} {t("poll.questionPost")}
-      </div>
+      {nc ? (
+        <>
+          <div className="text-sm font-semibold" style={{ color: C.ink, ...font }}>{t("poll.ncQuestion", { name: `${cand.firstName} ${cand.lastName}` })}</div>
+          <div className="text-xs mt-0.5 mb-3" style={{ color: C.slate, ...font }}>{t("poll.ncNote")}</div>
+        </>
+      ) : (
+        <div className="text-sm font-semibold mb-3" style={{ color: C.ink, ...font }}>
+          {t("poll.questionPre")} <b>{cand.firstName} {cand.lastName}</b>{cand.position ? ` (${cand.position})` : ""} {t("poll.questionPost")}
+        </div>
+      )}
 
       <div className="flex gap-2 mb-3">
         <button onClick={() => act(() => api.voteManagerPoll(team.id, "YES"))} disabled={busy}
-          className="px-6 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: poll.myVote === "YES" ? C.turf : "#E4F1E9", color: poll.myVote === "YES" ? C.chalk : C.turf, ...font }}>{t("poll.yes")}</button>
+          className="px-6 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: poll.myVote === "YES" ? C.turf : "#E4F1E9", color: poll.myVote === "YES" ? C.chalk : C.turf, ...font }}>{nc ? t("poll.ncYes") : t("poll.yes")}</button>
         <button onClick={() => act(() => api.voteManagerPoll(team.id, "NO"))} disabled={busy}
-          className="px-6 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: poll.myVote === "NO" ? C.red : "#F6E1DF", color: poll.myVote === "NO" ? "#fff" : C.red, ...font }}>{t("poll.no")}</button>
+          className="px-6 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: poll.myVote === "NO" ? C.red : "#F6E1DF", color: poll.myVote === "NO" ? "#fff" : C.red, ...font }}>{nc ? t("poll.ncNo") : t("poll.no")}</button>
       </div>
 
-      <Bar value={yesPct} color={yesPct >= 51 ? C.turf : "#3A5A8C"} />
+      <Bar value={yesPct} color={yesPct >= need ? C.turf : accent} />
       <div className="flex items-center justify-between mt-1.5 text-xs flex-wrap gap-1" style={{ color: C.slate, ...font }}>
-        <span style={mono}>{t("poll.tally", { yes, no, pct: yesPct, eligible })}</span>
+        <span style={mono}>{t("poll.tally", { yes, no, pct: yesPct, eligible })}{need > 51 ? ` · ${t("poll.needPct", { pct: need })}` : ""}</span>
         <span>{t("poll.closesIn", { h: hLeft, m: mLeft })}</span>
       </div>
 
@@ -3969,252 +2340,6 @@ function TransferOffersFeed({ onResolved }) {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function TransfersFilterBar({ children }) {
-  return (
-    <div className="px-5 py-3 flex flex-wrap items-center gap-2" style={{ borderBottom: `1px solid ${C.line}`, background: "#FAFBF9" }}>
-      {children}
-    </div>
-  );
-}
-
-function TextFilter({ value, onChange, placeholder }) {
-  return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-      <Search size={14} color={C.slate} />
-      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        className="bg-transparent outline-none text-sm w-44" style={{ color: C.ink, ...font }} />
-    </div>
-  );
-}
-
-function TransfersPanel({ team, onChanged, onOpenPlayer, onOpenClub }) {
-  const { t } = useI18n();
-  const [freeAgents, setFreeAgents] = useState([]);
-  const [listings, setListings] = useState([]);
-  const [history, setHistory] = useState([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(null);
-  const [pick, setPick] = useState("");
-  const [price, setPrice] = useState("");
-
-  const [faQ, setFaQ] = useState("");
-  const [faLvl, setFaLvl] = useState("");
-  const [faPos, setFaPos] = useState("ALL");
-  const [faSort, setFaSort] = useState("level");
-  const [mktQ, setMktQ] = useState("");
-  const [histQ, setHistQ] = useState("");
-
-  const load = useCallback(() => {
-    Promise.all([
-      api.listFreeAgents().catch(() => ({ freeAgents: [] })),
-      api.listTransferListings().catch(() => ({ listings: [] })),
-      api.getTransfers().catch(() => ({ transfers: [] })),
-    ]).then(([a, l, h]) => { setFreeAgents(a.freeAgents); setListings(l.listings); setHistory(h.transfers); });
-  }, []);
-  useEffect(load, [load]);
-
-  const run = async (key, fn) => {
-    setBusy(key); setError("");
-    try { await fn(); load(); onChanged?.(); }
-    catch (e) { setError(e.message); }
-    finally { setBusy(null); }
-  };
-
-  const myListings = listings.filter(l => l.mine && l.status === "LISTED");
-  const market = listings.filter(l => !l.mine && l.status === "LISTED");
-
-  const has = (hay, needle) => hay.toLowerCase().includes(needle.trim().toLowerCase());
-
-  const faView = freeAgents
-    .filter(p => has(`${p.firstName} ${p.lastName}`, faQ))
-    .filter(p => !faLvl || p.level >= Number(faLvl))
-    .filter(p => faPos === "ALL" || positionGroup(p.position) === faPos)
-    .sort((a, b) => faSort === "name"
-      ? a.lastName.localeCompare(b.lastName)
-      : faSort === "goals" ? b.totalGoals - a.totalGoals
-      : b.level - a.level);
-
-  const mktView = market.filter(l => has(`${l.player.firstName} ${l.player.lastName} ${l.fromTeam.name}`, mktQ));
-  const histView = history.filter(h => has(`${h.player.firstName} ${h.player.lastName} ${h.toTeam.name} ${h.fromTeam?.name || ""}`, histQ));
-
-  return (
-    <div className="flex flex-col gap-6">
-      {error && <ErrorNote>{error}</ErrorNote>}
-
-      <Card style={{ padding: 0 }}>
-        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }}>
-          <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("trf.market")}</h3>
-        </div>
-        <TransfersFilterBar>
-          <TextFilter value={mktQ} onChange={setMktQ} placeholder={t("trf.searchPlayerClub")} />
-        </TransfersFilterBar>
-        <div className="flex flex-col">
-          {mktView.length === 0 && <p className="text-sm p-5" style={{ color: C.slate, ...font }}>{t("trf.noOnMarket")}</p>}
-          {mktView.map(l => {
-            const tooExpensive = (team.budget ?? 0) < l.price;
-            return (
-              <div key={l.id} className="flex items-center justify-between gap-4 px-5 py-3" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <div className="flex items-center gap-3 min-w-0">
-                  <PositionBadge pos={l.player.position} />
-                  <div className="min-w-0">
-                    <button onClick={() => onOpenPlayer(l.player.id)} className="text-sm font-semibold hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
-                      <FlagIcon nationality={l.player.nationality} />{l.player.firstName} {l.player.lastName}
-                    </button>
-                    <button onClick={() => onOpenClub?.(l.fromTeam.id)} className="mt-0.5 flex items-center gap-1.5 text-xs hover:underline" style={{ color: C.slate, ...font }}>
-                      <Badge team={normalizeTeam(l.fromTeam)} size={16} />{l.fromTeam.name}
-                      <span style={{ color: C.line }}>·</span> {t("comp.lvlAbbr", { n: l.player.level })}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={mono} title={fmtExact(l.price)}>
-                    <ResourceIcon cell={RESOURCE_ICON.CASH} size={15} />{fmtCompact(l.price)}
-                  </span>
-                  {l.myPendingOfferId
-                    ? <Pill tone="amber">{t("trf.offerSent")}</Pill>
-                    : <button onClick={() => run(`buy:${l.id}`, () => api.buyTransferListing(l.id))} disabled={tooExpensive || busy === `buy:${l.id}`}
-                        className="px-3 py-1.5 rounded-md text-xs font-bold uppercase disabled:opacity-40" style={{ background: C.turf, color: C.chalk, ...font }}>
-                        {tooExpensive ? t("trf.insufficientBudget") : t("trf.buy")}
-                      </button>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      <Card>
-        <h3 className="font-bold uppercase text-sm mb-1" style={{ color: C.ink, ...font }}>{t("trf.listTitle")}</h3>
-        <p className="text-xs mb-4 inline-flex items-center gap-1.5" style={{ color: C.slate, ...font }}>{t("trf.clubBudget")} <b className="inline-flex items-center gap-1" style={mono} title={fmtExact(team.budget ?? 0)}><ResourceIcon cell={RESOURCE_ICON.CASH} size={14} />{fmtCompact(team.budget ?? 0)}</b></p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: C.slate, ...font }}>{t("trf.playerLabel")}</label>
-            <select value={pick} onChange={e => setPick(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}>
-              <option value="">{t("trf.choose")}</option>
-              {team.players.map(p => <option key={p.id} value={p.id}>{p.firstName} {p.lastName} — {p.position} · {t("comp.lvlAbbr", { n: p.level })}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: C.slate, ...font }}>{t("trf.marketValue")}</label>
-            <input type="number" min="1" value={price} onChange={e => setPrice(e.target.value)} className="w-36 px-3 py-2 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...mono }} />
-          </div>
-          <PrimaryButton disabled={!pick || !(Number(price) >= 1) || busy === "list"}
-            onClick={() => run("list", () => api.createTransferListing(pick, Math.trunc(Number(price))).then(() => { setPick(""); setPrice(""); }))}>{t("trf.list")}</PrimaryButton>
-        </div>
-
-        {myListings.length > 0 && (
-          <div className="mt-5 flex flex-col gap-2">
-            {myListings.map(l => (
-              <div key={l.id} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: "#F7F8F6" }}>
-                <span className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: C.ink, ...font }}>
-                  <PositionBadge pos={l.player.position} size="xs" />{l.player.firstName} {l.player.lastName}
-                </span>
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={mono} title={fmtExact(l.price)}>
-                    <ResourceIcon cell={RESOURCE_ICON.CASH} size={15} />{fmtCompact(l.price)}
-                  </span>
-                  <button onClick={() => run(`wd:${l.id}`, () => api.withdrawTransferListing(l.id))} disabled={busy === `wd:${l.id}`} className="text-xs font-bold uppercase" style={{ color: C.red, ...font }}>{t("trf.withdraw")}</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <Card style={{ padding: 0 }}>
-        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }}>
-          <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("trf.historyTitle")}</h3>
-        </div>
-        <TransfersFilterBar>
-          <TextFilter value={histQ} onChange={setHistQ} placeholder={t("trf.searchPlayerClub")} />
-        </TransfersFilterBar>
-        <div className="flex flex-col">
-          {histView.length === 0 && <p className="text-sm p-5" style={{ color: C.slate, ...font }}>{t("trf.noTransfers")}</p>}
-          {histView.map(h => (
-            <div key={h.id} className="flex items-center justify-between gap-4 px-5 py-3" style={{ borderBottom: `1px solid ${C.line}` }}>
-              <div className="text-sm" style={{ color: C.ink, ...font }}>
-                <button onClick={() => onOpenPlayer(h.player.id)} className="font-semibold hover:underline" style={{ color: C.turf }}>{h.player.firstName} {h.player.lastName}</button>
-                <span style={{ color: C.slate }}> · {h.fromTeam?.name || t("trf.freeAgent")} → {h.toTeam.name}</span>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold" style={mono} title={h.fee > 0 ? fmtExact(h.fee) : undefined}>
-                  {h.fee > 0 ? <><ResourceIcon cell={RESOURCE_ICON.CASH} size={15} />{fmtCompact(h.fee)}</> : <span style={{ color: C.turf }}>{t("trf.free")}</span>}
-                </span>
-                <span className="text-xs" style={{ color: C.slate, ...mono }}>{fmtDateShort(h.createdAt)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card style={{ padding: 0 }}>
-        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${C.line}` }}>
-          <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("trf.freeAgentsTitle")}</h3>
-          <p className="text-[11px] mt-0.5" style={{ color: C.slate, ...font }}>{t("trf.freeAgentsNote")}</p>
-        </div>
-        <TransfersFilterBar>
-          <TextFilter value={faQ} onChange={setFaQ} placeholder={t("trf.searchName")} />
-          <input type="number" min="1" value={faLvl} onChange={e => setFaLvl(e.target.value)} placeholder={t("trf.minLevel")}
-            className="w-28 px-3 py-1.5 rounded-lg text-sm outline-none" style={{ background: C.paper, border: `1px solid ${C.line}`, ...mono }} />
-          <select value={faPos} onChange={e => setFaPos(e.target.value)} className="px-3 py-1.5 rounded-lg text-sm outline-none" style={{ background: C.paper, border: `1px solid ${C.line}`, ...font }}>
-            <option value="ALL">{t("posgrp.ALL")}</option>
-            <option value="GK">{t("posgrp.GK")}</option>
-            <option value="DEF">{t("posgrp.DEF")}</option>
-            <option value="MID">{t("posgrp.MID")}</option>
-            <option value="FWD">{t("posgrp.FWD")}</option>
-          </select>
-          <select value={faSort} onChange={e => setFaSort(e.target.value)} className="px-3 py-1.5 rounded-lg text-sm outline-none" style={{ background: C.paper, border: `1px solid ${C.line}`, ...font }}>
-            <option value="level">{t("trf.sortLevel")}</option>
-            <option value="goals">{t("trf.sortGoals")}</option>
-            <option value="name">{t("trf.sortName")}</option>
-          </select>
-        </TransfersFilterBar>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr style={{ borderBottom: `1px solid ${C.line}` }}>
-                <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
-                <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
-                <th className="px-3 py-3" title={t("trf.thGoals")}><Target size={14} color={C.amberDeep} className="inline" /></th>
-                <th className="px-3 py-3" title={t("trf.thAssists")}><Handshake size={14} color={C.amberDeep} className="inline" /></th>
-                <th className="px-3 py-3" title={t("trf.thMatches")}><Swords size={14} color={C.amberDeep} className="inline" /></th>
-                <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
-                <th className="px-3 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {faView.map(p => (
-                <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/[0.015]">
-                  <td className="px-4 py-2.5 font-semibold">
-                    <button onClick={() => onOpenPlayer(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
-                      <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
-                    </button>
-                  </td>
-                  <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
-                  <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals}</td>
-                  <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
-                  <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches}</td>
-                  <td className="px-3 py-2.5"><span className="inline-flex items-center gap-1 justify-center w-full" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span></td>
-                  <td className="px-3 py-2.5 text-right">
-                    {p.pendingOfferId ? (
-                      <button onClick={() => run(`cancel:${p.id}`, () => api.cancelTransferOffer(p.pendingOfferId))} disabled={busy === `cancel:${p.id}`}
-                        className="text-xs font-bold uppercase" style={{ color: C.slate, ...font }}>{t("trf.cancel")}</button>
-                    ) : (
-                      <button onClick={() => run(`offer:${p.id}`, () => api.sendTransferOffer(p.id))} disabled={busy === `offer:${p.id}`}
-                        className="px-3 py-1.5 rounded-md text-xs font-bold uppercase disabled:opacity-40" style={{ background: C.turf, color: C.chalk, ...font }}>{t("trf.propose")}</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {faView.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("trf.noFreeAgents")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }
@@ -4284,6 +2409,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
   const [tab, setTab] = useState("echipa");
 
   if (!team) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("squad.noTeam")}</p></Card>;
+  const kickLocked = (team.managerAuthority ?? 50) < 40;
 
   const confirmRemove = async () => {
     setError("");
@@ -4307,7 +2433,11 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <TabSwap k={tab} className="flex flex-col gap-6">
-      {tab === "transferuri" && <TransfersPanel team={team} onChanged={onChanged} onOpenPlayer={onOpenPlayer} onOpenClub={onOpenClub} />}
+      {tab === "transferuri" && (
+        <React.Suspense fallback={<Loader />}>
+          <TransferHub onChanged={onChanged} onOpenPlayer={onOpenPlayer} onOpenClub={onOpenClub} />
+        </React.Suspense>
+      )}
 
       {tab === "echipa" && toRemove && (
         <Card style={{ borderColor: "#F0D3CF", background: "#FBEDEB" }}>
@@ -4325,7 +2455,12 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
         </Card>
       )}
 
-      {tab === "echipa" && <TeamColorsCard team={team} onChanged={onChanged} />}
+      {tab === "echipa" && (
+        <div className="grid lg:grid-cols-2 gap-6 items-start">
+          <AuthorityCard teamId={team.id} refreshKey={team.managerAuthority} />
+          <TeamColorsCard team={team} onChanged={onChanged} />
+        </div>
+      )}
 
       {tab === "echipa" && (
       <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
@@ -4372,7 +2507,8 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                       <td className="px-3 py-2.5"><span className="inline-flex items-center gap-1 justify-center w-full" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span></td>
                       <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
                       <td className="px-3 py-2.5 text-right">
-                        <button onClick={() => setToRemove(p)} title={t("mt.kick")} className="inline-flex" style={{ color: C.red }}>
+                        <button onClick={() => setToRemove(p)} disabled={kickLocked}
+                          title={kickLocked ? t("auth.kickLocked") : t("mt.kick")} className="inline-flex disabled:opacity-30 disabled:cursor-not-allowed" style={{ color: C.red }}>
                           <UserX size={16} />
                         </button>
                       </td>
@@ -4400,247 +2536,6 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
   );
 }
 
-/* ---------------------------------------------------------
-   ADMIN — USERS
---------------------------------------------------------- */
-const USERS_PAGE = 25;
-
-function UsersAdmin() {
-  const { t } = useI18n();
-  const [users, setUsers] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [teams, setTeams] = useState([]);
-  const [query, setQuery] = useState("");
-  const [minLevel, setMinLevel] = useState("");
-  const [teamFilter, setTeamFilter] = useState("");
-  const [posFilter, setPosFilter] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
-  const [teamPick, setTeamPick] = useState({});
-  const [grantForm, setGrantForm] = useState({});
-
-  const filters = useMemo(() => ({
-    search: query || undefined,
-    minLevel: minLevel || undefined,
-    teamId: teamFilter || undefined,
-    position: posFilter || undefined,
-    limit: USERS_PAGE,
-  }), [query, minLevel, teamFilter, posFilter]);
-
-  // First page — reloads whenever a filter changes (debounced).
-  const load = useCallback(() => {
-    setLoading(true);
-    api.listUsers({ ...filters, offset: 0 })
-      .then(({ users, total }) => { setUsers(users); setTotal(total); })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [filters]);
-
-  useEffect(() => {
-    const to = setTimeout(load, 250);
-    return () => clearTimeout(to);
-  }, [load]);
-
-  const loadMore = () => {
-    setLoadingMore(true);
-    api.listUsers({ ...filters, offset: users.length })
-      .then(({ users: more, total }) => { setUsers(prev => [...prev, ...more]); setTotal(total); })
-      .catch(e => setError(e.message))
-      .finally(() => setLoadingMore(false));
-  };
-
-  useEffect(() => {
-    api.listTeams().then(({ teams }) => setTeams(teams)).catch(() => {});
-  }, []);
-
-  const assignTeam = async (u) => {
-    setError("");
-    try {
-      await api.assignUserTeam(u.id, teamPick[u.id] || null);
-      load();
-    } catch (e) { setError(e.message); }
-  };
-
-  const toggleBan = async (u) => {
-    setError("");
-    try {
-      const banned = u.status === "BANNED";
-      await api.setUserBan(u.id, !banned);
-      load();
-    } catch (e) { setError(e.message); }
-  };
-
-  const setRole = async (id, role) => {
-    setError("");
-    try {
-      await api.setUserRole(id, role);
-      load();
-    } catch (e) { setError(e.message); }
-  };
-
-  const grantEconomy = async (u) => {
-    setError("");
-    const form = grantForm[u.id] || {};
-    const cash = Number(form.cash) || 0;
-    const tokens = Number(form.tokens) || 0;
-    if (!cash && !tokens) return;
-    try {
-      await api.grantEconomy(u.id, { cash: cash || undefined, tokens: tokens || undefined });
-      setGrantForm(f => ({ ...f, [u.id]: { cash: "", tokens: "" } }));
-      load();
-    } catch (e) { setError(e.message); }
-  };
-
-  const statusTone = (s) => s === "ACTIVE" ? "green" : s === "SUSPENDED" ? "amber" : "red";
-
-  const selectCls = "px-3 py-2 rounded-lg text-sm outline-none";
-  const selectStyle = { background: C.paper, border: `1px solid ${C.line}`, ...font };
-
-  return (
-    <div className="flex flex-col gap-6">
-      <SectionTitle eyebrow={t("ua.eyebrow", { n: users.length, total })} title={t("nav.users")} />
-      {error && <ErrorNote>{error}</ErrorNote>}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 px-4 py-2 rounded-lg" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-          <Search size={16} color={C.slate} />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={t("ua.searchNameEmail")}
-            className="bg-transparent outline-none text-sm w-52"
-            style={{ color: C.ink, ...font }}
-          />
-        </div>
-        <input
-          type="number" min="1" value={minLevel} onChange={e => setMinLevel(e.target.value)}
-          placeholder={t("trf.minLevel")}
-          className={`${selectCls} w-28`} style={{ ...selectStyle, ...mono }}
-        />
-        <select value={teamFilter} onChange={e => setTeamFilter(e.target.value)} className={selectCls} style={selectStyle}>
-          <option value="">{t("ua.allTeams")}</option>
-          <option value="none">{t("ua.freeAgent")}</option>
-          {teams.map(tm => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
-        </select>
-        <select value={posFilter} onChange={e => setPosFilter(e.target.value)} className={selectCls} style={selectStyle}>
-          <option value="">{t("posgrp.ALL")}</option>
-          <option value="GK">{t("posgrp.GK")}</option>
-          <option value="DEF">{t("posgrp.DEF")}</option>
-          <option value="MID">{t("posgrp.MID")}</option>
-          <option value="FWD">{t("posgrp.FWD")}</option>
-        </select>
-        {(query || minLevel || teamFilter || posFilter) && (
-          <button
-            onClick={() => { setQuery(""); setMinLevel(""); setTeamFilter(""); setPosFilter(""); }}
-            className="text-xs font-bold uppercase px-3 py-2" style={{ color: C.slate, ...font }}
-          >
-            {t("ua.reset")}
-          </button>
-        )}
-      </div>
-
-      <Card style={{ padding: 0 }}>
-       <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth: 1340 }}>
-          <thead>
-            <tr style={{ borderBottom: `1px solid ${C.line}` }}>
-              {[t("ua.th.user"), t("ua.th.team"), t("ua.th.assignTeam"), t("ua.th.role"), t("ua.th.level"), t("ua.th.cash"), t("ua.th.tokens"), t("ua.th.grant"), t("ua.th.lastLogin"), t("ua.th.status"), ""].map((h, hi) => (
-                <th key={hi} className="text-left px-5 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {users.map(u => (
-              <tr key={u.id} style={{ borderBottom: `1px solid ${C.line}` }}>
-                <td className="px-5 py-3">
-                  <div className="font-semibold" style={{ color: C.ink, ...font }}>{u.firstName} {u.lastName}</div>
-                  <div className="text-xs" style={{ color: C.slate, ...font }}>{u.email}</div>
-                </td>
-                <td className="px-5 py-3" style={{ color: C.ink, ...font }}>{u.team?.name || "—"}</td>
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={teamPick[u.id] ?? (u.team?.id || "")}
-                      onChange={e => setTeamPick(p => ({ ...p, [u.id]: e.target.value }))}
-                      className="px-2.5 py-1.5 rounded-lg text-xs outline-none"
-                      style={{ border: `1px solid ${C.line}`, ...font }}
-                    >
-                      <option value="">{t("ua.freeAgent")}</option>
-                      {teams.map(tm => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
-                    </select>
-                    <button onClick={() => assignTeam(u)} title={t("ua.assign")} style={{ color: C.turf }}><UserPlus size={15} /></button>
-                  </div>
-                </td>
-                <td className="px-5 py-3">
-                  <select
-                    value={u.role}
-                    onChange={e => setRole(u.id, e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold outline-none"
-                    style={{ border: `1px solid ${C.line}`, ...font }}
-                  >
-                    {["PLAYER", "MANAGER", "ADMIN"].map(r => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-                  </select>
-                </td>
-                <td className="px-5 py-3"><span className="inline-flex items-center gap-1" style={mono}>{u.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span></td>
-                <td className="px-5 py-3" title={fmtExact(u.cash)}><span className="inline-flex items-center gap-1.5" style={mono}><ResourceIcon cell={RESOURCE_ICON.CASH} size={14} />{fmtCompact(u.cash)}</span></td>
-                <td className="px-5 py-3" title={fmtExact(u.tokens)}><span className="inline-flex items-center gap-1.5" style={mono}><ResourceIcon cell={RESOURCE_ICON.TOKENS} size={14} />{fmtCompact(u.tokens)}</span></td>
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number" placeholder="cash" value={grantForm[u.id]?.cash || ""}
-                      onChange={e => setGrantForm(f => ({ ...f, [u.id]: { ...f[u.id], cash: e.target.value } }))}
-                      className="w-16 px-1.5 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...mono }}
-                    />
-                    <input
-                      type="number" placeholder="tok" value={grantForm[u.id]?.tokens || ""}
-                      onChange={e => setGrantForm(f => ({ ...f, [u.id]: { ...f[u.id], tokens: e.target.value } }))}
-                      className="w-12 px-1.5 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...mono }}
-                    />
-                    <button onClick={() => grantEconomy(u)} title={t("ua.add")} style={{ color: C.turf }}><Plus size={15} /></button>
-                  </div>
-                </td>
-                <td className="px-5 py-3 text-xs" style={{ color: C.slate, ...mono }}>{u.lastLoginAt ? fmtDate(u.lastLoginAt) : t("ua.never")}</td>
-                <td className="px-5 py-3"><Pill tone={statusTone(u.status)}>{t(`ua.status.${u.status}`)}</Pill></td>
-                <td className="px-5 py-3 text-right">
-                  {u.status !== "SUSPENDED" && (
-                    <button onClick={() => toggleBan(u)} className="flex items-center gap-1.5 text-xs font-bold uppercase ml-auto whitespace-nowrap" style={{ color: u.status === "BANNED" ? C.turf : C.red, ...font }}>
-                      <Ban size={13} /> {u.status === "BANNED" ? t("ua.reactivate") : t("ua.ban")}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {loading && Array.from({ length: 6 }, (_, i) => (
-              <tr key={`sk-${i}`} style={{ borderBottom: `1px solid ${C.line}` }} aria-hidden="true">
-                {Array.from({ length: 11 }, (_, ci) => (
-                  <td key={ci} className="px-5 py-3"><Skeleton h={12} /></td>
-                ))}
-              </tr>
-            ))}
-            {loading && <tr className="sr-only" role="status" aria-live="polite"><td>{t("ua.loading")}</td></tr>}
-            {!loading && users.length === 0 && (
-              <tr><td colSpan={11} className="px-5 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("ua.noUsers")}</td></tr>
-            )}
-          </tbody>
-        </table>
-       </div>
-       {!loading && users.length < total && (
-         <div className="px-5 py-3 flex items-center justify-center" style={{ borderTop: `1px solid ${C.line}` }}>
-           <button
-             onClick={loadMore}
-             disabled={loadingMore}
-             className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-             style={{ background: C.ink, color: C.chalk, ...font }}
-           >
-             {loadingMore ? t("ua.loading") : t("ua.loadMore", { n: total - users.length })}
-           </button>
-         </div>
-       )}
-      </Card>
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------
    EVENTS (Evenimente) — live-event banner + player page
@@ -4734,8 +2629,8 @@ function EventsBanner({ page }) {
     let alive = true;
     const load = () => api.getActiveEvents().then(({ events }) => { if (alive) setEvents(events || []); }).catch(() => {});
     load();
-    const iv = setInterval(load, 60000);
-    return () => { alive = false; clearInterval(iv); };
+    const stopPoll = setVisibleInterval(load, 60000);
+    return () => { alive = false; stopPoll(); };
   }, []);
   // The dashboard has its own rich event strip and the Evenimente page shows
   // the full cards, so keep the compact bar off both.
@@ -4759,8 +2654,8 @@ function DashboardEvents({ setPage }) {
     let alive = true;
     const load = () => api.getActiveEvents().then(({ events }) => { if (alive) setEvents(events || []); }).catch(() => {});
     load();
-    const iv = setInterval(load, 60000);
-    return () => { alive = false; clearInterval(iv); };
+    const stopPoll = setVisibleInterval(load, 60000);
+    return () => { alive = false; stopPoll(); };
   }, []);
   if (events.length === 0) return null;
   return (
@@ -5054,8 +2949,8 @@ function EventsPage({ user, onUserChanged, setPage }) {
   }, []);
   useEffect(() => {
     load();
-    const iv = setInterval(load, 30000);
-    return () => clearInterval(iv);
+    const stopPoll = setVisibleInterval(load, 30000);
+    return stopPoll;
   }, [load]);
 
   return (
@@ -5123,8 +3018,8 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   }, []);
   useEffect(() => {
     refreshUnread();
-    const iv = setInterval(refreshUnread, 25000);
-    return () => clearInterval(iv);
+    const stopPoll = setVisibleInterval(refreshUnread, 25000);
+    return stopPoll;
   }, [refreshUnread]);
   // Opening the chat from the navbar starts on the conversation list, not on
   // whatever peer a profile "message" button last targeted.
@@ -5133,8 +3028,8 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   // Keeps the navbar's energy value in sync with the backend's +1/5min
   // regen job even if the player doesn't trigger any action themselves.
   useEffect(() => {
-    const t = setInterval(refreshMe, 60000);
-    return () => clearInterval(t);
+    const stopPoll = setVisibleInterval(refreshMe, 60000);
+    return stopPoll;
   }, []);
 
   // One-time onboarding tutorial + "you were elected manager" notice.
@@ -5168,7 +3063,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   return (
     <Shell role={role} page={shellPage} setPage={setPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
       <React.Suspense fallback={<Loader />}>
-        {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} />}
+        {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
         {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
@@ -5179,10 +3074,10 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
         {page === "events"  && <EventsPage user={user} onUserChanged={refreshMe} setPage={setPage} />}
         {page === "predictions"  && <Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />}
         {page === "stadium" && stadiumMatchId && (
-          <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onOpenClub={openClub} />
+          <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onUserPatch={(patch) => setUser(u => (u ? { ...u, ...patch(u) } : u))} onOpenClub={openClub} />
         )}
         {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
-        {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} />}
+        {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />}
         {(page === "chat" || page === "friends") && (
           <SocialPage
             me={user}

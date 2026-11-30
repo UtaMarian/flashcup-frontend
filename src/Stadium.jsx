@@ -1,22 +1,11 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  ChevronLeft, ChevronRight, Lock, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon,
-  ArrowRight, Sparkles, Megaphone, Users, Shirt, AlertTriangle, Sticker as StickerIcon,
-  Clock, Zap,
-} from "lucide-react";
-import { api } from "./lib/api";
-import {
-  C, font, mono, Badge, Pill, Card, PrimaryButton, GhostButton,
-  PositionBadge, positionColor,
-  ErrorNote, SuccessNote, normalizeTeam, fmtDate, fmtDateShort, fmtTime,
-  CoverHeader, Tabs, TabSwap, COVERS, COMPETITION_META, ScoreBoxes,
-  StickerSprite, STICKERS, FlagIcon, fmtCompact, RESOURCE_ICON, ResourceIcon,
-  FORMATIONS, Loader, Skeleton, SkeletonMatchRow, GridCells, HOME_BLUE, AWAY_RED,
-  isDerbyPair,
-} from "./ui.jsx";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { ChevronLeft, ChevronRight, Lock, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon, Sparkles, Megaphone, Users, Shirt, AlertTriangle, Sticker as StickerIcon, Clock, Zap, Loader2 } from "lucide-react";
+import { api, newRequestId, withNetworkRetry } from "./lib/api";
+import { C, font, mono, Badge, Pill, Card, PrimaryButton, PositionBadge, positionColor, ErrorNote, normalizeTeam, fmtDate, fmtDateShort, fmtTime, Tabs, TabSwap, COVERS, COMPETITION_META, ScoreBoxes, StickerSprite, STICKERS, FlagIcon, fmtCompact, RESOURCE_ICON, ResourceIcon, FORMATIONS, Loader, Skeleton, SkeletonMatchRow, GridCells, HOME_BLUE, AWAY_RED, isDerbyPair, LivePill } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 import { useReducedMotion } from "./lib/motion";
 import MatchDayLive from "./MatchDay.jsx";
+import LiveMatch from "./LiveMatch.jsx";
 
 const OPEN_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // matches within 3 days are open
 
@@ -42,8 +31,9 @@ function offensivenessLabel(v, t) {
 function ChoreographyCard({ choreography, fresh }) {
   const { t } = useI18n();
   const grid = JSON.parse(choreography.cellsJson);
+  const pending = !!choreography.pending;
   return (
-    <Card style={{ padding: 14, ...(fresh ? { boxShadow: `0 0 0 2px ${C.amber}, 0 1px 2px rgba(11,20,32,0.04)` } : {}) }}>
+    <Card style={{ padding: 14, ...(pending ? { opacity: 0.72 } : {}), ...(fresh ? { boxShadow: `0 0 0 2px ${C.amber}, 0 1px 2px rgba(11,20,32,0.04)` } : {}) }}>
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: C.ink, ...font }}>
           {choreography.author.nationality && <FlagIcon nationality={choreography.author.nationality} size={13} />}
@@ -51,13 +41,19 @@ function ChoreographyCard({ choreography, fresh }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs" style={{ color: C.slate, ...font }}>{t("comp.lvlAbbr", { n: choreography.author.level })} · {fmtCompact(choreography.cost)} cash</span>
-          <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(choreography.influence)} {t("vs.influence").toLowerCase()}</span>
+          {pending ? (
+            <span className="text-xs font-bold px-2 py-0.5 rounded inline-flex items-center gap-1" style={{ background: "#FCEED2", color: C.amberDeep, ...font }}>
+              <Loader2 size={11} className="animate-spin" /> {t("choreo.sending")}
+            </span>
+          ) : (
+            <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(choreography.influence)} {t("vs.influence").toLowerCase()}</span>
+          )}
         </div>
       </div>
       <div style={{ containerType: "inline-size" }}>
         <GridCells grid={grid} fluid />
       </div>
-      {choreography.createdAt && (
+      {choreography.createdAt && !pending && (
         <div className="text-[10px] mt-2" style={{ color: C.mist, ...font }}>{fmtDate(choreography.createdAt)}</div>
       )}
     </Card>
@@ -68,14 +64,15 @@ function emptyGrid(rows) {
   return Array.from({ length: rows }, () => Array.from({ length: 10 }, () => null));
 }
 
-function ChoreographyEditor({ matchId, cash, tokens, onSubmitted }) {
+function ChoreographyEditor({ cash, tokens, onSubmit }) {
   const { t } = useI18n();
   const [rows, setRows] = useState(1);
   const [grid, setGrid] = useState(() => emptyGrid(1));
   const [tool, setTool] = useState({ type: "color", value: COLOR_SWATCHES[0] });
   const [charInput, setCharInput] = useState("A");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const gridRef = useRef(grid);
+  gridRef.current = grid;
 
   const setRowCount = (n) => {
     n = Math.max(1, Math.min(10, n));
@@ -102,14 +99,21 @@ function ChoreographyEditor({ matchId, cash, tokens, onSubmitted }) {
     if (cost === 0) { setError(t("choreo.needCell")); return; }
     if (cost > cash) { setError(t("choreo.notEnoughCash", { cost: fmtCompact(cost), avail: fmtCompact(cash) })); return; }
     if (tokens < 1) { setError(t("choreo.needToken")); return; }
-    setBusy(true);
+
+    // Optimistic: the parent shows the choreography right away and the editor
+    // is cleared for the next one. If the server rejects it, the draft comes
+    // back (unless the player has already started a new drawing) with the error.
+    const draft = { rows, grid };
+    setRows(1);
+    setGrid(emptyGrid(1));
     try {
-      await api.addChoreography(matchId, { rows, cells: grid });
-      onSubmitted();
+      await onSubmit({ rows: draft.rows, cells: draft.grid, cost });
     } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
+      setError(`${t("choreo.failed")} ${e.message}`);
+      if (!gridRef.current.flat().some(Boolean)) {
+        setRows(draft.rows);
+        setGrid(draft.grid);
+      }
     }
   };
 
@@ -186,7 +190,7 @@ function ChoreographyEditor({ matchId, cash, tokens, onSubmitted }) {
           <span style={{ color: C.slate }}> · </span>
           <b style={{ ...mono, color: tokens < 1 ? C.red : C.ink }}>1</b> {t("choreo.tokenWord")} <span style={{ color: C.slate }}>{t("choreo.costHave", { n: fmtCompact(tokens) })}</span>
         </div>
-        <PrimaryButton onClick={submit} disabled={busy || cost === 0 || cost > cash || tokens < 1}>{busy ? t("choreo.publishing") : t("choreo.publish")}</PrimaryButton>
+        <PrimaryButton onClick={submit} disabled={cost === 0 || cost > cash || tokens < 1}>{t("choreo.publish")}</PrimaryButton>
       </div>
     </Card>
   );
@@ -196,7 +200,7 @@ function ChoreographyEditor({ matchId, cash, tokens, onSubmitted }) {
    TEAM COLUMN — the "add influence" editor is pinned to the top;
    published choreographies stack below it, newest first.
 --------------------------------------------------------- */
-function TeamChoreographyColumn({ team, choreographies, canAdd, matchId, cash, tokens, onSubmitted }) {
+function TeamChoreographyColumn({ team, choreographies, canAdd, cash, tokens, onSubmit }) {
   const { t } = useI18n();
   const ordered = [...choreographies].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   return (
@@ -207,11 +211,11 @@ function TeamChoreographyColumn({ team, choreographies, canAdd, matchId, cash, t
         <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "#EEF0ED", color: C.slate, ...mono }}>{ordered.length}</span>
       </div>
 
-      {canAdd && <ChoreographyEditor matchId={matchId} cash={cash} tokens={tokens} onSubmitted={onSubmitted} />}
+      {canAdd && <ChoreographyEditor cash={cash} tokens={tokens} onSubmit={onSubmit} />}
 
       {ordered.length === 0
         ? <span className="text-xs" style={{ color: C.slate, ...font }}>{t("choreo.noneYet")}</span>
-        : ordered.map((c, i) => <ChoreographyCard key={c.id} choreography={c} fresh={i === 0} />)}
+        : ordered.map((c, i) => <ChoreographyCard key={c.id} choreography={c} fresh={i === 0 && !c.pending} />)}
     </div>
   );
 }
@@ -505,7 +509,7 @@ function LineupsTab({ match, homeTeam, awayTeam }) {
 /* ---------------------------------------------------------
    STADIUM — full match panel, set against the pitch backdrop
 --------------------------------------------------------- */
-export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged, onOpenClub }) {
+export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged, onUserPatch, onOpenClub }) {
   const { t } = useI18n();
   const reducedMotion = useReducedMotion();
   const [match, setMatch] = useState(null);
@@ -513,6 +517,9 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
   const [error, setError] = useState("");
   const [simBusy, setSimBusy] = useState(false);
   const [tab, setTab] = useState("coregrafii");
+  // Choreographies shown optimistically while their POST is in flight.
+  const [pendingChoreos, setPendingChoreos] = useState([]);
+  const inFlight = useRef(0);
 
   const load = useCallback(() => {
     api.getMatch(matchId).then(({ match }) => setMatch(match)).catch(e => setError(e.message)).finally(() => setLoading(false));
@@ -520,9 +527,41 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
 
   useEffect(() => { load(); }, [load]);
 
-  const handleChoreographySubmitted = () => {
-    load();
-    onUserChanged?.();
+  /**
+   * Optimistic choreography submit (slow-network UX): the card and the wallet
+   * change appear instantly; the server answer either confirms it (the card is
+   * swapped for the stored one) or rolls everything back and rejects, so the
+   * editor can show the error and restore the draft. Network failures are
+   * retried — safe, because the clientRequestId makes the POST idempotent.
+   */
+  const submitChoreography = async ({ rows, cells, cost }) => {
+    const clientRequestId = newRequestId();
+    const temp = {
+      id: `pending-${clientRequestId}`,
+      pending: true,
+      teamId: user.teamId,
+      rows,
+      cost,
+      influence: null,
+      cellsJson: JSON.stringify(cells),
+      createdAt: new Date().toISOString(),
+      author: { id: user.id, firstName: user.firstName, lastName: user.lastName, level: user.level, nationality: user.nationality },
+    };
+    setPendingChoreos(list => [...list, temp]);
+    onUserPatch?.(u => ({ cash: u.cash - cost, tokens: u.tokens - 1 }));
+    inFlight.current += 1;
+    try {
+      const res = await withNetworkRetry(() => api.addChoreography(matchId, { rows, cells, clientRequestId }));
+      setMatch(m => (m ? { ...m, choreographies: [...(m.choreographies || []).filter(c => c.id !== res.choreography.id), res.choreography] } : m));
+    } catch (e) {
+      onUserPatch?.(u => ({ cash: u.cash + cost, tokens: u.tokens + 1 }));
+      throw e;
+    } finally {
+      setPendingChoreos(list => list.filter(c => c.id !== temp.id));
+      inFlight.current -= 1;
+      // Once nothing is in flight, re-sync wallet + match totals from the server.
+      if (inFlight.current === 0) { load(); onUserChanged?.(); }
+    }
   };
 
   const simulate = async () => {
@@ -542,11 +581,18 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
   const now = Date.now();
   const withinWindow = new Date(match.scheduledAt).getTime() - now <= OPEN_WINDOW_MS;
   const locked = !played && !withinWindow;
+  // Live broadcast: the match is LIVE, or its kickoff has passed and the
+  // worker is about to start it (LiveMatch polls and reloads when it does).
+  const kickoffPending = match.status === "SCHEDULED" && !!match.homeTeamId && !!match.awayTeamId
+    && new Date(match.scheduledAt).getTime() <= now;
+  const broadcasting = match.status === "LIVE" || kickoffPending;
+  const choreoOpen = match.status === "SCHEDULED" && !kickoffPending && !locked;
 
-  const homeChoreo = (match.choreographies || []).filter(c => c.teamId === match.homeTeamId);
-  const awayChoreo = (match.choreographies || []).filter(c => c.teamId === match.awayTeamId);
-  const canAddHome = !played && !locked && user.teamId === match.homeTeamId;
-  const canAddAway = !played && !locked && user.teamId === match.awayTeamId;
+  const allChoreo = [...(match.choreographies || []), ...pendingChoreos];
+  const homeChoreo = allChoreo.filter(c => c.teamId === match.homeTeamId);
+  const awayChoreo = allChoreo.filter(c => c.teamId === match.awayTeamId);
+  const canAddHome = choreoOpen && user.teamId === match.homeTeamId;
+  const canAddAway = choreoOpen && user.teamId === match.awayTeamId;
 
   const tabs = [
     { id: "coregrafii", label: t("stad.tabChoreo"), icon: Sparkles },
@@ -574,7 +620,18 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
           replay once the match has been played (see matchService.js: a
           match resolves instantly at kickoff, so "played" already means
           "fully known" — MatchDayLive scripts a replay of that result). */}
-      {!played ? (
+      {broadcasting ? (
+        <div className="flex flex-col gap-3">
+          <LiveMatch
+            match={match} homeTeam={homeTeam} awayTeam={awayTeam} user={user}
+            homeChoreo={homeChoreo} awayChoreo={awayChoreo}
+            onFinished={load} onUserPatch={onUserPatch}
+          />
+          {isAdmin && match.status === "LIVE" && (
+            <div><PrimaryButton onClick={simulate} disabled={simBusy}>{simBusy ? t("stad.simulating") : t("live.adminFinish")}</PrimaryButton></div>
+          )}
+        </div>
+      ) : !played ? (
         <div className="relative rounded-xl overflow-hidden" style={{ boxShadow: "0 8px 24px rgba(11,20,32,0.18)" }}>
           <div
             className="absolute inset-0"
@@ -627,7 +684,7 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
         <MatchDayLive match={match} homeTeam={homeTeam} awayTeam={awayTeam} />
       )}
 
-      {!played && (
+      {!played && !broadcasting && (
         <VersusPanel
           homeTeam={homeTeam} awayTeam={awayTeam}
           homeInfluence={match.homeInfluence} awayInfluence={match.awayInfluence}
@@ -654,11 +711,11 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
         <div className="grid md:grid-cols-2 gap-6">
           <TeamChoreographyColumn
             team={homeTeam} choreographies={homeChoreo} canAdd={canAddHome}
-            matchId={matchId} cash={user.cash} tokens={user.tokens} onSubmitted={handleChoreographySubmitted}
+            cash={user.cash} tokens={user.tokens} onSubmit={submitChoreography}
           />
           <TeamChoreographyColumn
             team={awayTeam} choreographies={awayChoreo} canAdd={canAddAway}
-            matchId={matchId} cash={user.cash} tokens={user.tokens} onSubmitted={handleChoreographySubmitted}
+            cash={user.cash} tokens={user.tokens} onSubmit={submitChoreography}
           />
         </div>
       )}
@@ -824,7 +881,9 @@ function MatchCard({ m, onOpenMatch, onOpenClub }) {
             )}
           </div>
           <span className="text-[9px] font-bold uppercase tracking-widest shrink-0 inline-flex items-center gap-1" style={{ color: open && !played ? C.amber : C.mist, ...font }}>
-            {played
+            {m.status === "LIVE"
+              ? <LivePill small />
+              : played
               ? t("pm.tabPlayed")
               : open
                 ? <><Zap size={10} /> {t("pm.openNow")}</>
@@ -991,7 +1050,8 @@ export function PlayerMatches({ team, onOpenMatch, onOpenClub }) {
   if (!team.league) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("pm.noLeague")}</p></Card>;
 
   const played = matches.filter(m => m.status === "PLAYED");
-  const scheduled = matches.filter(m => m.status === "SCHEDULED");
+  // LIVE matches stay in the open list (with a LIVE tag) until their final whistle.
+  const scheduled = matches.filter(m => m.status === "SCHEDULED" || m.status === "LIVE");
   const openNow = scheduled.filter(isMatchOpen);
   const nextFixture = scheduled[0] || null;
 

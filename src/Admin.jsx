@@ -3,6 +3,7 @@ import {
   Trophy, Building2, Shield, Pencil, Trash2, SlidersHorizontal, Archive, Medal, ChevronDown, Star,
   Sparkles, Clock, Plus, X, Wrench, Bug, Megaphone,
 } from "lucide-react";
+import { setVisibleInterval } from "./lib/poll";
 import { api } from "./lib/api";
 import {
   C, font, mono, Badge, Pill, Dropdown, Card, SectionTitle, PrimaryButton, GhostButton,
@@ -11,14 +12,17 @@ import {
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
-const TAB_IDS = ["leagues", "teams", "events", "announcements", "changelog", "settings", "archive"];
+const TAB_IDS = ["stats", "leagues", "teams", "events", "calendar", "announcements", "changelog", "settings", "archive"];
+
+const AdminCalendar = React.lazy(() => import("./AdminCalendar.jsx"));
+const AdminStats = React.lazy(() => import("./AdminStats.jsx"));
 
 /* ---------------------------------------------------------
    ADMIN PANEL — tabbed: Ligi & Sezon / Echipe / Setări globale / Arhivă & Istoric
 --------------------------------------------------------- */
 export default function AdminPanel() {
   const { t } = useI18n();
-  const [tab, setTab] = useState("leagues");
+  const [tab, setTab] = useState("stats");
   const [leagues, setLeagues] = useState([]);
   const [teams, setTeams] = useState([]);
   const [teamAssign, setTeamAssign] = useState({});
@@ -44,7 +48,7 @@ export default function AdminPanel() {
       <SectionTitle
         eyebrow={t("adm.eyebrow")} title={t("adm.title")}
         right={
-          <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
+          <div className="flex flex-wrap rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
             {TAB_IDS.map(id => (
               <button
                 key={id}
@@ -64,6 +68,11 @@ export default function AdminPanel() {
       {tab === "leagues" && <LeaguesSeasonTab leagues={leagues} readiness={readiness} msg={msg} setMsg={setMsg} load={load} refreshReadiness={refreshReadiness} />}
       {tab === "teams" && <TeamsTab leagues={leagues} teams={teams} teamAssign={teamAssign} setTeamAssign={setTeamAssign} setMsg={setMsg} load={load} />}
       {tab === "events" && <EventsTab />}
+      {(tab === "calendar" || tab === "stats") && (
+        <React.Suspense fallback={<Loader />}>
+          {tab === "calendar" ? <AdminCalendar /> : <AdminStats />}
+        </React.Suspense>
+      )}
       {tab === "announcements" && <AnnouncementsAdminTab />}
       {tab === "changelog" && <ChangelogAdminTab />}
       {tab === "settings" && <GlobalSettingsTab />}
@@ -583,6 +592,12 @@ const SETTINGS_GROUPS = [
     ],
   },
   {
+    title: "Meciuri live",
+    fields: [
+      ["liveMatchMinutes", "Durata transmisiunii live (minute reale; 0 = rezultat instant)"],
+    ],
+  },
+  {
     title: "Reguli implicite — ligă nouă",
     fields: [
       ["defaultMatchDayStartHour", "Ora start meciuri"],
@@ -862,8 +877,8 @@ function EventsTab() {
   useEffect(() => {
     api.getEventTypes().then(({ types }) => setTypes(types)).catch(e => setError(e.message));
     load();
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
+    const stopPoll = setVisibleInterval(load, 20000);
+    return stopPoll;
   }, [load]);
 
   const selectedType = types.find(t => t.type === type);
