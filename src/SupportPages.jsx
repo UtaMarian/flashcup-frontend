@@ -341,7 +341,7 @@ function ReplyThread({ message, onReplied }) {
       const res = await api.replyContactMessage(message.id, text, resolve);
       setBody("");
       setOpen(false);
-      setNotice(res.emailDelivered ? t("fa.replySent", { email: message.email }) : t("fa.replyNotDelivered"));
+      setNotice(res.emailDelivered ? t("fa.replySent", { email: message.email }) : `${t("fa.replyNotDelivered")}${res.emailError ? ` (${res.emailError})` : ""}`);
       onReplied(res.message);
     } catch (e) {
       setError(e.message);
@@ -364,6 +364,9 @@ function ReplyThread({ message, onReplied }) {
                   {r.emailDelivered ? <Check size={11} /> : <AlertTriangle size={11} />}
                   {r.emailDelivered ? t("fa.emailDelivered") : t("fa.emailNotDelivered")}
                 </span>
+                {!r.emailDelivered && r.emailError && (
+                  <span className="basis-full text-[11px]" style={{ color: C.amberDeep, ...mono }}>{r.emailError}</span>
+                )}
               </div>
               <p className="whitespace-pre-wrap leading-relaxed" style={{ color: C.slate }}>{r.body}</p>
             </div>

@@ -609,6 +609,45 @@ const SETTINGS_GROUPS = [
   },
 ];
 
+/** Sends a test email and shows the provider's exact answer (no log digging). */
+function EmailTestCard() {
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const run = async () => {
+    setBusy(true); setRes(null);
+    try { setRes(await api.testEmail(to.trim() || undefined)); }
+    catch (e) { setRes({ ok: false, error: e.message }); }
+    finally { setBusy(false); }
+  };
+  const PROVIDER = { "resend-api": "Resend API (HTTPS)", smtp: "SMTP", none: "neconfigurat" };
+  return (
+    <Card>
+      <h3 className="font-bold uppercase mb-1 text-sm flex items-center gap-2" style={{ color: C.ink, ...font }}>
+        <SlidersHorizontal size={15} /> Test trimitere email
+      </h3>
+      <p className="text-xs mb-3" style={{ color: C.slate, ...font }}>Trimite un email de test (implicit către contul tău de admin) și vezi răspunsul exact al furnizorului.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={to} onChange={e => setTo(e.target.value)} placeholder="adresa (opțional)"
+          className="flex-1 min-w-[220px] max-w-sm px-3 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+        <PrimaryButton onClick={run} disabled={busy}>{busy ? "Se trimite…" : "Trimite test"}</PrimaryButton>
+      </div>
+      {res && (
+        <div className="mt-3">
+          {res.ok ? <SuccessNote>Trimis către {res.to} în {res.ms} ms. Verifică inbox-ul (și Spam).</SuccessNote> : <ErrorNote>{res.error}</ErrorNote>}
+          {res.info && (
+            <p className="text-xs mt-2" style={{ color: C.slate, ...font }}>
+              Furnizor: <b>{PROVIDER[res.info.provider] || res.info.provider}</b> · Expeditor: <b>{res.info.from}</b>
+              {res.info.smtp && <> · SMTP {res.info.smtp.host}:{res.info.smtp.port}{res.info.smtp.auth ? "" : " (fără autentificare)"}</>}
+              {res.info.rateLimit && <> · max {res.info.rateLimit}/s</>}
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function GlobalSettingsTab() {
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState("");
@@ -637,6 +676,8 @@ function GlobalSettingsTab() {
     <div className="flex flex-col gap-6">
       {error && <ErrorNote>{error}</ErrorNote>}
       {success && <SuccessNote>Setări salvate.</SuccessNote>}
+
+      <EmailTestCard />
 
       {SETTINGS_GROUPS.map(group => (
         <Card key={group.title}>
