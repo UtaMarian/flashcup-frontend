@@ -1660,7 +1660,10 @@ function UpcomingMatchesCard({ fixtures, team, onOpenMatch, onOpenClub, onSeeAll
                 <Badge team={normalizeTeam(opp)} size={26} />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold truncate hover:underline" style={{ color: C.chalk, ...font }}>{opp?.name || t("umc.tbd")}</div>
-                  <div className="text-[11px] inline-flex items-center gap-1" style={{ color: C.mist, ...mono }}><Clock size={10} /> {fmtDate(f.scheduledAt)}</div>
+                  <div className="text-[11px] inline-flex items-center gap-1 flex-wrap" style={{ color: C.mist, ...mono }}>
+                    <Clock size={10} /> {fmtDate(f.scheduledAt)}
+                    {f.league?.type && f.league.type !== "LIGA" && <span style={{ color: C.amber, ...font }}>· {t(`comp.${f.league.type}`)}</span>}
+                  </div>
                 </div>
               </button>
               <ArrowUpRight size={16} color={C.amber} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
@@ -1734,9 +1737,10 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
 
   useEffect(() => {
     loadFeed();
-    if (team?.league?.id) {
-      api.getLeagueMatches(team.league.id, "SCHEDULED")
-        .then(({ matches }) => setFixtures(matches.filter(m => m.homeTeamId === team.id || m.awayTeamId === team.id).slice(0, 5)))
+    if (team?.id) {
+      // Next fixtures from every competition (league, cups, supercups), live ones first.
+      api.getTeamMatches(team.id, "LIVE,SCHEDULED")
+        .then(({ matches }) => setFixtures(matches.slice(0, 5)))
         .catch(() => {});
     }
   }, [team?.id, loadFeed]);

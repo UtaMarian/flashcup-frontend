@@ -993,31 +993,16 @@ export function PlayerMatches({ team, onOpenMatch, onOpenClub }) {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("deschise");
 
+  // Every match of the team this season, in every competition — league,
+  // national cup, continental cups and both supercups (GET /teams/:id/matches).
   useEffect(() => {
-    if (!team?.league?.id) { setLoading(false); return; }
+    if (!team?.id) { setLoading(false); return; }
     setLoading(true);
-    api.listLeagues().then(async ({ leagues }) => {
-      const mine = team.league.id;
-      const latest = (type) => [...leagues].filter(l => l.type === type).sort((a, b) => (b.seasonNumber || 0) - (a.seasonNumber || 0))[0];
-      const cupInterna = leagues.find(l => l.type === "CUPA_INTERNA" && l.parentLeagueId === mine);
-      const sources = [
-        [mine, "LIGA"],
-        [cupInterna?.id, "CUPA_INTERNA"],
-        [latest("CUPA_CAMPIONILOR")?.id, "CUPA_CAMPIONILOR"],
-        [latest("CUPA_INTERNATIONALA")?.id, "CUPA_INTERNATIONALA"],
-      ].filter(([id]) => id);
-
-      const results = await Promise.all(sources.map(([id]) => api.getLeagueMatches(id).catch(() => ({ matches: [] }))));
-      const all = [];
-      results.forEach((res, i) => {
-        res.matches
-          .filter(m => m.homeTeamId === team.id || m.awayTeamId === team.id)
-          .forEach(m => all.push({ ...m, _comp: sources[i][1] }));
-      });
-      all.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
-      setMatches(all);
-    }).catch(() => setMatches([])).finally(() => setLoading(false));
-  }, [team?.id, team?.league?.id]);
+    api.getTeamMatches(team.id)
+      .then(({ matches }) => setMatches(matches.map(m => ({ ...m, _comp: m.league?.type || "LIGA" }))))
+      .catch(() => setMatches([]))
+      .finally(() => setLoading(false));
+  }, [team?.id]);
 
   if (!team) return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("squad.noTeam")}</p></Card>;
   if (loading) {

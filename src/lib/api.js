@@ -118,6 +118,7 @@ export const api = {
   deleteComment: (postId, commentId) => request(`/posts/${postId}/comments/${commentId}`, { method: "DELETE" }),
   getTeamProfile: (id) => request(`/teams/${id}/profile`, { auth: false }),
   getTeamAuthority: (id) => request(`/teams/${id}/authority`, { auth: false }),
+  getTeamMatches: (id, status) => request(`/teams/${id}/matches${status ? `?status=${status}` : ""}`, { auth: false }),
 
   // announcements (game-wide admin posts)
   listAnnouncements: () => request("/announcements"),
