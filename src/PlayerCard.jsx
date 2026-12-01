@@ -25,7 +25,15 @@ export function ShirtBack({ primary = C.turf, secondary = "#FFFFFF", name, numbe
   const rid = React.useId().replace(/[:]/g, "");
   const shape = "M12 3 L20 3 L28 7 L25 14 L22 12 L22 31 L10 31 L10 12 L7 14 L4 7 Z";
   const label = (name || "").slice(0, 12);
-  const nameSize = label.length > 9 ? 11 : 13;
+  // The shirt's back is ~45 units wide (x 37.5 → 82.5 in this viewBox).
+  // Keep name and number inside it: shrink the font, and squeeze long text
+  // with textLength (Arial Narrow bold ≈ 0.55 em per glyph).
+  const BACK_W = 40;
+  const nameSize = label.length > 9 ? 10 : 12;
+  const nameFit = label.length * nameSize * 0.58 > BACK_W ? { textLength: BACK_W, lengthAdjust: "spacingAndGlyphs" } : {};
+  const numText = number == null ? "–" : String(number);
+  const numSize = numText.length >= 2 ? 34 : 42;
+  const numFit = numText.length >= 2 ? { textLength: 38, lengthAdjust: "spacingAndGlyphs" } : {};
   return (
     <svg width={width} height={width * (34 / 32)} viewBox="0 0 120 128" role="img"
       aria-label={`${label} ${number ?? ""}`.trim()} style={{ display: "block", filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.35))" }}>
@@ -47,14 +55,14 @@ export function ShirtBack({ primary = C.turf, secondary = "#FFFFFF", name, numbe
         <path d="M12.5 3 Q16 4.6 19.5 3" fill="none" stroke={secondary} strokeWidth="1.4" />
       </g>
       {label && (
-        <text x="60" y="50" textAnchor="middle" fontSize={nameSize} fontWeight="800" letterSpacing="1"
+        <text x="60" y="50" textAnchor="middle" fontSize={nameSize} fontWeight="800" letterSpacing="0.5" {...nameFit}
           fill="#FFFFFF" stroke="#14181C" strokeWidth="2.2" paintOrder="stroke" style={{ fontFamily: "'Arial Narrow', Arial, sans-serif" }}>
           {label}
         </text>
       )}
-      <text x="60" y="98" textAnchor="middle" fontSize="44" fontWeight="800"
-        fill="#FFFFFF" stroke="#14181C" strokeWidth="3" paintOrder="stroke" style={{ fontFamily: "'Arial Narrow', Arial, sans-serif" }}>
-        {number ?? "–"}
+      <text x="60" y="96" textAnchor="middle" fontSize={numSize} fontWeight="800" {...numFit}
+        fill="#FFFFFF" stroke="#14181C" strokeWidth="2.5" paintOrder="stroke" style={{ fontFamily: "'Arial Narrow', Arial, sans-serif" }}>
+        {numText}
       </text>
     </svg>
   );
@@ -83,11 +91,11 @@ export function PlayerCardView({ card, width = 260 }) {
     <div className="rounded-2xl p-[3px] shrink-0" style={{ width, background: f.bg, boxShadow: "0 10px 30px rgba(11,20,32,0.25)" }}>
       <div className="rounded-[14px] px-4 pt-3 pb-4 flex flex-col items-center relative overflow-hidden"
         style={{ background: f.bg, border: "1px solid rgba(255,255,255,0.35)" }}>
-        {/* Top row — OVR + position / flag + club */}
+        {/* Top row — level + position / flag + club */}
         <div className="w-full flex items-start justify-between">
           <div className="flex flex-col items-center leading-none">
-            <span className="text-4xl font-extrabold" style={{ color: f.ink, ...mono }} title={t("card.ovrHint")}>{card.ovr}</span>
-            <span className="text-[10px] font-bold tracking-widest mt-0.5" style={{ color: f.sub, ...font }}>OVR</span>
+            <span className="text-4xl font-extrabold" style={{ color: f.ink, ...mono }}>{card.level}</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest mt-0.5" style={{ color: f.sub, ...font }}>{t("card.levelLabel")}</span>
             <div className="mt-1.5"><PositionBadge pos={card.position} size="xs" /></div>
           </div>
           <div className="flex flex-col items-center gap-1.5">
@@ -101,7 +109,7 @@ export function PlayerCardView({ card, width = 260 }) {
         <div className="text-center mt-1">
           <div className="text-base font-extrabold uppercase leading-tight" style={{ color: f.ink, ...font }}>{card.firstName} {card.lastName}</div>
           <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest" style={{ background: f.plate, color: f.ink, ...font }}>
-            {t(`card.frame.${card.frame}`)} · {t("card.lvl", { n: card.level })}
+            {t(`card.frame.${card.frame}`)}
           </div>
         </div>
 
