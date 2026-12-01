@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Users, UserPlus, Repeat, Coins, Radio, Table2, BarChart3, ArrowRightLeft, Store, Gauge, Vote } from "lucide-react";
+import { RefreshCw, Users, UserPlus, Repeat, Coins, Radio, Table2, BarChart3, ArrowRightLeft, Store, Gauge, Vote, Server, Cpu, CheckCircle2, XCircle, MinusCircle } from "lucide-react";
+import { setVisibleInterval } from "./lib/poll";
 import { api } from "./lib/api";
 import { C, font, mono, Card, SectionTitle, ErrorNote, fmtCompact } from "./ui.jsx";
 
@@ -397,6 +398,81 @@ function TransfersSection({ tr, days }) {
   );
 }
 
+const fmtUptime = (s) => {
+  if (s == null) return "—";
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return d ? `${d}z ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+};
+
+/** One service: icon + label + state word (never colour alone) + details. */
+function ServiceStatus({ icon: Icon, name, state, lines }) {
+  const META = {
+    up: { label: "Online", color: C.turf, bg: "#E4F1E9", Mark: CheckCircle2 },
+    down: { label: "Offline", color: C.red, bg: "#F6E1DF", Mark: XCircle },
+    unknown: { label: "Neconfigurat", color: C.slate, bg: "#EEF0ED", Mark: MinusCircle },
+    checking: { label: "Se verifică…", color: C.slate, bg: "#EEF0ED", Mark: RefreshCw },
+  }[state];
+  return (
+    <div className="rounded-xl p-4 flex items-start gap-3" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: "#F3F4F1" }}><Icon size={18} color={C.ink} /></div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-sm font-bold" style={{ color: C.ink, ...font }}>{name}</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide" style={{ background: META.bg, color: META.color, ...font }}>
+            <META.Mark size={12} className={state === "checking" ? "animate-spin" : ""} /> {META.label}
+          </span>
+        </div>
+        {lines.filter(Boolean).map((l, i) => (
+          <div key={i} className="text-xs mt-0.5 truncate" style={{ color: l.error ? C.red : VIZ.axis, ...font }} title={l.text}>{l.text}</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Backend + worker health — a plain GET each, refreshed every minute. */
+function SystemStatus() {
+  const [s, setS] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const check = () => {
+    setChecking(true);
+    api.getSystemStatus()
+      .then(setS)
+      .catch(e => setS({ backend: { ok: false, error: e.message }, worker: { configured: true, ok: false, error: "Backend-ul nu răspunde, workerul nu poate fi verificat." }, checkedAt: new Date().toISOString() }))
+      .finally(() => setChecking(false));
+  };
+  useEffect(() => { check(); return setVisibleInterval(check, 60000); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const b = s?.backend, w = s?.worker;
+  const bState = !s ? "checking" : b.ok ? "up" : "down";
+  const wState = !s ? "checking" : !w.configured ? "unknown" : w.ok ? "up" : "down";
+  return (
+    <Card>
+      <SectionTitle
+        title="Starea sistemului"
+        right={
+          <button onClick={check} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>
+            <RefreshCw size={13} className={checking ? "animate-spin" : ""} /> Verifică acum
+          </button>
+        }
+      />
+      <div className="grid md:grid-cols-2 gap-3">
+        <ServiceStatus icon={Server} name="Backend (API)" state={bState} lines={b ? [
+          b.error ? { text: b.error, error: true } : { text: `Pornit de ${fmtUptime(b.uptimeSec)} · ${b.env} · Node ${b.node}` },
+          b.db && { text: b.db.ok ? `Baza de date: OK (${b.db.ms} ms)` : `Baza de date: eroare — ${b.db.error}`, error: !b.db.ok },
+        ] : []} />
+        <ServiceStatus icon={Cpu} name="Worker (joburi de fundal)" state={wState} lines={w ? (
+          !w.configured ? [{ text: "Setează WORKER_URL în .env-ul backend-ului (ex. flashcup-workers.onrender.com)." }]
+          : [
+            { text: `${w.host}${w.status ? ` · HTTP ${w.status}` : ""} · ${w.ms} ms` },
+            w.error ? { text: w.error, error: true } : w.uptimeSec != null ? { text: `Pornit de ${fmtUptime(w.uptimeSec)}` } : null,
+          ]) : []} />
+      </div>
+      {s?.checkedAt && <p className="text-[11px] mt-2" style={{ color: VIZ.axis, ...font }}>Verificat la {new Date(s.checkedAt).toLocaleTimeString("ro-RO")} · se reîmprospătează la fiecare minut</p>}
+    </Card>
+  );
+}
+
 function StatTile({ icon: Icon, label, value, sub }) {
   return (
     <div className="rounded-xl p-3" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
@@ -449,6 +525,7 @@ export default function AdminStats() {
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
         </button>
       </div>
+      <SystemStatus />
       {error && <ErrorNote>{error}</ErrorNote>}
       {!data && !error && <p className="text-sm" style={{ color: C.slate, ...font }}>Se încarcă statisticile…</p>}
 
