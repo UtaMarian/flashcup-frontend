@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ChevronLeft, ChevronRight, Lock, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon, Sparkles, Megaphone, Users, Shirt, AlertTriangle, Sticker as StickerIcon, Clock, Zap, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Paintbrush, Type, Hash, Eraser, Minus, Plus as PlusIcon, Sparkles, Megaphone, Users, Shirt, AlertTriangle, Sticker as StickerIcon, Clock, Zap, Loader2, PaintBucket, Copy, X as XIcon, RotateCcw } from "lucide-react";
 import { api, newRequestId, withNetworkRetry } from "./lib/api";
 import { C, font, mono, Badge, Pill, Card, PrimaryButton, PositionBadge, positionColor, ErrorNote, normalizeTeam, fmtDate, fmtDateShort, fmtTime, Tabs, TabSwap, COVERS, COMPETITION_META, ScoreBoxes, StickerSprite, STICKERS, FlagIcon, fmtCompact, RESOURCE_ICON, ResourceIcon, FORMATIONS, Loader, Skeleton, SkeletonMatchRow, GridCells, HOME_BLUE, AWAY_RED, isDerbyPair, LivePill } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -64,10 +64,35 @@ function emptyGrid(rows) {
   return Array.from({ length: rows }, () => Array.from({ length: 10 }, () => null));
 }
 
+// Last published choreography, kept on this device so it can be repeated.
+const LAST_CHOREO_KEY = "flashcup.lastChoreography";
+function readLastChoreo() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_CHOREO_KEY) || "null");
+    return v && Array.isArray(v.grid) && v.grid.length >= 1 && v.grid.length <= 10 ? v : null;
+  } catch { return null; }
+}
+function saveLastChoreo(draft) {
+  try { localStorage.setItem(LAST_CHOREO_KEY, JSON.stringify(draft)); } catch { /* storage blocked */ }
+}
+const gridCost = (g) => g.flat().reduce((sum, cell) => sum + (cell ? CELL_COST[cell.type] : 0), 0);
+
+function RowTool({ title, onClick, disabled, children }) {
+  return (
+    <button onClick={onClick} disabled={disabled} title={title} aria-label={title}
+      className="w-6 h-6 rounded flex items-center justify-center shrink-0 disabled:opacity-30 hover:bg-black/[0.08]"
+      style={{ background: "#EDEEEB", color: C.ink }}>
+      {children}
+    </button>
+  );
+}
+
 function ChoreographyEditor({ cash, tokens, onSubmit }) {
   const { t } = useI18n();
   const [rows, setRows] = useState(1);
   const [grid, setGrid] = useState(() => emptyGrid(1));
+  const [last, setLast] = useState(readLastChoreo);
+  const painting = useRef(false);
   const [tool, setTool] = useState({ type: "color", value: COLOR_SWATCHES[0] });
   const [charInput, setCharInput] = useState("A");
   const [error, setError] = useState("");
@@ -84,15 +109,55 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
     });
   };
 
+  const paintValue = () => (tool === "erase" ? null : tool);
   const clickCell = (ri, ci) => {
     setGrid(g => {
+      if (g[ri]?.[ci] === paintValue()) return g;
       const next = g.map(row => [...row]);
-      next[ri][ci] = tool === "erase" ? null : tool;
+      next[ri][ci] = paintValue();
       return next;
     });
   };
 
-  const cost = grid.flat().reduce((sum, cell) => sum + (cell ? CELL_COST[cell.type] : 0), 0);
+  // Drag-to-paint (mouse and touch): every cell the pointer passes over gets the current tool.
+  const cellAt = (e) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-cell]");
+    if (!el) return null;
+    const [ri, ci] = el.getAttribute("data-cell").split("-").map(Number);
+    return { ri, ci };
+  };
+  const onPaintDown = (e) => {
+    const c = cellAt(e);
+    if (!c) return;
+    e.preventDefault();
+    painting.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    clickCell(c.ri, c.ci);
+  };
+  const onPaintMove = (e) => {
+    if (!painting.current) return;
+    const c = cellAt(e);
+    if (c) clickCell(c.ri, c.ci);
+  };
+  const stopPaint = () => { painting.current = false; };
+
+  // Row / grid shortcuts.
+  const fillRow = (ri) => setGrid(g => g.map((row, r) => (r === ri ? row.map(() => paintValue()) : row)));
+  const clearRow = (ri) => setGrid(g => g.map((row, r) => (r === ri ? row.map(() => null) : row)));
+  const duplicateRow = (ri) => {
+    if (rows >= 10) return;
+    setGrid(g => [...g.slice(0, ri + 1), [...g[ri]], ...g.slice(ri + 1)]);
+    setRows(n => n + 1);
+  };
+  const fillAll = () => setGrid(g => g.map(row => row.map(() => paintValue())));
+  const clearAll = () => setGrid(g => g.map(row => row.map(() => null)));
+  const repeatLast = () => {
+    if (!last) return;
+    setRows(last.grid.length);
+    setGrid(last.grid.map(row => [...row]));
+  };
+
+  const cost = gridCost(grid);
 
   const submit = async () => {
     setError("");
@@ -108,6 +173,8 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
     setGrid(emptyGrid(1));
     try {
       await onSubmit({ rows: draft.rows, cells: draft.grid, cost });
+      saveLastChoreo(draft);
+      setLast(draft);
     } catch (e) {
       setError(`${t("choreo.failed")} ${e.message}`);
       if (!gridRef.current.flat().some(Boolean)) {
@@ -180,8 +247,38 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
         <span className="text-[10px]" style={{ color: C.slate, ...font }}>{t("choreo.cashN", { n: 100 })}</span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <button onClick={fillAll} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
+          <PaintBucket size={12} /> {t("choreo.fillAll")}
+        </button>
+        <button onClick={clearAll} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
+          <XIcon size={12} /> {t("choreo.clearAll")}
+        </button>
+        {last && (
+          <button onClick={repeatLast} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#FCEED2", color: C.amberDeep }}>
+            <RotateCcw size={12} /> {t("choreo.repeatLast", { cost: fmtCompact(gridCost(last.grid)) })}
+          </button>
+        )}
+        <span className="text-[10px]" style={{ color: C.slate, ...font }}>{t("choreo.dragHint")}</span>
+      </div>
+
       <div className="overflow-x-auto mb-4">
-        <GridCells grid={grid} cellSize={24} onCellClick={clickCell} />
+        <div className="inline-flex items-start gap-2">
+          <div onPointerDown={onPaintDown} onPointerMove={onPaintMove} onPointerUp={stopPaint} onPointerCancel={stopPaint} onPointerLeave={stopPaint}
+            style={{ touchAction: "none", userSelect: "none" }}>
+            <GridCells grid={grid} cellSize={24} onCellClick={() => {}} />
+          </div>
+          {/* Per-row shortcuts, aligned with the grid rows (24px cells, 2px gaps, 2px padding). */}
+          <div className="flex flex-col gap-[2px] pt-[2px]">
+            {grid.map((_, ri) => (
+              <div key={ri} className="flex items-center gap-1" style={{ height: 24 }}>
+                <RowTool title={t("choreo.fillRow")} onClick={() => fillRow(ri)}><PaintBucket size={12} /></RowTool>
+                <RowTool title={t("choreo.dupRow")} onClick={() => duplicateRow(ri)} disabled={rows >= 10}><Copy size={12} /></RowTool>
+                <RowTool title={t("choreo.clearRow")} onClick={() => clearRow(ri)}><XIcon size={12} /></RowTool>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">

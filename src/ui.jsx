@@ -764,6 +764,7 @@ export function GridCells({ grid, cellSize = 20, onCellClick, fluid = false, cel
           {row.map((cell, ci) => (
             <div
               key={ci}
+              data-cell={`${ri}-${ci}`}
               onClick={onCellClick ? () => onCellClick(ri, ci) : undefined}
               className={`flex items-center justify-center shrink-0 relative overflow-hidden ${cellClassName}`}
               style={{
