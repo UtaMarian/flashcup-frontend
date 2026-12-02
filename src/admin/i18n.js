@@ -11,6 +11,7 @@ import { useI18n } from "../i18n.jsx";
 const STRINGS = {
   ro: {
     "shell.brand": "Flash Cup",
+    "adm.page.dashboard": "Dashboard",
     "shell.brandSub": "Panou admin",
     "shell.backToGame": "Înapoi la joc",
     "shell.search": "Caută…",
@@ -34,6 +35,7 @@ const STRINGS = {
   },
   en: {
     "shell.brand": "Flash Cup",
+    "adm.page.dashboard": "Dashboard",
     "shell.brandSub": "Admin panel",
     "shell.backToGame": "Back to game",
     "shell.search": "Search…",

@@ -59,7 +59,7 @@ export default function AdminSidebar({
   page, onNavigate, collapsed = false, onToggleCollapsed, mobile = false, onClose,
   onOpenPalette, onExit, onLogout, user,
 }) {
-  const { at, t } = useAdminT();
+  const { at } = useAdminT();
   const isCollapsed = mobile ? false : collapsed;
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "";
   const initials = name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "A";
@@ -133,7 +133,7 @@ export default function AdminSidebar({
                 <NavRow
                   key={it.id}
                   icon={it.icon}
-                  label={t(it.labelKey)}
+                  label={at(it.labelKey)}
                   href={`#/admin/${it.id}`}
                   selected={page === it.id}
                   collapsed={isCollapsed}

@@ -11,7 +11,7 @@ import {
 export const ADMIN_NAV = [
   {
     group: "overview",
-    items: [{ id: "stats", icon: RiDashboardLine, labelKey: "adm.tab.stats" }],
+    items: [{ id: "stats", icon: RiDashboardLine, labelKey: "adm.page.dashboard" }],
   },
   {
     group: "competitions",

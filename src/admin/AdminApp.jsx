@@ -17,7 +17,7 @@ import { ADMIN_NAV, findAdminPage } from "./nav.js";
 import { useAdminRoute, clearAdminHash } from "./route.js";
 import { useAdminT, boarduiTranslator } from "./i18n.js";
 
-const AdminStats = React.lazy(() => import("../AdminStats.jsx"));
+const Dashboard = React.lazy(() => import("./pages/Dashboard.jsx"));
 const AdminFixtures = React.lazy(() => import("../AdminFixtures.jsx"));
 const AdminCalendar = React.lazy(() => import("../AdminCalendar.jsx"));
 const UsersAdmin = React.lazy(() => import("../UsersAdminPage.jsx"));
@@ -50,7 +50,7 @@ export default function AdminApp({ user, onExit, onLogout }) {
   useEffect(() => { document.getElementById("admin-scroll")?.scrollTo({ top: 0 }); }, [page]);
 
   const current = findAdminPage(page);
-  const title = t(current.labelKey);
+  const title = at(current.labelKey);
   const groupLabel = at(`group.${current.group}`);
   const translate = boarduiTranslator(lang);
 
@@ -98,7 +98,7 @@ export default function AdminApp({ user, onExit, onLogout }) {
               <h1 className="text-title-2-semibold text-text-primary">{title}</h1>
             </div>
             <React.Suspense fallback={<Loader />}>
-              <AdminSection page={page} />
+              <AdminSection page={page} onNavigate={navigate} />
             </React.Suspense>
           </div>
         </div>
@@ -120,8 +120,8 @@ export default function AdminApp({ user, onExit, onLogout }) {
         {ADMIN_NAV.map((g) => (
           <CommandPaletteSection key={g.group} title={at(`group.${g.group}`)}>
             {g.items.map((it) => (
-              <CommandPaletteItem key={it.id} id={it.id} icon={it.icon} textValue={t(it.labelKey)}>
-                {t(it.labelKey)}
+              <CommandPaletteItem key={it.id} id={it.id} icon={it.icon} textValue={at(it.labelKey)}>
+                {at(it.labelKey)}
               </CommandPaletteItem>
             ))}
           </CommandPaletteSection>
@@ -139,9 +139,9 @@ export default function AdminApp({ user, onExit, onLogout }) {
 }
 
 /** The body of the current section. Existing admin screens, unchanged for now. */
-function AdminSection({ page }) {
+function AdminSection({ page, onNavigate }) {
   switch (page) {
-    case "stats": return <AdminStats />;
+    case "stats": return <Dashboard onNavigate={onNavigate} />;
     case "fixtures": return <AdminFixtures />;
     case "calendar": return <AdminCalendar />;
     case "users": return <UsersAdmin />;
