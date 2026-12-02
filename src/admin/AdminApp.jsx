@@ -18,8 +18,8 @@ import { useAdminRoute, clearAdminHash } from "./route.js";
 import { useAdminT, boarduiTranslator } from "./i18n.js";
 
 const Dashboard = React.lazy(() => import("./pages/Dashboard.jsx"));
-const AdminFixtures = React.lazy(() => import("../AdminFixtures.jsx"));
-const AdminCalendar = React.lazy(() => import("../AdminCalendar.jsx"));
+const FixturesPage = React.lazy(() => import("./pages/Fixtures.jsx"));
+const EventCalendarPage = React.lazy(() => import("./pages/EventCalendar.jsx"));
 const UsersPage = React.lazy(() => import("./pages/Users.jsx"));
 const FormsAdmin = React.lazy(() => import("../SupportPages.jsx").then((m) => ({ default: m.FormsAdmin })));
 
@@ -142,8 +142,8 @@ export default function AdminApp({ user, onExit, onLogout }) {
 function AdminSection({ page, onNavigate }) {
   switch (page) {
     case "stats": return <Dashboard onNavigate={onNavigate} />;
-    case "fixtures": return <AdminFixtures />;
-    case "calendar": return <AdminCalendar />;
+    case "fixtures": return <FixturesPage />;
+    case "calendar": return <EventCalendarPage />;
     case "users": return <UsersPage />;
     case "forms": return <FormsAdmin />;
     case "leagues":

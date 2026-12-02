@@ -33,9 +33,9 @@ function SortChevron({ dir }) {
 export function AdminDataTable({
   columns, data, getRowId, isLoading = false, emptyText = "Nimic de afișat.", onRowAction, label,
   manual = false, sorting, onSortingChange, page, pageCount, onPageChange,
-  pageSize = 25, size = "sm", className, footerStart,
+  pageSize = 25, size = "sm", className, footerStart, initialSorting = [],
 }) {
-  const [localSorting, setLocalSorting] = React.useState([]);
+  const [localSorting, setLocalSorting] = React.useState(initialSorting);
   const [localPage, setLocalPage] = React.useState({ pageIndex: 0, pageSize });
 
   const table = useReactTable({
