@@ -12,10 +12,11 @@ import {
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
-const TAB_IDS = ["stats", "leagues", "teams", "events", "calendar", "announcements", "changelog", "settings", "archive"];
+const TAB_IDS = ["stats", "fixtures", "leagues", "teams", "events", "calendar", "announcements", "changelog", "settings", "archive"];
 
 const AdminCalendar = React.lazy(() => import("./AdminCalendar.jsx"));
 const AdminStats = React.lazy(() => import("./AdminStats.jsx"));
+const AdminFixtures = React.lazy(() => import("./AdminFixtures.jsx"));
 
 /* ---------------------------------------------------------
    ADMIN PANEL — tabbed: Ligi & Sezon / Echipe / Setări globale / Arhivă & Istoric
@@ -68,9 +69,9 @@ export default function AdminPanel() {
       {tab === "leagues" && <LeaguesSeasonTab leagues={leagues} readiness={readiness} msg={msg} setMsg={setMsg} load={load} refreshReadiness={refreshReadiness} />}
       {tab === "teams" && <TeamsTab leagues={leagues} teams={teams} teamAssign={teamAssign} setTeamAssign={setTeamAssign} setMsg={setMsg} load={load} />}
       {tab === "events" && <EventsTab />}
-      {(tab === "calendar" || tab === "stats") && (
+      {(tab === "calendar" || tab === "stats" || tab === "fixtures") && (
         <React.Suspense fallback={<Loader />}>
-          {tab === "calendar" ? <AdminCalendar /> : <AdminStats />}
+          {tab === "calendar" ? <AdminCalendar /> : tab === "fixtures" ? <AdminFixtures /> : <AdminStats />}
         </React.Suspense>
       )}
       {tab === "announcements" && <AnnouncementsAdminTab />}

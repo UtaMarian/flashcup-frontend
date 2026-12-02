@@ -227,6 +227,7 @@ export const api = {
   updateGameSettings: (payload) => request("/admin/settings", { method: "PATCH", body: payload }),
   getAdminStats: (days = 30) => request(`/admin/stats?days=${days}`),
   getSystemStatus: () => request("/admin/system-status"),
+  getAdminFixtures: (from, to) => request(`/admin/fixtures?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   testEmail: (to) => request("/admin/email-test", { method: "POST", body: to ? { to } : {} }),
 
   // events (Evenimente)
