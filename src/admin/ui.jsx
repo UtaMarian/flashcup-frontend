@@ -152,6 +152,21 @@ export function ChartTooltip({ active, payload, title, rows }) {
   );
 }
 
+/** Inline error for a failed load (actions report through toasts instead). */
+export function ErrorBanner({ children }) {
+  if (!children) return null;
+  return (
+    <div role="alert" className="rounded-xl border border-border-error-default bg-background-tertiary-error px-4 py-3 text-body-2-medium text-text-error-primary">
+      {children}
+    </div>
+  );
+}
+
+/** Small uppercase heading inside a panel or drawer. */
+export function SubHeading({ children, className }) {
+  return <h3 className={cx("text-caption-1-semibold uppercase tracking-wide text-text-tertiary", className)}>{children}</h3>;
+}
+
 export function EmptyState({ children }) {
   return <p className="py-6 text-center text-body-2-regular text-text-tertiary">{children}</p>;
 }

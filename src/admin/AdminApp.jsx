@@ -8,20 +8,10 @@ import { Toaster } from "@/components/base/toast/toast";
 import { TemplateCopyProvider } from "@/components/foundations/template-copy/template-copy";
 import "./admin.css";
 import { Loader } from "../ui.jsx";
-import {
-  useLeagueTeamData, LeagueTeamNote, LeaguesSeasonTab, TeamsTab, EventsTab,
-  AnnouncementsAdminTab, ChangelogAdminTab, GlobalSettingsTab, ArchiveTab,
-} from "../Admin.jsx";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { ADMIN_NAV, findAdminPage } from "./nav.js";
 import { useAdminRoute, clearAdminHash } from "./route.js";
 import { useAdminT, boarduiTranslator } from "./i18n.js";
-
-const Dashboard = React.lazy(() => import("./pages/Dashboard.jsx"));
-const FixturesPage = React.lazy(() => import("./pages/Fixtures.jsx"));
-const EventCalendarPage = React.lazy(() => import("./pages/EventCalendar.jsx"));
-const UsersPage = React.lazy(() => import("./pages/Users.jsx"));
-const FormsAdmin = React.lazy(() => import("../SupportPages.jsx").then((m) => ({ default: m.FormsAdmin })));
 
 const COLLAPSE_KEY = "fc.admin.sidebarCollapsed";
 
@@ -138,34 +128,23 @@ export default function AdminApp({ user, onExit, onLogout }) {
   return translate ? <TemplateCopyProvider translate={translate}>{shell}</TemplateCopyProvider> : shell;
 }
 
-/** The body of the current section. Existing admin screens, unchanged for now. */
-function AdminSection({ page, onNavigate }) {
-  switch (page) {
-    case "stats": return <Dashboard onNavigate={onNavigate} />;
-    case "fixtures": return <FixturesPage />;
-    case "calendar": return <EventCalendarPage />;
-    case "users": return <UsersPage />;
-    case "forms": return <FormsAdmin />;
-    case "leagues":
-    case "teams": return <LeaguesAndTeams page={page} />;
-    case "events": return <EventsTab />;
-    case "announcements": return <AnnouncementsAdminTab />;
-    case "changelog": return <ChangelogAdminTab />;
-    case "settings": return <GlobalSettingsTab />;
-    case "archive": return <ArchiveTab />;
-    default: return null;
-  }
-}
+/** Each section is its own lazy page under src/admin/pages. */
+const PAGES = {
+  stats: React.lazy(() => import("./pages/Dashboard.jsx")),
+  leagues: React.lazy(() => import("./pages/Leagues.jsx")),
+  teams: React.lazy(() => import("./pages/Teams.jsx")),
+  fixtures: React.lazy(() => import("./pages/Fixtures.jsx")),
+  calendar: React.lazy(() => import("./pages/EventCalendar.jsx")),
+  events: React.lazy(() => import("./pages/Events.jsx")),
+  users: React.lazy(() => import("./pages/Users.jsx")),
+  forms: React.lazy(() => import("./pages/Forms.jsx")),
+  announcements: React.lazy(() => import("./pages/Announcements.jsx")),
+  changelog: React.lazy(() => import("./pages/Changelog.jsx")),
+  settings: React.lazy(() => import("./pages/Settings.jsx")),
+  archive: React.lazy(() => import("./pages/Archive.jsx")),
+};
 
-/** Leagues and teams share one data load (and its status line), as before. */
-function LeaguesAndTeams({ page }) {
-  const d = useLeagueTeamData();
-  return (
-    <>
-      <LeagueTeamNote msg={d.msg} />
-      {page === "leagues"
-        ? <LeaguesSeasonTab leagues={d.leagues} readiness={d.readiness} msg={d.msg} setMsg={d.setMsg} load={d.load} refreshReadiness={d.refreshReadiness} />
-        : <TeamsTab leagues={d.leagues} teams={d.teams} teamAssign={d.teamAssign} setTeamAssign={d.setTeamAssign} setMsg={d.setMsg} load={d.load} />}
-    </>
-  );
+function AdminSection({ page, onNavigate }) {
+  const Page = PAGES[page];
+  return Page ? <Page onNavigate={onNavigate} /> : null;
 }
