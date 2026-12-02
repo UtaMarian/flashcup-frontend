@@ -20,7 +20,7 @@ import { useAdminT, boarduiTranslator } from "./i18n.js";
 const Dashboard = React.lazy(() => import("./pages/Dashboard.jsx"));
 const AdminFixtures = React.lazy(() => import("../AdminFixtures.jsx"));
 const AdminCalendar = React.lazy(() => import("../AdminCalendar.jsx"));
-const UsersAdmin = React.lazy(() => import("../UsersAdminPage.jsx"));
+const UsersPage = React.lazy(() => import("./pages/Users.jsx"));
 const FormsAdmin = React.lazy(() => import("../SupportPages.jsx").then((m) => ({ default: m.FormsAdmin })));
 
 const COLLAPSE_KEY = "fc.admin.sidebarCollapsed";
@@ -144,7 +144,7 @@ function AdminSection({ page, onNavigate }) {
     case "stats": return <Dashboard onNavigate={onNavigate} />;
     case "fixtures": return <AdminFixtures />;
     case "calendar": return <AdminCalendar />;
-    case "users": return <UsersAdmin />;
+    case "users": return <UsersPage />;
     case "forms": return <FormsAdmin />;
     case "leagues":
     case "teams": return <LeaguesAndTeams page={page} />;
