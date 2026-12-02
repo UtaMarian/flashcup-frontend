@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Inbox, Globe, Gift, Ticket, Coins } from "lucide-react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Globe, Gift, Ticket, Coins } from "lucide-react";
 import MissionsCard from "./Missions.jsx";
 import { AchievementSpotlight } from "./Achievements.jsx";
 import { AuthorityCard } from "./Authority.jsx";
@@ -30,10 +30,12 @@ const SeasonHistoryTable = React.lazy(() => import("./ProfilePages.jsx").then(m 
 const SocialPage = React.lazy(() => import("./Social.jsx"));
 const ContactPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.ContactPage })));
 const LegalPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.LegalPage })));
-const FormsAdmin = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.FormsAdmin })));
 const ChangelogPage = React.lazy(() => import("./SupportPages.jsx").then(m => ({ default: m.ChangelogPage })));
 const Predictions = React.lazy(() => import("./Predictions.jsx"));
-const AdminPanel = React.lazy(() => import("./Admin.jsx"));
+// Full-screen admin dashboard (BoardUI). Lazy: its code and stylesheet only
+// load for admins who open it. Deep links use #/admin/<section>.
+const AdminApp = React.lazy(() => import("./admin/AdminApp.jsx"));
+const isAdminHash = () => window.location.hash === "#/admin" || window.location.hash.startsWith("#/admin/");
 const Lineup = React.lazy(() => import("./Lineup.jsx"));
 const TransferHub = React.lazy(() => import("./TransferHub.jsx"));
 const MyCardEditor = React.lazy(() => import("./PlayerCard.jsx").then(m => ({ default: m.MyCardEditor })));
@@ -800,7 +802,6 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
       { id: "events", label: t("nav.events"), icon: Sparkles },
       { id: "profile", label: t("nav.profile"), icon: User },
       { id: "friends", label: t("nav.friends"), icon: UserPlus },
-      { id: "forms", label: t("nav.forms"), icon: Inbox },
       { id: "admin", label: t("nav.admin"), icon: Crown },
     ],
   };
@@ -2979,7 +2980,17 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   // Land straight on the Shop tab when the browser just came back from a
   // Stripe Checkout redirect (success_url/cancel_url — see Shop's
   // handleStripeReturn effect for what happens with the `shop=` param once we're there).
-  const [page, setPage] = useState(() => (new URLSearchParams(window.location.search).get("shop") ? "shop" : "dashboard"));
+  const [page, setPage] = useState(() => (
+    isAdminHash() && user.role?.toLowerCase() === "admin" ? "admin"
+      : new URLSearchParams(window.location.search).get("shop") ? "shop" : "dashboard"
+  ));
+  // Browser back/forward across the admin's #/admin/<section> links.
+  useEffect(() => {
+    if (user.role?.toLowerCase() !== "admin") return;
+    const onHash = () => setPage((p) => (isAdminHash() ? "admin" : p === "admin" ? "dashboard" : p));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [user.role]);
   const [team, setTeam] = useState(null);
   const [teamLoading, setTeamLoading] = useState(false);
   const [stadiumMatchId, setStadiumMatchId] = useState(null);
@@ -3061,6 +3072,15 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
     ? (["club", "playerProfile", "stadium"].includes(stadiumReturn) ? "match" : stadiumReturn)
     : (page === "club" || page === "playerProfile") ? (returnPage === "club" || returnPage === "playerProfile" ? "dashboard" : returnPage) : page;
 
+  // The admin panel replaces the game shell with its own full-screen layout.
+  if (page === "admin" && role === "admin") {
+    return (
+      <React.Suspense fallback={<Loader />}>
+        <AdminApp user={user} onExit={() => setPage("dashboard")} onLogout={onLogout} />
+      </React.Suspense>
+    );
+  }
+
   return (
     <Shell role={role} page={shellPage} setPage={setPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
       <React.Suspense fallback={<Loader />}>
@@ -3088,8 +3108,6 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
           />
         )}
         {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
-        {page === "forms" && role === "admin" && <FormsAdmin />}
-        {page === "admin" && role === "admin" && <AdminPanel />}
         {page === "profile" && <Profile user={user} team={team} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
         {page === "contact" && <ContactPage user={user} onDone={() => setPage("dashboard")} />}
         {page === "privacy" && <LegalPage kind="privacy" />}

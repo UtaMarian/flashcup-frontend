@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* The admin panel ships its own stylesheet (src/admin/admin.css, lazy-loaded
+   with the admin chunk); keep its sources out of the player bundle. */
+@source not "../boardui";
+@source not "../admin";
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
@@ -32,3 +36,4 @@
     color: var(--color-gray-400);
   }
 }
+

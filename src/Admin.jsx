@@ -12,19 +12,13 @@ import {
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
-const TAB_IDS = ["stats", "fixtures", "users", "leagues", "teams", "events", "calendar", "announcements", "changelog", "settings", "archive"];
-
-const AdminCalendar = React.lazy(() => import("./AdminCalendar.jsx"));
-const AdminStats = React.lazy(() => import("./AdminStats.jsx"));
-const AdminFixtures = React.lazy(() => import("./AdminFixtures.jsx"));
-const UsersAdmin = React.lazy(() => import("./UsersAdminPage.jsx"));
-
 /* ---------------------------------------------------------
-   ADMIN PANEL — tabbed: Ligi & Sezon / Echipe / Setări globale / Arhivă & Istoric
+   ADMIN SECTIONS — rendered by the admin shell (src/admin/AdminApp.jsx).
+   This file keeps the section bodies; navigation lives in the shell.
 --------------------------------------------------------- */
-export default function AdminPanel() {
-  const { t } = useI18n();
-  const [tab, setTab] = useState("stats");
+
+/** Leagues + teams shared by the "Ligi & Sezon" and "Echipe" sections. */
+export function useLeagueTeamData() {
   const [leagues, setLeagues] = useState([]);
   const [teams, setTeams] = useState([]);
   const [teamAssign, setTeamAssign] = useState({});
@@ -45,48 +39,19 @@ export default function AdminPanel() {
   }, []);
   useEffect(refreshReadiness, [refreshReadiness, leagues]);
 
-  return (
-    <div className="flex flex-col gap-6">
-      <SectionTitle
-        eyebrow={t("adm.eyebrow")} title={t("adm.title")}
-        right={
-          <div className="flex flex-wrap rounded-lg overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
-            {TAB_IDS.map(id => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className="px-4 py-2 text-xs font-bold uppercase tracking-wide"
-                style={{ background: tab === id ? C.ink : C.paper, color: tab === id ? C.chalk : C.ink, ...font }}
-              >
-                {t(`adm.tab.${id}`)}
-              </button>
-            ))}
-          </div>
-        }
-      />
+  return { leagues, teams, teamAssign, setTeamAssign, msg, setMsg, readiness, load, refreshReadiness };
+}
 
-      {(tab === "leagues" || tab === "teams") && msg.text && (msg.type === "ok" ? <SuccessNote>{msg.text}</SuccessNote> : <ErrorNote>{msg.text}</ErrorNote>)}
-
-      {tab === "leagues" && <LeaguesSeasonTab leagues={leagues} readiness={readiness} msg={msg} setMsg={setMsg} load={load} refreshReadiness={refreshReadiness} />}
-      {tab === "teams" && <TeamsTab leagues={leagues} teams={teams} teamAssign={teamAssign} setTeamAssign={setTeamAssign} setMsg={setMsg} load={load} />}
-      {tab === "events" && <EventsTab />}
-      {(tab === "calendar" || tab === "stats" || tab === "fixtures" || tab === "users") && (
-        <React.Suspense fallback={<Loader />}>
-          {tab === "calendar" ? <AdminCalendar /> : tab === "fixtures" ? <AdminFixtures /> : tab === "users" ? <UsersAdmin /> : <AdminStats />}
-        </React.Suspense>
-      )}
-      {tab === "announcements" && <AnnouncementsAdminTab />}
-      {tab === "changelog" && <ChangelogAdminTab />}
-      {tab === "settings" && <GlobalSettingsTab />}
-      {tab === "archive" && <ArchiveTab />}
-    </div>
-  );
+/** Success / error line shown above the leagues and teams sections. */
+export function LeagueTeamNote({ msg }) {
+  if (!msg?.text) return null;
+  return msg.type === "ok" ? <SuccessNote>{msg.text}</SuccessNote> : <ErrorNote>{msg.text}</ErrorNote>;
 }
 
 /* ---------------------------------------------------------
    LIGI & SEZON
 --------------------------------------------------------- */
-function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadiness }) {
+export function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadiness }) {
   const [newLeague, setNewLeague] = useState({ name: "", flag: "" });
   const [selectedLeagueId, setSelectedLeagueId] = useState("");
   const [leagueSettings, setLeagueSettings] = useState(null);
@@ -343,7 +308,7 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
 /* ---------------------------------------------------------
    ECHIPE
 --------------------------------------------------------- */
-function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
+export function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
   const [newTeam, setNewTeam] = useState({ name: "", city: "", colorHex: "#1F6F4A", colorHex2: "#FFFFFF", logoUrl: "", leagueId: "" });
   const [editingTeam, setEditingTeam] = useState(null);
   const [editName, setEditName] = useState("");
@@ -650,7 +615,7 @@ function EmailTestCard() {
   );
 }
 
-function GlobalSettingsTab() {
+export function GlobalSettingsTab() {
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -714,7 +679,7 @@ function GlobalSettingsTab() {
 /* ---------------------------------------------------------
    ARHIVĂ & ISTORIC
 --------------------------------------------------------- */
-function ArchiveTab() {
+export function ArchiveTab() {
   const [seasons, setSeasons] = useState([]);
   const [seasonNumber, setSeasonNumber] = useState(null);
   const [archives, setArchives] = useState([]);
@@ -900,7 +865,7 @@ function EventAdminRow({ ev, onExtend, onCancel }) {
   );
 }
 
-function EventsTab() {
+export function EventsTab() {
   const [types, setTypes] = useState([]);
   const [events, setEvents] = useState([]);
   const [error, setError] = useState("");
@@ -1058,7 +1023,7 @@ function EventsTab() {
    POSTĂRI GENERALE — game-wide announcements shown on every
    player's dashboard feed regardless of team.
 --------------------------------------------------------- */
-function AnnouncementsAdminTab() {
+export function AnnouncementsAdminTab() {
   const { t } = useI18n();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1204,7 +1169,7 @@ function blankChangelogForm(lang) {
   return { version: "", releaseDate: "", published: true, formLang: lang, title: "", intro: "", items: [{ type: "new", text: "" }] };
 }
 
-function ChangelogAdminTab() {
+export function ChangelogAdminTab() {
   const { t, lang } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
