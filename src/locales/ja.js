@@ -137,7 +137,7 @@ export const SCREENS = {
     "squad.noTeam": "どのチームにも所属していません。",
     "comp.round": "第 {n} 節", "comp.playedCount": "{n}/{total} 消化", "comp.noMatches": "このリーグの試合はまだ生成されていません。",
     "bracket.PRELIMINARY": "プレーオフ", "bracket.R64": "64強", "bracket.R32": "32強", "bracket.R16": "16強", "bracket.QF": "準々決勝", "bracket.SF": "準決勝", "bracket.F": "決勝",
-    "comp.tab.liga": "リーグ", "comp.tab.cupaInterna": "国内カップ", "comp.tab.cupaCampionilor": "チャンピオンズカップ", "comp.tab.cupaInternationala": "インターナショナルカップ", "comp.tab.supercupaNationala": "国内スーパーカップ", "comp.tab.supercupaInternationala": "インターナショナルスーパーカップ", "comp.tab.marcatori": "得点ランキング", "comp.tab.clasamentJucatori": "選手ランキング", "comp.tab.clasamentEchipe": "チームランキング",
+    "comp.tab.liga": "リーグ", "comp.tab.cupaInterna": "国内カップ", "comp.tab.cupaCampionilor": "チャンピオンズカップ", "comp.tab.cupaInternationala": "インターナショナルカップ", "comp.tab.supercupaNationala": "国内スーパーカップ", "comp.tab.supercupaInternationala": "インターナショナルスーパーカップ", "comp.tab.marcatori": "得点ランキング", "comp.tab.clasamentJucatori": "影響力トップ 🏃", "comp.tab.clasamentEchipe": "チームトップ 🛡️",
     "comp.noChampionship": "まだ大会が作成されていません。", "comp.draftBefore": "このリーグはまだ", "comp.draftAfter": "段階です — 管理者が開始すると順位表と試合が表示されます。",
     "comp.standings": "順位表", "comp.qualChampions": "{n} チームがチャンピオンズカップに進出", "comp.qualInternational": "{n} チームがインターナショナルカップに進出", "comp.prizesLeague": "大会賞金",
     "comp.pz.champion": "1位（優勝）", "comp.pz.championV": "チームキャッシュ 100,000 ・ 選手1人あたり 1,500 キャッシュ", "comp.pz.cl": "2–{x}位（チャンピオンズカップ）", "comp.pz.clV": "チームキャッシュ 50,000",

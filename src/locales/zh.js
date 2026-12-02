@@ -137,7 +137,7 @@ export const SCREENS = {
     "squad.noTeam": "你尚未加入任何球队。",
     "comp.round": "第 {n} 轮", "comp.playedCount": "已赛 {n}/{total}", "comp.noMatches": "该联赛尚未生成赛程。",
     "bracket.PRELIMINARY": "附加赛", "bracket.R64": "64 强", "bracket.R32": "32 强", "bracket.R16": "16 强", "bracket.QF": "四分之一决赛", "bracket.SF": "半决赛", "bracket.F": "决赛",
-    "comp.tab.liga": "联赛", "comp.tab.cupaInterna": "国内杯赛", "comp.tab.cupaCampionilor": "冠军杯", "comp.tab.cupaInternationala": "国际杯", "comp.tab.supercupaNationala": "国内超级杯", "comp.tab.supercupaInternationala": "国际超级杯", "comp.tab.marcatori": "射手榜", "comp.tab.clasamentJucatori": "球员排行", "comp.tab.clasamentEchipe": "球队排行",
+    "comp.tab.liga": "联赛", "comp.tab.cupaInterna": "国内杯赛", "comp.tab.cupaCampionilor": "冠军杯", "comp.tab.cupaInternationala": "国际杯", "comp.tab.supercupaNationala": "国内超级杯", "comp.tab.supercupaInternationala": "国际超级杯", "comp.tab.marcatori": "射手榜", "comp.tab.clasamentJucatori": "影响力榜 🏃", "comp.tab.clasamentEchipe": "球队榜 🛡️",
     "comp.noChampionship": "尚未创建任何联赛。", "comp.draftBefore": "该联赛仍处于", "comp.draftAfter": "阶段 — 管理员启动后才会显示积分榜和赛程。",
     "comp.standings": "积分榜", "comp.qualChampions": "{n} 支球队晋级冠军杯", "comp.qualInternational": "{n} 支球队晋级国际杯", "comp.prizesLeague": "联赛奖励",
     "comp.pz.champion": "第 1 名（冠军）", "comp.pz.championV": "球队现金 100,000 · 每名球员 1,500 现金", "comp.pz.cl": "第 2–{x} 名（冠军杯）", "comp.pz.clV": "球队现金 50,000",

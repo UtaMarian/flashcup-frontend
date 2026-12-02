@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, UserCog, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Inbox, Globe, Gift, Ticket, Coins } from "lucide-react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Inbox, Globe, Gift, Ticket, Coins } from "lucide-react";
 import MissionsCard from "./Missions.jsx";
 import { AchievementSpotlight } from "./Achievements.jsx";
 import { AuthorityCard } from "./Authority.jsx";
@@ -40,8 +40,6 @@ const MyCardEditor = React.lazy(() => import("./PlayerCard.jsx").then(m => ({ de
 const Training = React.lazy(() => import("./TrainingPage.jsx"));
 const Shop = React.lazy(() => import("./ShopPage.jsx"));
 const Competitions = React.lazy(() => import("./CompetitionsPage.jsx"));
-const UsersAdmin = React.lazy(() => import("./UsersAdminPage.jsx"));
-const MatchSimulation = React.lazy(() => import("./MatchSimulationPage.jsx"));
 
 
 /* ---------------------------------------------------------
@@ -802,7 +800,6 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
       { id: "events", label: t("nav.events"), icon: Sparkles },
       { id: "profile", label: t("nav.profile"), icon: User },
       { id: "friends", label: t("nav.friends"), icon: UserPlus },
-      { id: "users", label: t("nav.users"), icon: UserCog },
       { id: "forms", label: t("nav.forms"), icon: Inbox },
       { id: "admin", label: t("nav.admin"), icon: Crown },
     ],
@@ -3072,9 +3069,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
         {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
         {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} initialLeagueId={compLeagueId} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
-        {page === "match" && (isAdmin
-          ? <MatchSimulation team={team} isAdmin={isAdmin} onOpenMatch={openStadium} onOpenClub={openClub} />
-          : <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />)}
+        {page === "match" && <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />}
         {page === "events"  && <EventsPage user={user} onUserChanged={refreshMe} setPage={setPage} />}
         {page === "predictions"  && <Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />}
         {page === "stadium" && stadiumMatchId && (
@@ -3093,7 +3088,6 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
           />
         )}
         {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
-        {page === "users" && role === "admin" && <UsersAdmin />}
         {page === "forms" && role === "admin" && <FormsAdmin />}
         {page === "admin" && role === "admin" && <AdminPanel />}
         {page === "profile" && <Profile user={user} team={team} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}

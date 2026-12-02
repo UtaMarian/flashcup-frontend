@@ -981,29 +981,45 @@ export function LivePill({ small = false }) {
   );
 }
 
-export function Dropdown({ value, options, onChange, labels }) {
+/**
+ * Select-like dropdown. Optional:
+ *   renderOption(o, { selected }) — custom row content
+ *   optionStyle(o) — extra style for a row (e.g. a highlighted group)
+ *   buttonStyle(value) — extra style for the closed button
+ *   dividerAfter — option ids after which a separator line is drawn
+ */
+export function Dropdown({ value, options, onChange, labels, renderOption, optionStyle, buttonStyle, dividerAfter }) {
   const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
   return (
-    <div className="relative">
+    <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(o => !o)}
         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold"
-        style={{ background: C.ink, color: C.chalk, ...font }}
+        style={{ background: C.ink, color: C.chalk, ...font, ...(buttonStyle?.(value) || {}) }}
       >
-        {labels?.[value] ?? value}
+        {renderOption ? renderOption(value, { selected: true, inButton: true }) : (labels?.[value] ?? value)}
         <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
       </button>
       {open && (
-        <div className="absolute z-10 mt-1.5 min-w-full rounded-lg overflow-hidden" style={{ background: C.paper, border: `1px solid ${C.line}`, boxShadow: "0 8px 20px rgba(11,20,32,0.12)" }}>
+        <div className="absolute right-0 z-30 mt-1.5 min-w-full rounded-lg overflow-hidden p-1 flex flex-col gap-1" style={{ background: C.paper, border: `1px solid ${C.line}`, boxShadow: "0 8px 20px rgba(11,20,32,0.12)" }}>
           {options.map(o => (
-            <button
-              key={o}
-              onClick={() => { onChange(o); setOpen(false); }}
-              className="block w-full text-left px-4 py-2.5 text-sm font-semibold whitespace-nowrap hover:bg-black/[0.03]"
-              style={{ color: o === value ? C.turf : C.ink, ...font }}
-            >
-              {labels?.[o] ?? o}
-            </button>
+            <React.Fragment key={o}>
+              <button
+                onClick={() => { onChange(o); setOpen(false); }}
+                className="block w-full text-left px-3 py-2.5 rounded-md text-sm font-semibold whitespace-nowrap hover:brightness-[0.97] hover:bg-black/[0.03]"
+                style={{ color: o === value ? C.turf : C.ink, ...font, ...(optionStyle?.(o) || {}) }}
+              >
+                {renderOption ? renderOption(o, { selected: o === value }) : (labels?.[o] ?? o)}
+              </button>
+              {dividerAfter?.includes(o) && <div className="my-0.5 h-px" style={{ background: C.line }} />}
+            </React.Fragment>
           ))}
         </div>
       )}

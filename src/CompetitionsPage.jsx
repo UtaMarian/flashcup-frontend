@@ -1,7 +1,8 @@
 // Lazy-loaded page, split out of App.jsx so it isn't part of the initial bundle.
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { ChevronDown, ArrowUpRight, Megaphone } from "lucide-react";
 import { api } from "./lib/api";
+import { useCached, prefetch, invalidate } from "./lib/cache";
 import { C, font, mono, FormStrip, normalizeTeam, fmtDate, fmtDateShort, Badge, Pill, Dropdown, Card, ErrorNote, PrizeInfoHover, fmtCompact, FlagIcon, TROPHY_META, CoverHeader, Tabs, TabSwap, COVERS, LeagueFlag, Loader, Skeleton, TeamLink, LivePill } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
@@ -24,86 +25,138 @@ const PER_LEAGUE_CUP_TABS = new Set(["cupaInterna", "supercupaNationala"]);
 // hides the tab bar and shows only its bracket.
 const GLOBAL_COMP_TYPES = ["CUPA_CAMPIONILOR", "CUPA_INTERNATIONALA", "SUPERCUPA_INTERNATIONALA"];
 
-function LeagueRounds({ matches, onOpenMatch, onOpenClub }) {
-  const { t } = useI18n();
-  const rounds = useMemo(() => {
-    const byRound = new Map();
-    for (const m of matches) {
-      if (!byRound.has(m.round)) byRound.set(m.round, []);
-      byRound.get(m.round).push(m);
-    }
-    return [...byRound.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([round, ms]) => ({ round, matches: ms }));
-  }, [matches]);
+// Global (season-wide) competitions get a distinctive look in the dropdown.
+const GLOBAL_COMP_STYLE = {
+  CUPA_CAMPIONILOR: { bg: "linear-gradient(100deg, #0E1B3D 0%, #2B4C8C 100%)", ink: "#F5D27A" },
+  CUPA_INTERNATIONALA: { bg: "linear-gradient(100deg, #0F3B2A 0%, #1F6F4A 100%)", ink: "#E7F5EC" },
+  SUPERCUPA_INTERNATIONALA: { bg: "linear-gradient(100deg, #2E1A52 0%, #6A4CA6 100%)", ink: "#F1E9FF" },
+};
 
-  const roundKey = rounds.map(r => r.round).join(",");
+const LIST_TTL = 15000;
+const fetchLeagueMatches = (id) => () => api.getLeagueMatches(id).then(r => r.matches);
+const fetchStandings = (id) => () => api.getStandings(id).then(r => r.standings);
+
+/** Remembered two-way view switch (e.g. Clasament | Meciuri). */
+function useViewPref(name, fallback) {
+  const key = `flashcup.view.${name}`;
+  const [v, setV] = useState(() => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } });
+  const set = (next) => { setV(next); try { localStorage.setItem(key, next); } catch { /* storage blocked */ } };
+  return [v, set];
+}
+
+function ViewSwitch({ value, onChange, options }) {
+  return (
+    <div className="inline-flex p-0.5 rounded-lg" role="tablist" style={{ background: "#EDEEEB" }}>
+      {options.map(o => {
+        const on = o.id === value;
+        return (
+          <button key={o.id} role="tab" aria-selected={on} onClick={() => onChange(o.id)}
+            className="px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wide transition-all"
+            style={{ background: on ? C.paper : "transparent", color: on ? C.ink : C.slate, boxShadow: on ? "0 1px 3px rgba(11,20,32,0.12)" : "none", ...font }}>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Collapsible match groups — league rounds ("Etapa 3") or cup rounds
+ * ("Sferturi"). Opens the latest played group and the next scheduled one.
+ */
+function RoundGroups({ groups, onOpenMatch, onOpenClub, loading }) {
+  const { t } = useI18n();
+  const groupKey = groups.map(g => g.key).join(",");
   const [open, setOpen] = useState(() => new Set());
   useEffect(() => {
     const next = new Set();
-    const withPlayed = rounds.filter(r => r.matches.some(m => m.status === "PLAYED"));
-    const withScheduled = rounds.filter(r => r.matches.some(m => m.status === "SCHEDULED"));
-    if (withPlayed.length) next.add(withPlayed[withPlayed.length - 1].round);
-    if (withScheduled.length) next.add(withScheduled[0].round);
-    if (next.size === 0 && rounds.length) next.add(rounds[0].round);
+    const withPlayed = groups.filter(g => g.matches.some(m => m.status === "PLAYED"));
+    const withUpcoming = groups.filter(g => g.matches.some(m => m.status === "SCHEDULED" || m.status === "LIVE"));
+    if (withPlayed.length) next.add(withPlayed[withPlayed.length - 1].key);
+    if (withUpcoming.length) next.add(withUpcoming[0].key);
+    if (next.size === 0 && groups.length) next.add(groups[0].key);
     setOpen(next);
-  }, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groupKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (round) => setOpen(prev => {
+  const toggle = (key) => setOpen(prev => {
     const next = new Set(prev);
-    next.has(round) ? next.delete(round) : next.add(round);
+    next.has(key) ? next.delete(key) : next.add(key);
     return next;
   });
 
-  if (rounds.length === 0) {
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-3" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="rounded-xl px-4 py-3 flex items-center justify-between" style={{ border: `1px solid ${C.line}`, background: "#F7F8F6" }}>
+            <Skeleton w={90} h={12} /><Skeleton w={60} h={16} rounded={6} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (groups.length === 0) {
     return <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.noMatches")}</p></Card>;
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {rounds.map(r => {
-        const isOpen = open.has(r.round);
-        const playedCount = r.matches.filter(m => m.status === "PLAYED").length;
-        const allPlayed = playedCount === r.matches.length;
+      {groups.map(g => {
+        const isOpen = open.has(g.key);
+        const playedCount = g.matches.filter(m => m.status === "PLAYED").length;
+        const allPlayed = playedCount === g.matches.length;
+        const live = g.matches.some(m => m.status === "LIVE");
         return (
-          <div key={r.round} className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
-            <button onClick={() => toggle(r.round)} className="w-full flex items-center justify-between px-4 py-3" style={{ background: "#F7F8F6" }}>
-              <span className="text-sm font-bold uppercase tracking-wide" style={{ color: C.ink, ...font }}>{t("comp.round", { n: r.round })}</span>
-              <div className="flex items-center gap-3">
-                <Pill tone={allPlayed ? "green" : "slate"}>{t("comp.playedCount", { n: playedCount, total: r.matches.length })}</Pill>
+          <div key={g.key} className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
+            <button onClick={() => toggle(g.key)} className="w-full flex items-center justify-between gap-3 px-4 py-3" style={{ background: "#F7F8F6" }}>
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="text-sm font-bold uppercase tracking-wide" style={{ color: C.ink, ...font }}>{g.label}</span>
+                {g.sub && <span className="text-[11px] truncate" style={{ color: C.slate, ...mono }}>{g.sub}</span>}
+                {live && <LivePill small />}
+              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <Pill tone={allPlayed ? "green" : "slate"}>{t("comp.playedCount", { n: playedCount, total: g.matches.length })}</Pill>
                 <ChevronDown size={16} color={C.slate} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 150ms" }} />
               </div>
             </button>
             {isOpen && (
               <div className="flex flex-col">
-                {r.matches.map(m => (
-                  <div
-                    key={m.id}
-                    onClick={() => onOpenMatch?.(m.id)}
-                    className="flex items-center gap-2 px-4 py-2.5 cursor-pointer transition-colors hover:bg-black/[0.02]"
-                    style={{ borderTop: `1px solid ${C.line}` }}
-                  >
-                    <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
-                      <TeamLink team={m.homeTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
+                {g.matches.map(m => {
+                  const ready = m.homeTeam && m.awayTeam;
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={ready ? () => onOpenMatch?.(m.id) : undefined}
+                      className={`flex items-center gap-2 px-4 py-2.5 transition-colors ${ready ? "cursor-pointer hover:bg-black/[0.02]" : ""}`}
+                      style={{ borderTop: `1px solid ${C.line}` }}
+                    >
+                      <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
+                        {m.homeTeam
+                          ? <TeamLink team={m.homeTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
+                          : <span className="text-xs font-semibold" style={{ color: C.slate, ...font }}>{t("comp.tbd")}</span>}
+                      </div>
+                      <div className="shrink-0 text-center" style={{ minWidth: 96 }}>
+                        {m.status === "LIVE" ? (
+                          <LivePill />
+                        ) : m.status === "PLAYED" ? (
+                          <span className="text-sm font-bold" style={mono}>
+                            {m.homeGoals} – {m.awayGoals}
+                            {m.penaltyScore && <span className="block text-[9px] font-normal" style={{ color: C.slate }}>pen. {m.penaltyScore}</span>}
+                          </span>
+                        ) : (
+                          <span className="text-[11px]" style={{ color: C.slate, ...mono }}>{fmtDateShort(m.scheduledAt)}</span>
+                        )}
+                      </div>
+                      <div className="flex-1 flex items-center gap-2 min-w-0">
+                        {m.awayTeam
+                          ? <TeamLink team={m.awayTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
+                          : <span className="text-xs font-semibold" style={{ color: C.slate, ...font }}>{t("comp.tbd")}</span>}
+                      </div>
+                      <ArrowUpRight size={14} color={ready ? C.mist : "transparent"} className="shrink-0" />
                     </div>
-                    <div className="shrink-0 text-center" style={{ minWidth: 96 }}>
-                      {m.status === "LIVE" ? (
-                        <LivePill />
-                      ) : m.status === "PLAYED" ? (
-                        <span className="text-sm font-bold" style={mono}>
-                          {m.homeGoals} – {m.awayGoals}
-                          {m.penaltyScore && <span className="block text-[9px] font-normal" style={{ color: C.slate }}>pen. {m.penaltyScore}</span>}
-                        </span>
-                      ) : (
-                        <span className="text-[11px]" style={{ color: C.slate, ...mono }}>{fmtDateShort(m.scheduledAt)}</span>
-                      )}
-                    </div>
-                    <div className="flex-1 flex items-center gap-2 min-w-0">
-                      <TeamLink team={m.awayTeam} size={20} onClick={onOpenClub} nameStyle={{ fontSize: 13 }} />
-                    </div>
-                    <ArrowUpRight size={14} color={C.mist} className="shrink-0" />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -113,22 +166,25 @@ function LeagueRounds({ matches, onOpenMatch, onOpenClub }) {
   );
 }
 
+const dayRange = (ms) => {
+  if (!ms.length) return "";
+  const days = [...new Set(ms.map(m => fmtDateShort(m.scheduledAt)))];
+  return days.length === 1 ? days[0] : `${days[0]} – ${days[days.length - 1]}`;
+};
+
 function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch, onOpenPlayer }) {
   const { t } = useI18n();
   const [tab, setTab] = useState("liga");
-  const [leagues, setLeagues] = useState([]);
   const [selectedId, setSelectedId] = useState("");
-  const [standings, setStandings] = useState(null);
-  const [matches, setMatches] = useState([]);
-  const [cupMatches, setCupMatches] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
-  const [currentSeason, setCurrentSeason] = useState(null);
+  const [leagueView, setLeagueView] = useViewPref("league", "table");
+  const [cupView, setCupView] = useViewPref("cup", "bracket");
 
-  useEffect(() => {
-    api.getCurrentSeason().then(({ season }) => setCurrentSeason(season)).catch(() => {});
-  }, []);
+  // Slim league list + current season: cached for the whole session, so
+  // coming back to Competitions renders instantly.
+  const { data: leagues = [], loading: leaguesLoading } = useCached("leagues:slim", () => api.listLeagues(true).then(r => r.leagues), { ttl: 60000 });
+  const { data: currentSeason = null } = useCached("season:current", () => api.getCurrentSeason().then(r => r.season), { ttl: 60000 });
 
   const tabs = [
     { id: "liga", label: t("comp.tab.liga") },
@@ -144,78 +200,103 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
   // stay out of this dropdown once a new season starts.
   const inCurrentSeason = l => !currentSeason || l.seasonNumber === currentSeason.number;
   const ligaLeagues = leagues.filter(l => l.type === "LIGA" && inCurrentSeason(l));
-  // Season-wide continental competitions live in the same dropdown now.
   const globalComps = leagues
     .filter(l => GLOBAL_COMP_TYPES.includes(l.type) && inCurrentSeason(l))
     .sort((a, b) => GLOBAL_COMP_TYPES.indexOf(a.type) - GLOBAL_COMP_TYPES.indexOf(b.type));
 
+  // Initial pick: an explicitly requested league, then the player's own
+  // team's league, then the most recent season's LIGA.
   useEffect(() => {
-    api.listLeagues().then(({ leagues }) => {
-      setLeagues(leagues);
-      // Prefer an explicitly requested league (opened from a club header's
-      // league link), then the player's own team's league, then the most
-      // recent season's LIGA (never a stale, already-closed one).
-      const wanted = initialLeagueId && leagues.find(l => l.id === initialLeagueId);
-      const own = team?.league?.id && leagues.find(l => l.id === team.league.id && l.type === "LIGA");
-      const mostRecent = [...leagues].filter(l => l.type === "LIGA").sort((a, b) => (b.seasonNumber || 0) - (a.seasonNumber || 0))[0];
-      const first = wanted || own || mostRecent;
-      if (first && !selectedId) setSelectedId(first.id);
-    }).finally(() => setLoading(false));
-  }, []);
+    if (selectedId || !leagues.length) return;
+    const wanted = initialLeagueId && leagues.find(l => l.id === initialLeagueId);
+    const own = team?.league?.id && leagues.find(l => l.id === team.league.id && l.type === "LIGA");
+    const mostRecent = [...leagues].filter(l => l.type === "LIGA").sort((a, b) => (b.seasonNumber || 0) - (a.seasonNumber || 0))[0];
+    const first = wanted || own || mostRecent;
+    if (first) setSelectedId(first.id);
+  }, [leagues]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Re-open on a specific league whenever the caller changes the request
-  // (e.g. navigating from one club header to Competitions again).
+  // Re-open on a specific league whenever the caller changes the request.
   useEffect(() => {
-    if (!initialLeagueId || !leagues.length) return;
-    if (!leagues.some(l => l.id === initialLeagueId)) return;
+    if (!initialLeagueId || !leagues.some(l => l.id === initialLeagueId)) return;
     setSelectedId(initialLeagueId);
     setTab("liga");
-  }, [initialLeagueId, leagues]);
+  }, [initialLeagueId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = leagues.find(l => l.id === selectedId) || null;
   const isGlobalComp = !!selected && GLOBAL_COMP_TYPES.includes(selected.type);
   const activeLeague = selected && selected.type === "LIGA" ? selected : null;
   const leagueId = activeLeague?.id || ""; // LIGA-scoped children read this
 
+  const cupFor = (type) => leagues.find(l => l.type === type && l.parentLeagueId === leagueId);
+  const cupLeague = isGlobalComp ? selected : PER_LEAGUE_CUP_TABS.has(tab) ? cupFor(TAB_CUP_TYPE[tab]) : null;
+
+  const showLeague = tab === "liga" && !isGlobalComp && !!leagueId;
+  const { data: standings = null } = useCached(showLeague ? `standings:${leagueId}` : null, fetchStandings(leagueId), { ttl: LIST_TTL });
+  const { data: matches, loading: matchesLoading } = useCached(showLeague ? `lmatches:${leagueId}` : null, fetchLeagueMatches(leagueId), { ttl: LIST_TTL });
+  const { data: cupMatches = [], loading: cupLoading, reload: reloadCup } = useCached(cupLeague ? `lmatches:${cupLeague.id}` : null, fetchLeagueMatches(cupLeague?.id), { ttl: LIST_TTL });
+
+  // Warm everything one click away while the browser is idle: the other
+  // view of this league, its national cups, and the continental cups.
   useEffect(() => {
-    if (!leagueId || tab !== "liga") return;
-    setStandings(null); // show the skeleton while this league's table loads
-    api.getStandings(leagueId).then(({ standings }) => setStandings(standings)).catch(() => setStandings([]));
-    api.getLeagueMatches(leagueId).then(({ matches }) => setMatches(matches)).catch(() => setMatches([]));
-  }, [leagueId, tab]);
-
-  // A dropdown-selected continental comp shows its own bracket; otherwise the
-  // Cupa Națională / Supercupa Națională tabs show the LIGA's national knockout.
-  const cupLeague = isGlobalComp
-    ? selected
-    : PER_LEAGUE_CUP_TABS.has(tab)
-      ? leagues.find(l => l.type === TAB_CUP_TYPE[tab] && l.parentLeagueId === leagueId)
-      : null;
-
-  const reloadCup = useCallback(() => {
-    if (!cupLeague) { setCupMatches([]); return; }
-    api.getLeagueMatches(cupLeague.id).then(({ matches }) => setCupMatches(matches)).catch(() => setCupMatches([]));
-  }, [cupLeague?.id]);
-
-  useEffect(() => { reloadCup(); }, [reloadCup]);
+    if (!leagueId) return;
+    prefetch(`standings:${leagueId}`, fetchStandings(leagueId), { ttl: LIST_TTL });
+    prefetch(`lmatches:${leagueId}`, fetchLeagueMatches(leagueId), { ttl: LIST_TTL });
+    for (const type of Object.values(TAB_CUP_TYPE)) {
+      const c = cupFor(type);
+      if (c) prefetch(`lmatches:${c.id}`, fetchLeagueMatches(c.id), { ttl: LIST_TTL });
+    }
+    for (const g of globalComps) prefetch(`lmatches:${g.id}`, fetchLeagueMatches(g.id), { ttl: LIST_TTL });
+  }, [leagueId, leagues.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const simulateCupMatch = async (id) => {
     setError(""); setBusyId(id);
     try {
       await api.simulateMatch(id);
+      invalidate("lmatches:");
+      invalidate("standings:");
       reloadCup();
     } catch (e) { setError(e.message); } finally { setBusyId(null); }
   };
 
   const compLabel = l => l.type === "LIGA" ? `${l.name} (${t(`status.${l.status}`)})` : l.name;
-  const dropdownOptions = [...ligaLeagues, ...globalComps];
+  // Continental competitions first, visually set apart; then the championships.
+  const dropdownOptions = [...globalComps, ...ligaLeagues];
+  const byId = Object.fromEntries(dropdownOptions.map(l => [l.id, l]));
   const labels = Object.fromEntries(dropdownOptions.map(l => [l.id, compLabel(l)]));
+  const renderCompOption = (id) => {
+    const l = byId[id];
+    if (!l) return labels[id] ?? id;
+    const trophy = GLOBAL_COMP_STYLE[l.type] && TROPHY_META[l.type]?.image;
+    return (
+      <span className="inline-flex items-center gap-2">
+        {trophy
+          ? <img src={trophy} alt="" className="h-5 w-auto object-contain" style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.4))" }} />
+          : <LeagueFlag flag={l.flag} size={16} />}
+        <span>{compLabel(l)}</span>
+      </span>
+    );
+  };
+  const globalStyle = (id) => {
+    const s = GLOBAL_COMP_STYLE[byId[id]?.type];
+    return s ? { background: s.bg, color: s.ink, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.12)" } : null;
+  };
+  const lastGlobal = globalComps.length ? [globalComps[globalComps.length - 1].id] : [];
 
   const cupRounds = BRACKET_ROUND_ORDER
     .map(name => ({ name, matches: cupMatches.filter(m => m.bracketRound === name) }))
     .filter(r => r.matches.length > 0);
+  const cupGroups = cupRounds.map(r => ({ key: r.name, label: t(`bracket.${r.name}`), sub: dayRange(r.matches), matches: r.matches }));
+  const leagueGroups = useMemo(() => {
+    const byRound = new Map();
+    for (const m of matches || []) {
+      if (!byRound.has(m.round)) byRound.set(m.round, []);
+      byRound.get(m.round).push(m);
+    }
+    return [...byRound.entries()].sort((a, b) => a[0] - b[0])
+      .map(([round, ms]) => ({ key: String(round), label: t("comp.round", { n: round }), sub: dayRange(ms), matches: ms }));
+  }, [matches, t]);
 
-  if (loading) return <Loader />;
+  if (leaguesLoading) return <Loader />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -225,7 +306,8 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
         eyebrow={currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : t("nav.competitions")}
         title={t("nav.competitions")}
         right={dropdownOptions.length > 0
-          ? <Dropdown value={selectedId} options={dropdownOptions.map(l => l.id)} onChange={setSelectedId} labels={labels} />
+          ? <Dropdown value={selectedId} options={dropdownOptions.map(l => l.id)} onChange={setSelectedId} labels={labels}
+              renderOption={renderCompOption} optionStyle={globalStyle} buttonStyle={globalStyle} dividerAfter={lastGlobal} />
           : null}
       />
 
@@ -234,16 +316,23 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
       <TabSwap k={isGlobalComp ? `g:${selectedId}` : tab} className="flex flex-col gap-6">
       {ligaLeagues.length === 0 && !isGlobalComp && <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.noChampionship")}</p></Card>}
 
-      {tab === "liga" && activeLeague && (
-        <div className="flex flex-col gap-6">
+      {tab === "liga" && !isGlobalComp && activeLeague && (
+        <div className="flex flex-col gap-4">
           {activeLeague.status === "DRAFT" && (
             <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("comp.draftBefore")} <b>{t("status.DRAFT")}</b> {t("comp.draftAfter")}</p></Card>
           )}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
+              <LeagueFlag flag={activeLeague.flag} size={18} /> {activeLeague.name}
+            </h3>
+            <ViewSwitch value={leagueView} onChange={setLeagueView}
+              options={[{ id: "table", label: t("comp.view.table") }, { id: "matches", label: t("comp.view.matches") }]} />
+          </div>
+
+          {leagueView === "table" ? (
           <Card style={{ padding: 0 }}>
             <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-2" style={{ borderBottom: `1px solid ${C.line}` }}>
-              <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
-                <LeagueFlag flag={activeLeague.flag} size={18} /> {activeLeague.name} · {t("comp.standings")}
-              </h3>
+              <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("comp.standings")}</h3>
               <div className="flex items-center gap-3">
                 <span className="hidden sm:flex items-center gap-3">
                   <Pill tone="green">{t("comp.qualChampions", { n: activeLeague.qualifyChampionsSlots })}</Pill>
@@ -314,8 +403,9 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
             </table>
             </div>
           </Card>
-
-          <LeagueRounds matches={matches} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
+          ) : (
+            <RoundGroups groups={leagueGroups} loading={matchesLoading} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
+          )}
         </div>
       )}
 
@@ -336,20 +426,37 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
                 <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
                   <LeagueFlag flag={cupLeague.flag} size={18} /> {cupLeague.name}
                 </h3>
-                <PrizeInfoHover
-                  title={t("comp.prizesFor", { name: cupLeague.name })}
-                  rows={cupLeague.type === "CUPA_INTERNA" ? [
-                    [t("comp.pz.cupWinner"), t("comp.pz.cupWinnerV")],
-                    [t("comp.pz.cupFinalist"), t("comp.pz.cupFinalistV")],
-                    [t("comp.pz.cupSemi"), t("comp.pz.cupSemiV")],
-                    [t("comp.pz.cupQuarter"), t("comp.pz.cupQuarterV")],
-                  ] : (cupLeague.type === "SUPERCUPA_NATIONALA" || cupLeague.type === "SUPERCUPA_INTERNATIONALA") ? [
-                    [t("comp.pz.supercupWinner"), t("comp.pz.supercupWinnerV")],
-                  ] : [
-                    [t("comp.pz.qualify"), cupLeague.type === "CUPA_CAMPIONILOR" ? t("comp.pz.qualifyCLV") : t("comp.pz.qualifyICV")],
-                  ]}
-                />
+                <div className="flex items-center gap-3">
+                  <ViewSwitch value={cupView} onChange={setCupView}
+                    options={[{ id: "bracket", label: t("comp.view.bracket") }, { id: "matches", label: t("comp.view.matches") }]} />
+                  <PrizeInfoHover
+                    title={t("comp.prizesFor", { name: cupLeague.name })}
+                    rows={cupLeague.type === "CUPA_INTERNA" ? [
+                      [t("comp.pz.cupWinner"), t("comp.pz.cupWinnerV")],
+                      [t("comp.pz.cupFinalist"), t("comp.pz.cupFinalistV")],
+                      [t("comp.pz.cupSemi"), t("comp.pz.cupSemiV")],
+                      [t("comp.pz.cupQuarter"), t("comp.pz.cupQuarterV")],
+                    ] : (cupLeague.type === "SUPERCUPA_NATIONALA" || cupLeague.type === "SUPERCUPA_INTERNATIONALA") ? [
+                      [t("comp.pz.supercupWinner"), t("comp.pz.supercupWinnerV")],
+                    ] : [
+                      [t("comp.pz.qualify"), cupLeague.type === "CUPA_CAMPIONILOR" ? t("comp.pz.qualifyCLV") : t("comp.pz.qualifyICV")],
+                    ]}
+                  />
+                </div>
               </div>
+            {cupView === "matches" ? (
+              <RoundGroups groups={cupGroups} loading={cupLoading} onOpenMatch={onOpenMatch} onOpenClub={onOpenClub} />
+            ) : cupLoading ? (
+              <div className="flex gap-6 overflow-hidden" aria-hidden="true">
+                {[0, 1, 2].map(i => (
+                  <div key={i} className="flex flex-col gap-4" style={{ width: 240 }}>
+                    <Skeleton w={80} h={12} />
+                    <Skeleton w={240} h={74} rounded={12} />
+                    <Skeleton w={240} h={74} rounded={12} />
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="overflow-x-auto pb-2">
               <div className="flex gap-6" style={{ minWidth: cupRounds.length * 260 }}>
                 {cupRounds.map(round => (
@@ -411,6 +518,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
                 ))}
               </div>
             </div>
+            )}
             </div>
           )}
         </div>
@@ -460,13 +568,8 @@ function InfluencePrizeBar({ prizes, unit }) {
 
 function LeagueInfluenceBoard({ leagueId, onOpenClub }) {
   const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setData(null); setError("");
-    api.getLeagueInfluenceBoard(leagueId).then(setData).catch(e => setError(e.message));
-  }, [leagueId]);
+  const { data = null, error: err } = useCached(`board:players:${leagueId}`, () => api.getLeagueInfluenceBoard(leagueId), { ttl: 20000 });
+  const error = err?.message || "";
 
   if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
   if (!data) return <Loader />;
@@ -526,13 +629,8 @@ function LeagueInfluenceBoard({ leagueId, onOpenClub }) {
 
 function LeagueTopScorers({ leagueId, onOpenClub, onOpenPlayer }) {
   const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setData(null); setError("");
-    api.getLeagueTopScorers(leagueId).then(setData).catch(e => setError(e.message));
-  }, [leagueId]);
+  const { data = null, error: err } = useCached(`board:scorers:${leagueId}`, () => api.getLeagueTopScorers(leagueId), { ttl: 20000 });
+  const error = err?.message || "";
 
   if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
   if (!data) return <Loader />;
@@ -596,12 +694,8 @@ function LeagueTopScorers({ leagueId, onOpenClub, onOpenPlayer }) {
 
 function GlobalTeamInfluenceBoard({ onOpenClub }) {
   const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api.getTeamInfluenceBoard().then(setData).catch(e => setError(e.message));
-  }, []);
+  const { data = null, error: err } = useCached("board:teams", () => api.getTeamInfluenceBoard(), { ttl: 20000 });
+  const error = err?.message || "";
 
   if (error) return <Card><p className="text-sm" style={{ color: C.red, ...font }}>{error}</p></Card>;
   if (!data) return <Loader />;

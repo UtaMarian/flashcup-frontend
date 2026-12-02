@@ -128,7 +128,7 @@ export const api = {
   deleteAnnouncement: (id) => request(`/announcements/${id}`, { method: "DELETE" }),
 
   // leagues
-  listLeagues: () => request("/leagues", { auth: false }),
+  listLeagues: (slim = false) => request(`/leagues${slim ? "?slim=1" : ""}`, { auth: false }),
   createLeague: (payload) => request("/leagues", { method: "POST", body: payload }),
   updateLeagueSettings: (id, payload) => request(`/leagues/${id}/settings`, { method: "PATCH", body: payload }),
   setLeagueFlag: (id, flag) => request(`/leagues/${id}/flag`, { method: "PATCH", body: { flag } }),
