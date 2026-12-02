@@ -207,7 +207,7 @@ export default function AdminCalendar() {
                   return (
                     <button key={ev.id}
                       onClick={(e) => { e.stopPropagation(); setForm(null); setSelected(ev); }}
-                      className="text-[9px] font-bold truncate px-1 py-0.5 rounded text-left"
+                      className="text-[9px] font-bold truncate px-1 py-0.5 rounded-sm text-left"
                       title={`${meta.label} · ${new Date(ev.startsAt).toLocaleString("ro-RO")} → ${new Date(ev.endsAt).toLocaleString("ro-RO")}`}
                       style={{ background: meta.tint, color: meta.accent, opacity: ev.status === "ENDED" ? 0.55 : 1, borderLeft: startsHere ? `3px solid ${meta.accent}` : "none", ...font }}>
                       {startsHere ? meta.label : "↳"}
@@ -228,7 +228,7 @@ export default function AdminCalendar() {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-sm font-bold" style={{ color: C.ink, ...font }}>{eventMeta(selected.type).label}</span>
-                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: STATUS_STYLE[selected.status]?.bg, color: STATUS_STYLE[selected.status]?.color, ...font }}>{STATUS_STYLE[selected.status]?.label || selected.status}</span>
+                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm" style={{ background: STATUS_STYLE[selected.status]?.bg, color: STATUS_STYLE[selected.status]?.color, ...font }}>{STATUS_STYLE[selected.status]?.label || selected.status}</span>
               </div>
               <div className="text-xs" style={{ color: C.slate, ...mono }}>{new Date(selected.startsAt).toLocaleString("ro-RO")} → {new Date(selected.endsAt).toLocaleString("ro-RO")}</div>
             </div>
@@ -259,8 +259,8 @@ export default function AdminCalendar() {
                   <div className="text-sm font-semibold truncate" style={{ color: C.ink, ...font }}>{meta.label}</div>
                   <div className="text-[11px]" style={{ color: C.slate, ...mono }}>{new Date(ev.startsAt).toLocaleString("ro-RO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} → {new Date(ev.endsAt).toLocaleString("ro-RO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
                 </div>
-                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: st?.bg, color: st?.color, ...font }}>{st?.label}</span>
-                <button onClick={() => cancel(ev)} className="p-1.5 rounded" style={{ color: C.red }} aria-label="Anulează"><Trash2 size={13} /></button>
+                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm" style={{ background: st?.bg, color: st?.color, ...font }}>{st?.label}</span>
+                <button onClick={() => cancel(ev)} className="p-1.5 rounded-sm" style={{ color: C.red }} aria-label="Anulează"><Trash2 size={13} /></button>
               </div>
             );
           })}

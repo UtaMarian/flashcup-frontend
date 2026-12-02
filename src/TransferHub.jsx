@@ -37,7 +37,7 @@ function VerdictTag({ verdict }) {
   if (!verdict) return null;
   const s = VERDICT_STYLE[verdict];
   return (
-    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide" title={t("th.verdictHint")} style={{ background: s.bg, color: s.fg, ...font }}>
+    <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wide" title={t("th.verdictHint")} style={{ background: s.bg, color: s.fg, ...font }}>
       {t(`th.verdict.${verdict}`)}
     </span>
   );
@@ -60,7 +60,7 @@ function StarButton({ on, onClick, disabled }) {
   const { t } = useI18n();
   return (
     <button onClick={onClick} disabled={disabled} title={on ? t("th.unwatch") : t("th.watch")} aria-pressed={on}
-      className="p-1.5 -m-1.5 rounded-md hover:bg-black/[0.04] disabled:opacity-40">
+      className="p-1.5 -m-1.5 rounded-md hover:bg-black/4 disabled:opacity-40">
       <Star size={17} color={on ? C.amberDeep : C.slate} fill={on ? C.amber : "none"} />
     </button>
   );
@@ -145,14 +145,14 @@ function SearchBox({ value, onChange, placeholder }) {
     <div className="flex items-center gap-2 px-3 py-2 rounded-lg flex-1 min-w-[180px] max-w-sm" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
       <Search size={14} color={C.slate} />
       <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        className="bg-transparent outline-none text-sm w-full" style={{ color: C.ink, ...font }} />
+        className="bg-transparent outline-hidden text-sm w-full" style={{ color: C.ink, ...font }} />
     </div>
   );
 }
 
 function Select({ value, onChange, children }) {
   return (
-    <select value={value} onChange={e => onChange(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={{ background: C.paper, border: `1px solid ${C.line}`, ...font }}>
+    <select value={value} onChange={e => onChange(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-hidden" style={{ background: C.paper, border: `1px solid ${C.line}`, ...font }}>
       {children}
     </select>
   );
@@ -398,7 +398,7 @@ export default function TransferHub({ onChanged, onOpenPlayer, onOpenClub }) {
                     <div className="flex items-center gap-2 min-w-0">
                       <input type="number" min="1" value={raw} placeholder={String(p.marketValue)}
                         onChange={e => setPrices(s => ({ ...s, [p.id]: e.target.value }))}
-                        className="w-24 px-2 py-1.5 rounded-md text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...mono }} />
+                        className="w-24 px-2 py-1.5 rounded-md text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...mono }} />
                       {previewVerdict ? <VerdictTag verdict={previewVerdict} /> : <span className="text-[11px] truncate" style={{ color: C.slate, ...font }}>{t("th.priceHint", { value: fmtCompact(p.marketValue) })}</span>}
                     </div>
                     <ActionButton disabled={busy === `list:${p.id}`}

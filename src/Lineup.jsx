@@ -55,7 +55,7 @@ function ScoutingPanel({ scouting, own }) {
             <div className="flex flex-col gap-1.5">
               {scouting.recent.map(r => (
                 <div key={r.matchId} className="flex items-center gap-2 flex-wrap text-xs" style={{ color: C.ink, ...font }}>
-                  <span className="w-9 shrink-0 text-center rounded font-bold" style={{ background: C.ink, color: C.chalk, padding: "1px 0", ...mono }}>
+                  <span className="w-9 shrink-0 text-center rounded-sm font-bold" style={{ background: C.ink, color: C.chalk, padding: "1px 0", ...mono }}>
                     {r.goalsFor}-{r.goalsAgainst}
                   </span>
                   <span className="truncate" style={{ color: C.slate, maxWidth: 130 }}>vs {r.against?.name || "?"}</span>
@@ -325,7 +325,7 @@ function SlotTile({ slotIndex, position, player, energy = null, teamColor, teamC
             </span>
             <span className="text-[9px]" style={{ color: C.amber, ...mono }}>{t("stad.lvlAbbr", { n: player.level })}</span>
             {energy != null && energy < FULL_FITNESS_ENERGY && (
-              <span className="text-[9px] font-bold px-1 rounded" style={{ background: "rgba(11,20,32,0.75)", color: C.amber, ...mono }} title={t("scout.lowEnergy", { n: energy })}>⚡{energy}</span>
+              <span className="text-[9px] font-bold px-1 rounded-sm" style={{ background: "rgba(11,20,32,0.75)", color: C.amber, ...mono }} title={t("scout.lowEnergy", { n: energy })}>⚡{energy}</span>
             )}
           </>
         ) : (
@@ -352,7 +352,7 @@ function SlotTile({ slotIndex, position, player, energy = null, teamColor, teamC
               <button
                 key={p.id}
                 onClick={() => onAssign(p.id)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-black/[0.03]"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-black/3"
               >
                 <span className="text-xs font-semibold truncate" style={{ color: C.ink, ...font }}>{p.firstName} {p.lastName}</span>
                 <span className="flex items-center gap-1 shrink-0">

@@ -104,7 +104,7 @@ export default function TimingDrill({ drill, value, label, onResult, onCancel })
             style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
             onPointerDown={stop}
           >
-            <div className="absolute inset-y-0 rounded" style={{ left: pct(round.center - round.goodHalf), width: pct(round.goodHalf * 2), background: `${accent}55` }} />
+            <div className="absolute inset-y-0 rounded-sm" style={{ left: pct(round.center - round.goodHalf), width: pct(round.goodHalf * 2), background: `${accent}55` }} />
             <div className="absolute inset-y-0" style={{ left: pct(round.center - PERFECT_HALF), width: pct(PERFECT_HALF * 2), background: C.amber, boxShadow: `0 0 14px ${C.amber}` }} />
             <div
               ref={markerRef}

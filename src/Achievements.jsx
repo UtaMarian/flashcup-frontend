@@ -148,7 +148,7 @@ function BadgeTile({ a, index, canClaim, busy, onClaim }) {
   return (
     <div
       ref={ref}
-      className="relative flex flex-col items-center gap-2 rounded-xl px-1.5 pt-3 pb-2 text-center outline-none"
+      className="relative flex flex-col items-center gap-2 rounded-xl px-1.5 pt-3 pb-2 text-center outline-hidden"
       style={{ background: claimable ? "#FFF7E3" : "transparent", boxShadow: claimable ? `inset 0 0 0 1.5px ${C.amber}` : "none" }}
       tabIndex={0}
       onMouseEnter={() => setOpen(true)}
@@ -186,7 +186,7 @@ function BadgeTile({ a, index, canClaim, busy, onClaim }) {
         >
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="text-sm font-bold" style={font}>{label}</span>
-            <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded" style={{ background: "rgba(255,255,255,0.12)", ...font }}>{t(`ach.tier.${a.tier}`)}</span>
+            <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-sm" style={{ background: "rgba(255,255,255,0.12)", ...font }}>{t(`ach.tier.${a.tier}`)}</span>
           </div>
           <p className="text-xs leading-snug mb-2" style={{ color: "rgba(245,247,242,0.78)", ...font }}>{t(`ach.desc.${fam.name}`, { n: a.min })}</p>
           {got ? (

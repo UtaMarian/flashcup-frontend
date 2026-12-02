@@ -95,7 +95,7 @@ function EventFeed({ events, match, t }) {
                 <span className="font-bold" style={{ color: home ? HOME_BLUE : AWAY_RED }}>{home ? match.homeTeam?.name : match.awayTeam?.name}</span>
                 {" · "}
                 <span className={goal ? "font-bold" : ""}>{t(`live.ev.${e.type}`)}{who && ` — ${who}`}</span>
-                {e.detail === "CROWD" && <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded" style={{ background: "#FCEED2", color: C.amberDeep }}>📣 {t("live.crowdGoalTag")}</span>}
+                {e.detail === "CROWD" && <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm" style={{ background: "#FCEED2", color: C.amberDeep }}>📣 {t("live.crowdGoalTag")}</span>}
                 {e.detail === "PENALTY" && goal && <span className="ml-1.5 text-[10px]" style={{ color: C.slate }}>({t("live.penalty")})</span>}
                 {goal && e.assistBy && <div className="text-[11px]" style={{ color: C.slate }}>{t("live.assist", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })}</div>}
               </div>
@@ -211,7 +211,7 @@ function LiveChat({ match, chat, side, open, onSend, t }) {
             onKeyDown={e => { if (e.key === "Enter") send(); }}
             maxLength={200}
             placeholder={t("live.chatPlaceholder")}
-            className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm outline-none"
+            className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm outline-hidden"
             style={{ border: `1px solid ${C.line}`, background: C.paper, color: C.ink, ...font }}
           />
           <button onClick={send} disabled={!text.trim()} className="p-2.5 rounded-lg" style={{ background: side === "AWAY" ? AWAY_RED : HOME_BLUE, color: "#fff" }} aria-label={t("live.send")}>

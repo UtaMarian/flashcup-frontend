@@ -331,7 +331,7 @@ function RatingsColumn({ team, color, entries, motmId }) {
       <div className="flex flex-col gap-1">
         {entries.map((e, i) => (
           <div key={e.player.id} className="fl-anim-pop flex items-center gap-1.5 text-xs" style={{ animationDelay: `${0.5 + i * 0.04}s`, color: C.chalk, ...font }}>
-            <span className="shrink-0 text-center rounded font-bold tabular-nums" style={{ width: 30, padding: "1px 0", background: ratingColor(e.rating), color: "#fff", ...mono }}>
+            <span className="shrink-0 text-center rounded-sm font-bold tabular-nums" style={{ width: 30, padding: "1px 0", background: ratingColor(e.rating), color: "#fff", ...mono }}>
               {e.rating.toFixed(1)}
             </span>
             <PositionBadge pos={e.player.position} size="xs" />

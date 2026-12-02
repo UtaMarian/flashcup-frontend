@@ -207,8 +207,8 @@ function FeatureBars({ features }) {
         <div key={f.feature} className="grid grid-cols-[150px_1fr_auto] items-center gap-3 relative"
           onMouseEnter={() => setHover(f.feature)} onMouseLeave={() => setHover(null)}>
           <span className="text-xs truncate" style={{ color: C.ink, ...font }}>{FEATURE_LABEL[f.feature] || f.feature}</span>
-          <div className="h-3 rounded" style={{ background: "#F3F4F1" }}>
-            <div className="h-full rounded" style={{ width: `${(f.total / max) * 100}%`, background: VIZ.series1, opacity: hover && hover !== f.feature ? 0.5 : 1 }} />
+          <div className="h-3 rounded-sm" style={{ background: "#F3F4F1" }}>
+            <div className="h-full rounded-sm" style={{ width: `${(f.total / max) * 100}%`, background: VIZ.series1, opacity: hover && hover !== f.feature ? 0.5 : 1 }} />
           </div>
           <span className="text-xs font-bold w-12 text-right" style={{ color: C.ink, ...mono }}>{fmtCompact(f.total)}</span>
           {hover === f.feature && (
@@ -286,8 +286,8 @@ function OfferFunnel({ offers }) {
       {rows.map(r => (
         <div key={r.s} className="grid grid-cols-[150px_1fr_auto] items-center gap-3">
           <span className="text-xs truncate" style={{ color: C.ink, ...font }}>{OFFER_STATUS_LABEL[r.s]}</span>
-          <div className="h-3 rounded" style={{ background: "#F3F4F1" }}>
-            <div className="h-full rounded" style={{ width: `${(r.n / total) * 100}%`, background: VIZ.series1 }} />
+          <div className="h-3 rounded-sm" style={{ background: "#F3F4F1" }}>
+            <div className="h-full rounded-sm" style={{ width: `${(r.n / total) * 100}%`, background: VIZ.series1 }} />
           </div>
           <span className="text-xs font-bold w-20 text-right" style={{ color: C.ink, ...mono }}>{r.n} · {Math.round((r.n / total) * 100)}%</span>
         </div>
@@ -301,7 +301,7 @@ function AuthorityDistribution({ authority }) {
   const total = Math.max(1, authority.managed);
   return (
     <div>
-      <div className="flex h-4 rounded overflow-hidden gap-[2px]" role="img" aria-label="Distribuția autorității managerilor">
+      <div className="flex h-4 rounded-sm overflow-hidden gap-[2px]" role="img" aria-label="Distribuția autorității managerilor">
         {TIER_META.filter(m => authority.tiers[m.id] > 0).map(m => (
           <div key={m.id} title={`${m.label}: ${authority.tiers[m.id]}`} style={{ width: `${(authority.tiers[m.id] / total) * 100}%`, background: m.color }} />
         ))}

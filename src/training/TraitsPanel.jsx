@@ -95,7 +95,7 @@ export default function TraitsPanel({ user, level, onUserUpdated }) {
           return (
             <div key={tier} className="rounded-xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="mb-3 flex items-center gap-2">
-                <span className="rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest" style={{ background: unlocked ? C.amber : "rgba(255,255,255,0.08)", color: unlocked ? C.ink : C.mist, ...mono }}>
+                <span className="rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest" style={{ background: unlocked ? C.amber : "rgba(255,255,255,0.08)", color: unlocked ? C.ink : C.mist, ...mono }}>
                   {t("trait.level", { n: tier })}
                 </span>
                 {!unlocked && (

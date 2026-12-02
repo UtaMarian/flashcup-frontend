@@ -148,7 +148,7 @@ export default function AdminFixtures() {
                   const mt = meta(type);
                   return (
                     <span key={type} title={`${mt.label}: ${n} ${n === 1 ? "meci" : "meciuri"}`}
-                      className="text-[9px] font-bold truncate px-1 py-0.5 rounded"
+                      className="text-[9px] font-bold truncate px-1 py-0.5 rounded-sm"
                       style={{ background: mt.tint, color: mt.accent, borderLeft: `3px solid ${mt.accent}`, ...font }}>
                       {mt.label}{n > 1 ? ` ×${n}` : ""}
                     </span>
@@ -195,7 +195,7 @@ export default function AdminFixtures() {
                       </span>
                       <span className="flex items-center gap-2 justify-end">
                         <span className="text-[10px] hidden sm:inline" style={{ color: C.mist }}>{roundText(m)}</span>
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded"
+                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm"
                           style={{ background: m.status === "LIVE" ? "#F6E1DF" : m.status === "PLAYED" ? "#EEF0ED" : "#E4F1E9", color: m.status === "LIVE" ? C.red : m.status === "PLAYED" ? C.slate : C.turf }}>
                           {STATUS_LABEL[m.status] || m.status}
                         </span>

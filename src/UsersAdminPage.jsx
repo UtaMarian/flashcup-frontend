@@ -99,7 +99,7 @@ function UsersAdmin() {
 
   const statusTone = (s) => s === "ACTIVE" ? "green" : s === "SUSPENDED" ? "amber" : "red";
 
-  const selectCls = "px-3 py-2 rounded-lg text-sm outline-none";
+  const selectCls = "px-3 py-2 rounded-lg text-sm outline-hidden";
   const selectStyle = { background: C.paper, border: `1px solid ${C.line}`, ...font };
 
   return (
@@ -114,7 +114,7 @@ function UsersAdmin() {
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder={t("ua.searchNameEmail")}
-            className="bg-transparent outline-none text-sm w-52"
+            className="bg-transparent outline-hidden text-sm w-52"
             style={{ color: C.ink, ...font }}
           />
         </div>
@@ -168,7 +168,7 @@ function UsersAdmin() {
                     <select
                       value={teamPick[u.id] ?? (u.team?.id || "")}
                       onChange={e => setTeamPick(p => ({ ...p, [u.id]: e.target.value }))}
-                      className="px-2.5 py-1.5 rounded-lg text-xs outline-none"
+                      className="px-2.5 py-1.5 rounded-lg text-xs outline-hidden"
                       style={{ border: `1px solid ${C.line}`, ...font }}
                     >
                       <option value="">{t("ua.freeAgent")}</option>
@@ -181,7 +181,7 @@ function UsersAdmin() {
                   <select
                     value={u.role}
                     onChange={e => setRole(u.id, e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold outline-none"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold outline-hidden"
                     style={{ border: `1px solid ${C.line}`, ...font }}
                   >
                     {["PLAYER", "MANAGER", "ADMIN"].map(r => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
@@ -195,12 +195,12 @@ function UsersAdmin() {
                     <input
                       type="number" placeholder="cash" value={grantForm[u.id]?.cash || ""}
                       onChange={e => setGrantForm(f => ({ ...f, [u.id]: { ...f[u.id], cash: e.target.value } }))}
-                      className="w-16 px-1.5 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...mono }}
+                      className="w-16 px-1.5 py-1 rounded-sm text-xs outline-hidden" style={{ border: `1px solid ${C.line}`, ...mono }}
                     />
                     <input
                       type="number" placeholder="tok" value={grantForm[u.id]?.tokens || ""}
                       onChange={e => setGrantForm(f => ({ ...f, [u.id]: { ...f[u.id], tokens: e.target.value } }))}
-                      className="w-12 px-1.5 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...mono }}
+                      className="w-12 px-1.5 py-1 rounded-sm text-xs outline-hidden" style={{ border: `1px solid ${C.line}`, ...mono }}
                     />
                     <button onClick={() => grantEconomy(u)} title={t("ua.add")} style={{ color: C.turf }}><Plus size={15} /></button>
                   </div>

@@ -162,7 +162,7 @@ function Dot({ x, y, color, active, label, isKeeper }) {
       />
       {active && label && (
         <div
-          className="absolute left-1/2 whitespace-nowrap px-1.5 py-0.5 rounded font-bold"
+          className="absolute left-1/2 whitespace-nowrap px-1.5 py-0.5 rounded-sm font-bold"
           style={{
             bottom: "calc(100% + 3px)", transform: "translateX(-50%)",
             fontSize: "clamp(8px, 1.9cqw, 11px)", lineHeight: 1.1,

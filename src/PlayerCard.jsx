@@ -70,10 +70,10 @@ export function ShirtBack({ primary = C.turf, secondary = "#FFFFFF", name, numbe
 
 function RatingChip({ value, title }) {
   if (value == null) {
-    return <span className="w-9 h-6 rounded flex items-center justify-center text-[11px]" style={{ background: "rgba(0,0,0,0.12)", color: "rgba(255,255,255,0.7)", ...mono }}>–</span>;
+    return <span className="w-9 h-6 rounded-sm flex items-center justify-center text-[11px]" style={{ background: "rgba(0,0,0,0.12)", color: "rgba(255,255,255,0.7)", ...mono }}>–</span>;
   }
   return (
-    <span title={title} className="w-9 h-6 rounded flex items-center justify-center text-[11px] font-bold tabular-nums"
+    <span title={title} className="w-9 h-6 rounded-sm flex items-center justify-center text-[11px] font-bold tabular-nums"
       style={{ background: ratingColor(value), color: "#fff", ...mono }}>{value.toFixed(1)}</span>
   );
 }
@@ -108,7 +108,7 @@ export function PlayerCardView({ card, width = 260 }) {
 
         <div className="text-center mt-1">
           <div className="text-base font-extrabold uppercase leading-tight" style={{ color: f.ink, ...font }}>{card.firstName} {card.lastName}</div>
-          <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest" style={{ background: f.plate, color: f.ink, ...font }}>
+          <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest" style={{ background: f.plate, color: f.ink, ...font }}>
             {t(`card.frame.${card.frame}`)}
           </div>
         </div>
@@ -202,7 +202,7 @@ export function MyCardEditor({ onSaved }) {
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("card.number")}</label>
             <input type="number" min="1" max="99" value={num} onChange={e => setNum(e.target.value.slice(0, 2))} disabled={!card.team}
-              className="w-28 px-3.5 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${numTaken || !numValid ? C.red : C.line}`, ...mono }} />
+              className="w-28 px-3.5 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${numTaken || !numValid ? C.red : C.line}`, ...mono }} />
             {!card.team && <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("card.noTeam")}</p>}
             {!numValid && <p className="text-xs mt-1" style={{ color: C.red, ...font }}>{t("card.numberRange")}</p>}
             {numTaken && <p className="text-xs mt-1" style={{ color: C.red, ...font }}>{t("card.numberTaken")}</p>}
@@ -210,7 +210,7 @@ export function MyCardEditor({ onSaved }) {
               <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                 <span className="text-xs" style={{ color: C.slate, ...font }}>{t("card.free")}</span>
                 {freeNear.map(x => (
-                  <button key={x} onClick={() => setNum(String(x))} className="px-2 py-0.5 rounded text-xs font-bold" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>{x}</button>
+                  <button key={x} onClick={() => setNum(String(x))} className="px-2 py-0.5 rounded-sm text-xs font-bold" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>{x}</button>
                 ))}
               </div>
             )}
@@ -218,7 +218,7 @@ export function MyCardEditor({ onSaved }) {
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("card.shirtName")}</label>
             <input value={name} maxLength={12} onChange={e => setName(e.target.value)} placeholder={(card.lastName || "").toUpperCase()}
-              className="w-full max-w-xs px-3.5 py-2.5 rounded-lg text-sm outline-none uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
+              className="w-full max-w-xs px-3.5 py-2.5 rounded-lg text-sm outline-hidden uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
             <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("card.shirtNameHint")}</p>
           </div>
           {msg.text && (msg.type === "ok" ? <SuccessNote>{msg.text}</SuccessNote> : <ErrorNote>{msg.text}</ErrorNote>)}

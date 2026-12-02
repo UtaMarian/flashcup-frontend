@@ -42,11 +42,11 @@ function ChoreographyCard({ choreography, fresh }) {
         <div className="flex items-center gap-2">
           <span className="text-xs" style={{ color: C.slate, ...font }}>{t("comp.lvlAbbr", { n: choreography.author.level })} · {fmtCompact(choreography.cost)} cash</span>
           {pending ? (
-            <span className="text-xs font-bold px-2 py-0.5 rounded inline-flex items-center gap-1" style={{ background: "#FCEED2", color: C.amberDeep, ...font }}>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-sm inline-flex items-center gap-1" style={{ background: "#FCEED2", color: C.amberDeep, ...font }}>
               <Loader2 size={11} className="animate-spin" /> {t("choreo.sending")}
             </span>
           ) : (
-            <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(choreography.influence)} {t("vs.influence").toLowerCase()}</span>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-sm" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(choreography.influence)} {t("vs.influence").toLowerCase()}</span>
           )}
         </div>
       </div>
@@ -80,7 +80,7 @@ const gridCost = (g) => g.flat().reduce((sum, cell) => sum + (cell ? CELL_COST[c
 function RowTool({ title, onClick, disabled, children }) {
   return (
     <button onClick={onClick} disabled={disabled} title={title} aria-label={title}
-      className="w-6 h-6 rounded flex items-center justify-center shrink-0 disabled:opacity-30 hover:bg-black/[0.08]"
+      className="w-6 h-6 rounded-sm flex items-center justify-center shrink-0 disabled:opacity-30 hover:bg-black/8"
       style={{ background: "#EDEEEB", color: C.ink }}>
       {children}
     </button>
@@ -194,9 +194,9 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
       <div className="flex flex-wrap items-center gap-4 mb-4">
         <div className="flex items-center gap-2">
           <span className="text-xs" style={{ color: C.slate, ...font }}>{t("choreo.rows")}</span>
-          <button onClick={() => setRowCount(rows - 1)} className="w-7 h-7 rounded flex items-center justify-center" style={{ background: "#EDEEEB" }}><Minus size={13} /></button>
+          <button onClick={() => setRowCount(rows - 1)} className="w-7 h-7 rounded-sm flex items-center justify-center" style={{ background: "#EDEEEB" }}><Minus size={13} /></button>
           <span className="w-5 text-center font-bold text-sm" style={mono}>{rows}</span>
-          <button onClick={() => setRowCount(rows + 1)} className="w-7 h-7 rounded flex items-center justify-center" style={{ background: "#EDEEEB" }}><PlusIcon size={13} /></button>
+          <button onClick={() => setRowCount(rows + 1)} className="w-7 h-7 rounded-sm flex items-center justify-center" style={{ background: "#EDEEEB" }}><PlusIcon size={13} /></button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -211,19 +211,19 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
 
         <div className="flex items-center gap-1.5">
           <input value={charInput} maxLength={1} onChange={e => setCharInput(e.target.value.slice(-1))}
-            className="w-9 px-2 py-1.5 rounded text-sm text-center outline-none" style={{ border: `1px solid ${C.line}`, ...mono }} />
+            className="w-9 px-2 py-1.5 rounded-sm text-sm text-center outline-hidden" style={{ border: `1px solid ${C.line}`, ...mono }} />
           <button onClick={() => setTool({ type: "letter", value: charInput || "A" })}
-            className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: tool?.type === "letter" ? C.ink : "#EDEEEB", color: tool?.type === "letter" ? "#fff" : C.ink }}>
+            className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: tool?.type === "letter" ? C.ink : "#EDEEEB", color: tool?.type === "letter" ? "#fff" : C.ink }}>
             <Type size={12} /> {t("choreo.letter")}
           </button>
           <button onClick={() => setTool({ type: "number", value: charInput || "1" })}
-            className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: tool?.type === "number" ? C.ink : "#EDEEEB", color: tool?.type === "number" ? "#fff" : C.ink }}>
+            className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: tool?.type === "number" ? C.ink : "#EDEEEB", color: tool?.type === "number" ? "#fff" : C.ink }}>
             <Hash size={12} /> {t("choreo.number")}
           </button>
           <span className="text-[10px]" style={{ color: C.slate, ...font }}>{t("choreo.cashN", { n: 30 })}</span>
         </div>
 
-        <button onClick={() => setTool("erase")} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: tool === "erase" ? C.red : "#EDEEEB", color: tool === "erase" ? "#fff" : C.ink }}>
+        <button onClick={() => setTool("erase")} className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: tool === "erase" ? C.red : "#EDEEEB", color: tool === "erase" ? "#fff" : C.ink }}>
           <Eraser size={12} /> {t("choreo.erase")}
         </button>
       </div>
@@ -248,14 +248,14 @@ function ChoreographyEditor({ cash, tokens, onSubmit }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-2">
-        <button onClick={fillAll} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
+        <button onClick={fillAll} className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
           <PaintBucket size={12} /> {t("choreo.fillAll")}
         </button>
-        <button onClick={clearAll} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
+        <button onClick={clearAll} className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: "#EDEEEB", color: C.ink }}>
           <XIcon size={12} /> {t("choreo.clearAll")}
         </button>
         {last && (
-          <button onClick={repeatLast} className="px-2.5 py-1.5 rounded flex items-center gap-1 text-xs font-bold" style={{ background: "#FCEED2", color: C.amberDeep }}>
+          <button onClick={repeatLast} className="px-2.5 py-1.5 rounded-sm flex items-center gap-1 text-xs font-bold" style={{ background: "#FCEED2", color: C.amberDeep }}>
             <RotateCcw size={12} /> {t("choreo.repeatLast", { cost: fmtCompact(gridCost(last.grid)) })}
           </button>
         )}
@@ -444,7 +444,7 @@ function InfluenceContributorColumn({ team, rows }) {
                 <span className="text-sm font-semibold truncate" style={{ color: C.ink, ...font }}>{r.author.firstName} {r.author.lastName}</span>
                 <span className="text-[10px] shrink-0" style={{ color: C.slate, ...font }}>{t("stad.lvlAbbr", { n: r.author.level })}</span>
               </div>
-              <span className="text-xs font-bold px-2 py-0.5 rounded shrink-0" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(r.influence)}</span>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-sm shrink-0" style={{ background: "#E4F1E9", color: C.turf, ...mono }}>+{fmtCompact(r.influence)}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: C.line }}>
@@ -527,7 +527,7 @@ function LineupPitch({ team, lineup, side }) {
           <Badge team={team} size={26} />
           <span className="font-bold text-sm" style={{ color: C.ink, ...font }}>{team ? team.name : "TBD"}</span>
         </div>
-        <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: C.ink, color: C.chalk, ...mono }}>{lineup.formation}</span>
+        <span className="text-xs font-bold px-2 py-0.5 rounded-sm" style={{ background: C.ink, color: C.chalk, ...mono }}>{lineup.formation}</span>
       </div>
 
       <div
@@ -859,7 +859,7 @@ const isMatchOpen = (m) =>
 function LevelChip({ n }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded shrink-0 leading-none"
+      className="inline-flex items-center gap-1 rounded-sm shrink-0 leading-none"
       style={{ height: 21, padding: "0 6px", border: `1px solid ${C.amber}80`, background: `${C.amber}22` }}
       title={`Nivel ${n}`}
     >
@@ -951,7 +951,7 @@ function MatchCard({ m, onOpenMatch, onOpenClub }) {
       tabIndex={0}
       onClick={go}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }}
-      className="group relative rounded-xl overflow-hidden cursor-pointer transition-transform hover:-translate-y-px focus:outline-none"
+      className="group relative rounded-xl overflow-hidden cursor-pointer transition-transform hover:-translate-y-px focus:outline-hidden"
       style={{ background: C.ink, border: `1px solid ${meta.accent}44`, boxShadow: "0 6px 20px rgba(11,20,32,0.22)" }}
     >
       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 100% at 0% 0%, ${meta.accent}3D, transparent 55%)` }} />
@@ -965,14 +965,14 @@ function MatchCard({ m, onOpenMatch, onOpenClub }) {
       <div className="relative px-4 py-3 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: meta.accent, color: "#fff", ...font }}>
+            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm shrink-0" style={{ background: meta.accent, color: "#fff", ...font }}>
               {compLabel}
             </span>
             {isDerbyPair(m.homeTeam, m.awayTeam) && (
-              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: C.red, color: "#fff", ...font }} title={t("derby.badge")}>Derby</span>
+              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm shrink-0" style={{ background: C.red, color: "#fff", ...font }} title={t("derby.badge")}>Derby</span>
             )}
             {m.bracketRound && (
-              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0" style={{ background: "rgba(255,255,255,0.10)", color: C.chalk, ...font }}>
+              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm shrink-0" style={{ background: "rgba(255,255,255,0.10)", color: C.chalk, ...font }}>
                 {t(`bracket.${m.bracketRound}`)}
               </span>
             )}

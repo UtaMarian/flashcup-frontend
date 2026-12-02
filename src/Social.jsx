@@ -194,7 +194,7 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
     <div className="flex flex-col h-full min-h-0">
       {/* header */}
       <div className="flex items-center gap-3 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${C.line}` }}>
-        <button onClick={onBackMobile} className="md:hidden -ml-1 p-1 rounded" style={{ color: C.slate }} aria-label={t("chat.back")}>
+        <button onClick={onBackMobile} className="md:hidden -ml-1 p-1 rounded-sm" style={{ color: C.slate }} aria-label={t("chat.back")}>
           <ChevronLeft size={20} />
         </button>
         <button onClick={() => onOpenPlayer?.(person.id)} className="flex items-center gap-3 min-w-0 hover:opacity-80">
@@ -240,7 +240,7 @@ function Thread({ me, peer, onOpenPlayer, onBackMobile, onDeleted, onSent, onRea
                 ...font,
               }}
             >
-              <span className="whitespace-pre-wrap break-words">{m.body}</span>
+              <span className="whitespace-pre-wrap wrap-break-word">{m.body}</span>
               <span className="block text-[10px] mt-1 text-right" style={{ color: m.mine ? "rgba(255,255,255,0.7)" : C.slate, ...mono }}>
                 {fmtWhen(m.createdAt)}
               </span>

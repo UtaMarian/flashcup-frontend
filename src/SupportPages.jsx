@@ -87,7 +87,7 @@ export function ContactPage({ user, onDone }) {
               <select
                 value={form.topic}
                 onChange={e => setForm(f => ({ ...f, topic: e.target.value }))}
-                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden"
                 style={inputStyle}
               >
                 {TOPIC_IDS.map(id => <option key={id} value={id}>{t(`contact.topic.${id}`)}</option>)}
@@ -100,7 +100,7 @@ export function ContactPage({ user, onDone }) {
                 onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
                 maxLength={160}
                 placeholder={t("contact.subjectPlaceholder")}
-                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden"
                 style={inputStyle}
               />
             </div>
@@ -112,7 +112,7 @@ export function ContactPage({ user, onDone }) {
                 maxLength={4000}
                 rows={7}
                 placeholder={t("contact.messagePlaceholder")}
-                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none resize-y"
+                className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden resize-y"
                 style={inputStyle}
               />
               <div className="text-[11px] mt-1 text-right" style={{ color: C.mist, ...mono }}>{form.message.length}/4000</div>
@@ -396,7 +396,7 @@ function ReplyThread({ message, onReplied }) {
             rows={5}
             autoFocus
             placeholder={t("fa.replyPlaceholder", { email: message.email })}
-            className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+            className="w-full px-3 py-2 rounded-lg text-sm outline-hidden"
             style={{ border: `1px solid ${C.line}`, background: C.paper, color: C.ink, ...font }}
           />
           <div className="flex items-center gap-3 flex-wrap">

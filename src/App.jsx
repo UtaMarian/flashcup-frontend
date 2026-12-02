@@ -218,14 +218,14 @@ function AuthScreen({ onAuthed }) {
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.email")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Mail size={16} color={C.mist} />
-                  <input value={loginForm.email} onChange={e => setLoginForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <input value={loginForm.email} onChange={e => setLoginForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
                 </div>
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.password")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Lock size={16} color={C.mist} />
-                  <input value={loginForm.password} onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <input value={loginForm.password} onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
                   <button onClick={() => setShowPass(s => !s)}>{showPass ? <EyeOff size={16} color={C.mist} /> : <Eye size={16} color={C.mist} />}</button>
                 </div>
               </div>
@@ -239,25 +239,25 @@ function AuthScreen({ onAuthed }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.firstName")}</label>
-                  <input value={regForm.firstName} onChange={e => setRegForm(f => ({ ...f, firstName: e.target.value }))} placeholder={t("auth.firstNameEg")} className="bg-transparent outline-none w-full text-sm px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }} />
+                  <input value={regForm.firstName} onChange={e => setRegForm(f => ({ ...f, firstName: e.target.value }))} placeholder={t("auth.firstNameEg")} className="bg-transparent outline-hidden w-full text-sm px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }} />
                 </div>
                 <div>
                   <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.lastName")}</label>
-                  <input value={regForm.lastName} onChange={e => setRegForm(f => ({ ...f, lastName: e.target.value }))} placeholder={t("auth.lastNameEg")} className="bg-transparent outline-none w-full text-sm px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }} />
+                  <input value={regForm.lastName} onChange={e => setRegForm(f => ({ ...f, lastName: e.target.value }))} placeholder={t("auth.lastNameEg")} className="bg-transparent outline-hidden w-full text-sm px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }} />
                 </div>
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.email")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Mail size={16} color={C.mist} />
-                  <input value={regForm.email} onChange={e => setRegForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <input value={regForm.email} onChange={e => setRegForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
                 </div>
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.passwordMin")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Lock size={16} color={C.mist} />
-                  <input value={regForm.password} onChange={e => setRegForm(f => ({ ...f, password: e.target.value }))} type="password" placeholder="••••••••" className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <input value={regForm.password} onChange={e => setRegForm(f => ({ ...f, password: e.target.value }))} type="password" placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
                 </div>
               </div>
 
@@ -265,7 +265,7 @@ function AuthScreen({ onAuthed }) {
                 <div>
                   <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.fieldPosition")} <span style={{ color: C.amber }}>*</span></label>
                   <select value={regForm.position} onChange={e => setRegForm(f => ({ ...f, position: e.target.value }))}
-                    className="w-full text-sm px-3.5 py-3 rounded-lg outline-none" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
+                    className="w-full text-sm px-3.5 py-3 rounded-lg outline-hidden" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
                     <option value="" style={{ color: "#000" }}>{t("auth.choosePosition")}</option>
                     {VALID_POSITIONS.map(p => <option key={p} value={p} style={{ color: "#000" }}>{p} — {t(`pos.${p}`)}</option>)}
                   </select>
@@ -273,7 +273,7 @@ function AuthScreen({ onAuthed }) {
                 <div>
                   <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.nationality")}</label>
                   <select value={regForm.nationality} onChange={e => setRegForm(f => ({ ...f, nationality: e.target.value }))}
-                    className="w-full text-sm px-3.5 py-3 rounded-lg outline-none" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
+                    className="w-full text-sm px-3.5 py-3 rounded-lg outline-hidden" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
                     <option value="" style={{ color: "#000" }}>—</option>
                     {COUNTRIES.map(([code, name]) => <option key={code} value={code} style={{ color: "#000" }}>{flagEmoji(code)} {name}</option>)}
                   </select>
@@ -321,7 +321,7 @@ function AuthScreen({ onAuthed }) {
 
               <div ref={oauthColRef} className="mx-auto w-full max-w-[300px] flex flex-col gap-2.5">
                 {googleEnabled && (
-                  <div ref={googleBtnRef} className="h-10 w-full flex justify-center overflow-hidden [color-scheme:light]" />
+                  <div ref={googleBtnRef} className="h-10 w-full flex justify-center overflow-hidden scheme-light" />
                 )}
                 {facebookEnabled && (
                   <button
@@ -425,7 +425,7 @@ function VerifyEmail({ user, initialDevCode, onVerified, onLogout }) {
               inputMode="numeric"
               autoComplete="one-time-code"
               placeholder="••••••"
-              className="w-full text-center text-2xl font-bold tracking-[0.5em] px-3.5 py-3 rounded-lg outline-none"
+              className="w-full text-center text-2xl font-bold tracking-[0.5em] px-3.5 py-3 rounded-lg outline-hidden"
               style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...mono }}
             />
           </div>
@@ -528,7 +528,7 @@ function ForgotPassword({ onAuthed, onBack }) {
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.email")}</label>
             <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
               <Mail size={16} color={C.mist} />
-              <input value={email} onChange={e => setEmail(e.target.value)} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+              <input value={email} onChange={e => setEmail(e.target.value)} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
             </div>
           </div>
           <PrimaryButton full disabled={busy || !email.trim()} onClick={sendCode}>
@@ -545,7 +545,7 @@ function ForgotPassword({ onAuthed, onBack }) {
               inputMode="numeric"
               autoComplete="one-time-code"
               placeholder="••••••"
-              className="w-full text-center text-2xl font-bold tracking-[0.5em] px-3.5 py-3 rounded-lg outline-none"
+              className="w-full text-center text-2xl font-bold tracking-[0.5em] px-3.5 py-3 rounded-lg outline-hidden"
               style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...mono }}
             />
           </div>
@@ -553,7 +553,7 @@ function ForgotPassword({ onAuthed, onBack }) {
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("fp.newPass")}</label>
             <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
               <Lock size={16} color={C.mist} />
-              <input value={pass} onChange={e => setPass(e.target.value)} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+              <input value={pass} onChange={e => setPass(e.target.value)} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
               <button type="button" onClick={() => setShowPass(s => !s)}>{showPass ? <EyeOff size={16} color={C.mist} /> : <Eye size={16} color={C.mist} />}</button>
             </div>
           </div>
@@ -561,7 +561,7 @@ function ForgotPassword({ onAuthed, onBack }) {
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("fp.confirm")}</label>
             <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
               <Lock size={16} color={C.mist} />
-              <input value={confirm} onChange={e => setConfirm(e.target.value)} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-none w-full text-sm" style={{ color: C.chalk, ...font }} />
+              <input value={confirm} onChange={e => setConfirm(e.target.value)} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
             </div>
           </div>
           <PrimaryButton full disabled={busy || code.length !== 6 || pass.length < 8 || !confirm} onClick={submit}>
@@ -634,7 +634,7 @@ function OnboardingProfile({ user, onDone, onLogout }) {
             <div>
               <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.fieldPosition")} <span style={{ color: C.amber }}>*</span></label>
               <select value={form.position} onChange={e => setForm(f => ({ ...f, position: e.target.value }))}
-                className="w-full text-sm px-3.5 py-3 rounded-lg outline-none" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
+                className="w-full text-sm px-3.5 py-3 rounded-lg outline-hidden" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
                 <option value="" style={{ color: "#000" }}>{t("auth.choosePosition")}</option>
                 {VALID_POSITIONS.map(p => <option key={p} value={p} style={{ color: "#000" }}>{p} — {t(`pos.${p}`)}</option>)}
               </select>
@@ -642,7 +642,7 @@ function OnboardingProfile({ user, onDone, onLogout }) {
             <div>
               <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.nationality")}</label>
               <select value={form.nationality} onChange={e => setForm(f => ({ ...f, nationality: e.target.value }))}
-                className="w-full text-sm px-3.5 py-3 rounded-lg outline-none" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
+                className="w-full text-sm px-3.5 py-3 rounded-lg outline-hidden" style={{ background: "rgba(255,255,255,0.06)", color: C.chalk, ...font }}>
                 <option value="" style={{ color: "#000" }}>—</option>
                 {COUNTRIES.map(([code, name]) => <option key={code} value={code} style={{ color: "#000" }}>{flagEmoji(code)} {name}</option>)}
               </select>
@@ -955,7 +955,7 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
               <Menu size={20} />
             </button>
             <div className="md:hidden flex items-center gap-2">
-              <img src={logoImg} alt="Flash Cup" className="w-6 h-6 rounded object-contain" />
+              <img src={logoImg} alt="Flash Cup" className="w-6 h-6 rounded-sm object-contain" />
               <span className="text-sm font-bold" style={{ color: C.chalk, ...font }}>Flash Cup</span>
             </div>
             <div className="hidden md:flex items-center gap-2.5">
@@ -970,7 +970,7 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
           </div>
 
           {/* LEFT — resources: cash / tokens / level / energy / daily bonus, one grouped control */}
-          <div className="flex items-center min-w-0 -mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center min-w-0 -mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible scrollbar-none [&::-webkit-scrollbar]:hidden">
             <div
               className="flex items-center rounded-xl overflow-hidden shrink-0"
               style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
@@ -1291,7 +1291,7 @@ function FeedPostCard({ post, currentUser, onChanged }) {
           <div className="text-xs" style={{ color: C.slate, ...mono }}>{fmtDate(post.createdAt)}</div>
         </div>
         {isAuthor && (
-          <button onClick={removePost} disabled={busy} className="ml-auto p-1.5 rounded-md hover:bg-black/[0.05]" title={t("feed.deletePost")}>
+          <button onClick={removePost} disabled={busy} className="ml-auto p-1.5 rounded-md hover:bg-black/5" title={t("feed.deletePost")}>
             <Trash2 size={15} color={C.slate} />
           </button>
         )}
@@ -1331,7 +1331,7 @@ function FeedPostCard({ post, currentUser, onChanged }) {
           ))}
           <div className="flex gap-2">
             <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") addComment(); }}
-              placeholder={t("feed.commentPlaceholder")} className="flex-1 text-sm outline-none px-3 py-2 rounded-lg" style={{ border: `1px solid ${C.line}`, ...postFont }} />
+              placeholder={t("feed.commentPlaceholder")} className="flex-1 text-sm outline-hidden px-3 py-2 rounded-lg" style={{ border: `1px solid ${C.line}`, ...postFont }} />
             <button onClick={addComment} disabled={busy || !draft.trim()} className="px-3 rounded-lg disabled:opacity-40 flex items-center justify-center" style={{ background: C.turf, color: C.chalk }}>
               <Send size={15} />
             </button>
@@ -1405,7 +1405,7 @@ function OnboardingTutorial({ onDone }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: "rgba(11,20,32,0.80)" }}>
+    <div className="fixed inset-0 z-70 flex items-center justify-center p-4" style={{ background: "rgba(11,20,32,0.80)" }}>
       <div className="w-full max-w-2xl rounded-2xl overflow-hidden max-h-[88vh] flex flex-col" style={{ background: C.ink, border: "1px solid rgba(255,255,255,0.12)" }}>
         <div className="p-5 sm:p-6" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
           <div className="text-[11px] uppercase tracking-[0.28em] font-bold" style={{ color: C.amber, ...font }}>Flash Cup</div>
@@ -1443,7 +1443,7 @@ function OnboardingTutorial({ onDone }) {
 function ManagerElectedModal({ teamName, onDismiss, onGoManage }) {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: "rgba(11,20,32,0.80)" }}>
+    <div className="fixed inset-0 z-70 flex items-center justify-center p-4" style={{ background: "rgba(11,20,32,0.80)" }}>
       <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: C.ink, border: "1px solid rgba(255,255,255,0.12)" }}>
         <div className="p-6 text-center">
           <div className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-3" style={{ background: "rgba(242,169,59,0.18)" }}>
@@ -1470,7 +1470,7 @@ const PAGE_TIP_STICKER = {
 function PageTip({ page, onDismiss }) {
   const { t } = useI18n();
   return (
-    <div className="fixed bottom-4 right-4 z-[60] w-[min(92vw,380px)] fl-anim-pop" role="status" aria-live="polite">
+    <div className="fixed bottom-4 right-4 z-60 w-[min(92vw,380px)] fl-anim-pop" role="status" aria-live="polite">
       <div
         className="rounded-2xl p-3 flex gap-3 items-start"
         style={{ background: C.ink, border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 16px 40px rgba(0,0,0,0.45)" }}
@@ -1794,7 +1794,7 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
               <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: C.ink, color: C.chalk, ...postFont }}>{initials(`${user.firstName} ${user.lastName}`)}</div>
               <div className="flex-1">
                 <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder={t("dash.postPlaceholder", { team: team.name })} rows={2}
-                  className="w-full text-sm outline-none resize-none px-3.5 py-2.5 rounded-lg" style={{ border: `1px solid ${C.line}`, ...postFont }} />
+                  className="w-full text-sm outline-hidden resize-none px-3.5 py-2.5 rounded-lg" style={{ border: `1px solid ${C.line}`, ...postFont }} />
                 {error && <div className="mt-2"><ErrorNote>{error}</ErrorNote></div>}
                 <div className="flex justify-end mt-2"><PrimaryButton onClick={publish} disabled={!draft.trim()}>{t("dash.post")}</PrimaryButton></div>
               </div>
@@ -1922,7 +1922,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
   );
 
   const row = (p, idx) => (
-    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}`, background: idx % 2 ? "#FAF9F4" : C.paper }} className="hover:bg-black/[0.015]">
+    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}`, background: idx % 2 ? "#FAF9F4" : C.paper }} className="hover:bg-black/1.5">
       <td className="px-4 py-2.5 font-semibold">
         <button onClick={() => onOpenPlayer?.(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
           <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
@@ -2119,15 +2119,15 @@ function Profile({ user, team, onUpdate, onLogout, onOpenProfile }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("auth.firstName")}</label>
-            <input value={names.firstName} onChange={e => setNames(n => ({ ...n, firstName: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+            <input value={names.firstName} onChange={e => setNames(n => ({ ...n, firstName: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("auth.lastName")}</label>
-            <input value={names.lastName} onChange={e => setNames(n => ({ ...n, lastName: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+            <input value={names.lastName} onChange={e => setNames(n => ({ ...n, lastName: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("auth.nationality")}</label>
-            <select value={names.nationality} onChange={e => setNames(n => ({ ...n, nationality: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}>
+            <select value={names.nationality} onChange={e => setNames(n => ({ ...n, nationality: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}>
               <option value="">—</option>
               {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{flagEmoji(code)} {name}</option>)}
             </select>
@@ -2142,16 +2142,16 @@ function Profile({ user, team, onUpdate, onLogout, onOpenProfile }) {
         <div className="grid grid-cols-1 gap-4">
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("prof.currentPassword")}</label>
-            <input type="password" value={pwd.currentPassword} onChange={e => setPwd(p => ({ ...p, currentPassword: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+            <input type="password" value={pwd.currentPassword} onChange={e => setPwd(p => ({ ...p, currentPassword: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("prof.newPassword")}</label>
-              <input type="password" value={pwd.newPassword} onChange={e => setPwd(p => ({ ...p, newPassword: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+              <input type="password" value={pwd.newPassword} onChange={e => setPwd(p => ({ ...p, newPassword: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
             </div>
             <div>
               <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{t("prof.confirmPassword")}</label>
-              <input type="password" value={pwd.confirm} onChange={e => setPwd(p => ({ ...p, confirm: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+              <input type="password" value={pwd.confirm} onChange={e => setPwd(p => ({ ...p, confirm: e.target.value }))} className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
             </div>
           </div>
         </div>
@@ -2229,7 +2229,7 @@ function ManagerPollFeed({ team, onChanged }) {
           </div>
         ) : (
           <div className="flex items-center gap-2 flex-wrap">
-            <select value={candId} onChange={e => setCandId(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}>
+            <select value={candId} onChange={e => setCandId(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}>
               <option value="">{t("poll.chooseCandidate")}</option>
               {candidates.map(p => <option key={p.id} value={p.id}>{p.firstName} {p.lastName}{p.position ? ` — ${p.position}` : ""}</option>)}
             </select>
@@ -2495,7 +2495,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                     </tr>
                   );
                   const row = (p) => (
-                    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/[0.015]">
+                    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/1.5">
                       <td className="px-4 py-2.5 font-semibold">
                         <button onClick={() => onOpenPlayer(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
                           <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
@@ -2825,7 +2825,7 @@ function RewardWheel({ event, onUserChanged, onReload }) {
 
         {/* win confetti */}
         {confetti && (
-          <div className="absolute inset-0 pointer-events-none z-[6] flex items-center justify-center">
+          <div className="absolute inset-0 pointer-events-none z-6 flex items-center justify-center">
             {Array.from({ length: 16 }).map((_, i) => {
               const ang = (i / 16) * Math.PI * 2;
               const dist = 46 + (i % 4) * 14;
@@ -2886,7 +2886,7 @@ function PositionChanger({ event, user, onUserChanged }) {
       {error && <ErrorNote>{error}</ErrorNote>}
       {done && <SuccessNote>{done}</SuccessNote>}
       <div className="flex items-center gap-2 flex-wrap">
-        <select value={pos} onChange={e => setPos(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}>
+        <select value={pos} onChange={e => setPos(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}>
           <option value="">{t("auth.choosePosition")}</option>
           {(me.positions || VALID_POSITIONS).map(p => <option key={p} value={p}>{p} — {VALID_POSITIONS.includes(p) ? t(`pos.${p}`) : p}</option>)}
         </select>

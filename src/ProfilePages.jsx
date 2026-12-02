@@ -61,7 +61,7 @@ export function TrophyCase({ trophies }) {
 --------------------------------------------------------- */
 function SquadRow({ p, onOpenPlayer }) {
   return (
-    <tr style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/[0.015]">
+    <tr style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/1.5">
       <td className="px-4 py-2.5">
         <button onClick={() => onOpenPlayer(p.id)} className="font-semibold hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
           <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
@@ -438,7 +438,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
           <SectionTitle eyebrow={t("pp.distEyebrow")} title={t("pp.distinctions")} />
           {/* Distinctions read like trophies: a single row of graphics, name
               beneath each, full detail on hover. */}
-          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
             {distinctions.map((d, i) => {
               const place = trophyPlaceLabel(d, t);
               return (

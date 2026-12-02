@@ -94,7 +94,7 @@ export default function LevelUpBurst({ level = 1, accent = "#F2A93B", labels = {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[70] flex items-center justify-center"
+      className="fixed inset-0 z-70 flex items-center justify-center"
       style={{ background: "rgba(6,18,12,0.72)", backdropFilter: "blur(2px)" }}
       role={skippable ? "button" : undefined}
       tabIndex={skippable ? 0 : undefined}

@@ -128,7 +128,7 @@ function RoundGroups({ groups, onOpenMatch, onOpenClub, loading }) {
                     <div
                       key={m.id}
                       onClick={ready ? () => onOpenMatch?.(m.id) : undefined}
-                      className={`flex items-center gap-2 px-4 py-2.5 transition-colors ${ready ? "cursor-pointer hover:bg-black/[0.02]" : ""}`}
+                      className={`flex items-center gap-2 px-4 py-2.5 transition-colors ${ready ? "cursor-pointer hover:bg-black/2" : ""}`}
                       style={{ borderTop: `1px solid ${C.line}` }}
                     >
                       <div className="flex-1 flex items-center justify-end gap-2 min-w-0">
@@ -489,7 +489,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
                           <Card style={{ padding: 12 }}>
                             <div className="flex flex-col gap-1.5">
                               {[["home", m.homeTeam], ["away", m.awayTeam]].map(([side, teamObj]) => (
-                                <div key={side} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded" style={{ background: played && ((side === "home" ? m.homeGoals : m.awayGoals) > (side === "home" ? m.awayGoals : m.homeGoals)) ? "#F3FAF6" : "transparent" }}>
+                                <div key={side} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-sm" style={{ background: played && ((side === "home" ? m.homeGoals : m.awayGoals) > (side === "home" ? m.awayGoals : m.homeGoals)) ? "#F3FAF6" : "transparent" }}>
                                   {teamObj
                                     ? <TeamLink team={teamObj} size={16} onClick={onOpenClub} nameStyle={{ fontSize: 12 }} />
                                     : <span className="text-xs font-semibold truncate" style={{ color: C.slate, ...font }}>{t("comp.tbd")}</span>}
@@ -505,7 +505,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
                             )}
                             {isAdmin && !played && ready && (
                               <button onClick={(e) => { e.stopPropagation(); simulateCupMatch(m.id); }} disabled={busyId === m.id}
-                                className="w-full mt-2 px-2 py-1.5 rounded text-[10px] font-bold uppercase" style={{ background: C.turf, color: C.chalk, ...font, opacity: busyId === m.id ? 0.5 : 1 }}>
+                                className="w-full mt-2 px-2 py-1.5 rounded-sm text-[10px] font-bold uppercase" style={{ background: C.turf, color: C.chalk, ...font, opacity: busyId === m.id ? 0.5 : 1 }}>
                                 {busyId === m.id ? "…" : t("comp.simulate")}
                               </button>
                             )}

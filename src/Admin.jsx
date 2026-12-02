@@ -192,14 +192,14 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Nume</label>
             <input value={newLeague.name} onChange={e => setNewLeague(l => ({ ...l, name: e.target.value }))} placeholder="ex. Liga 2"
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 flex items-center gap-1.5" style={{ color: C.slate, ...font }}>
               Steag <LeagueFlag flag={(newLeague.flag || "").trim().toUpperCase()} size={14} />
             </label>
             <input value={newLeague.flag} onChange={e => setNewLeague(l => ({ ...l, flag: e.target.value }))} placeholder="ES · INT · (gol)" maxLength={3}
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <PrimaryButton onClick={createLeague} disabled={!newLeague.name.trim()}>Creează liga</PrimaryButton>
         </div>
@@ -226,7 +226,7 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
         {readiness && readiness.leagues.length > 0 && (
           <div className="flex flex-col gap-1.5 mb-4">
             {readiness.leagues.map(l => (
-              <div key={l.id} className="flex items-center justify-between px-3 py-2 rounded" style={{ background: "#F7F8F6" }}>
+              <div key={l.id} className="flex items-center justify-between px-3 py-2 rounded-sm" style={{ background: "#F7F8F6" }}>
                 <span className="text-sm font-semibold" style={{ color: C.ink, ...font }}>{l.name}</span>
                 <Pill tone={l.ready ? "green" : "amber"}>{l.ready ? "Gata" : l.reason}</Pill>
               </div>
@@ -254,32 +254,32 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Data start</label>
                 <input type="date" disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.startDate} onChange={e => setLeagueSettings(s => ({ ...s, startDate: e.target.value }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Ora start meciuri</label>
                 <input type="number" min={0} max={23} disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.matchDayStartHour} onChange={e => setLeagueSettings(s => ({ ...s, matchDayStartHour: Number(e.target.value) }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Ora sfârșit meciuri</label>
                 <input type="number" min={0} max={23} disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.matchDayEndHour} onChange={e => setLeagueSettings(s => ({ ...s, matchDayEndHour: Number(e.target.value) }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Zile între etape</label>
                 <input type="number" min={1} disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.daysBetweenRounds} onChange={e => setLeagueSettings(s => ({ ...s, daysBetweenRounds: Number(e.target.value) }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Locuri Cupa Campionilor</label>
                 <input type="number" min={0} disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.qualifyChampionsSlots} onChange={e => setLeagueSettings(s => ({ ...s, qualifyChampionsSlots: Number(e.target.value) }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Locuri Cupa Internațională</label>
                 <input type="number" min={0} disabled={selectedLeague.status !== "DRAFT"} value={leagueSettings.qualifyInternationalSlots} onChange={e => setLeagueSettings(s => ({ ...s, qualifyInternationalSlots: Number(e.target.value) }))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden disabled:opacity-50" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
             </div>
 
@@ -290,7 +290,7 @@ function LeaguesSeasonTab({ leagues, readiness, msg, setMsg, load, refreshReadin
                   {leagueSettings.flag && <span className="normal-case tracking-normal" style={{ color: C.slate }}>· {countryName((leagueSettings.flag || "").trim().toUpperCase())}</span>}
                 </label>
                 <input value={leagueSettings.flag} onChange={e => setLeagueSettings(s => ({ ...s, flag: e.target.value }))} placeholder="ES · INT · (gol)" maxLength={3}
-                  className="w-40 px-3 py-2.5 rounded-lg text-sm outline-none uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  className="w-40 px-3 py-2.5 rounded-lg text-sm outline-hidden uppercase" style={{ border: `1px solid ${C.line}`, ...font }} />
               </div>
               <GhostButton onClick={saveFlag}>Salvează steag</GhostButton>
               <span className="text-[11px] self-center" style={{ color: C.slate, ...font }}>Editabil oricând. Cupa Națională a ligii primește același steag.</span>
@@ -428,17 +428,17 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Nume echipă</label>
             <input value={newTeam.name} onChange={e => setNewTeam(t => ({ ...t, name: e.target.value }))} placeholder="ex. Aurora FC"
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Oraș</label>
             <input value={newTeam.city} onChange={e => setNewTeam(t => ({ ...t, city: e.target.value }))} placeholder="ex. Iași"
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
           <div>
             <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>Ligă (opțional)</label>
             <select value={newTeam.leagueId} onChange={e => setNewTeam(t => ({ ...t, leagueId: e.target.value }))}
-              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}>
+              className="w-full px-3.5 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}>
               <option value="">Fără ligă</option>
               {leagues.filter(l => l.type === "LIGA").map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
@@ -466,22 +466,22 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
                       <div className="flex items-center gap-2">
                         <Badge team={{ ...normalizeTeam(t), logoUrl: editLogo }} size={28} />
                         <input value={editName} onChange={e => setEditName(e.target.value)} autoFocus
-                          className="flex-1 px-2 py-1 rounded text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+                          className="flex-1 px-2 py-1 rounded-sm text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
                       </div>
                       <LogoPicker value={editLogo} onChange={setEditLogo} size={44} />
                       <div className="flex items-center gap-2">
                         <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>Tricou</span>
                         <input type="color" value={editColor1} onChange={e => setEditColor1(e.target.value)}
-                          title="Culoare 1" className="w-10 h-8 rounded cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+                          title="Culoare 1" className="w-10 h-8 rounded-sm cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
                         <input type="color" value={editColor2} onChange={e => setEditColor2(e.target.value)}
-                          title="Culoare 2" className="w-10 h-8 rounded cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
+                          title="Culoare 2" className="w-10 h-8 rounded-sm cursor-pointer" style={{ border: `1px solid ${C.line}` }} />
                         <Jersey primary={editColor1} secondary={editColor2} size={30} />
                       </div>
                       {/* Derby partner — a match between the two pays ×1.5 XP and rewards. */}
                       <div className="flex items-center gap-2">
                         <span className="text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>Rival (derby)</span>
                         <select value={editRival} onChange={e => setEditRival(e.target.value)}
-                          className="flex-1 px-2 py-1 rounded text-sm outline-none" style={{ border: `1px solid ${C.line}`, background: "#fff", ...font }}>
+                          className="flex-1 px-2 py-1 rounded-sm text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, background: "#fff", ...font }}>
                           <option value="">— fără rival —</option>
                           {teams.filter(x => x.id !== t.id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
                         </select>
@@ -504,7 +504,7 @@ function TeamsTab({ leagues, teams, teamAssign, setTeamAssign, setMsg, load }) {
                   <select
                     value={teamAssign[t.id] || ""}
                     onChange={e => setTeamAssign(a => ({ ...a, [t.id]: e.target.value }))}
-                    className="px-3 py-1.5 rounded-lg text-sm outline-none"
+                    className="px-3 py-1.5 rounded-lg text-sm outline-hidden"
                     style={{ border: `1px solid ${C.line}`, ...font }}
                   >
                     <option value="">Fără ligă</option>
@@ -631,7 +631,7 @@ function EmailTestCard() {
       <p className="text-xs mb-3" style={{ color: C.slate, ...font }}>Trimite un email de test (implicit către contul tău de admin) și vezi răspunsul exact al furnizorului.</p>
       <div className="flex flex-wrap items-center gap-2">
         <input value={to} onChange={e => setTo(e.target.value)} placeholder="adresa (opțional)"
-          className="flex-1 min-w-[220px] max-w-sm px-3 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+          className="flex-1 min-w-[220px] max-w-sm px-3 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
         <PrimaryButton onClick={run} disabled={busy}>{busy ? "Se trimite…" : "Trimite test"}</PrimaryButton>
       </div>
       {res && (
@@ -692,7 +692,7 @@ function GlobalSettingsTab() {
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.slate, ...font }}>{label}</label>
                 <input
                   type="number" value={settings[key]} onChange={e => setField(key, Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }}
+                  className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}
                 />
               </div>
             ))}
@@ -871,7 +871,7 @@ function RecordList({ title, rows, valueKey, unit }) {
 const EVENT_STATUS_TONE = { SCHEDULED: "amber", ACTIVE: "green", ENDED: "slate", CANCELLED: "slate" };
 const EVENT_STATUS_LABEL = { SCHEDULED: "Programat", ACTIVE: "Activ", ENDED: "Încheiat", CANCELLED: "Anulat" };
 
-const inputCls = "w-full px-3 py-2.5 rounded-lg text-sm outline-none";
+const inputCls = "w-full px-3 py-2.5 rounded-lg text-sm outline-hidden";
 const labelCls = "text-xs uppercase tracking-widest mb-1.5 block";
 
 function EventAdminRow({ ev, onExtend, onCancel }) {
@@ -893,9 +893,9 @@ function EventAdminRow({ ev, onExtend, onCancel }) {
         </div>
       </div>
       <Pill tone={EVENT_STATUS_TONE[ev.status]}>{EVENT_STATUS_LABEL[ev.status] || ev.status}</Pill>
-      <button onClick={() => onExtend(ev, 30)} className="text-xs font-bold uppercase px-2 py-1 rounded" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>+30m</button>
-      <button onClick={() => onExtend(ev, 60)} className="text-xs font-bold uppercase px-2 py-1 rounded" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>+1h</button>
-      <button onClick={onCancel} className="text-xs font-bold uppercase px-2 py-1 rounded" style={{ color: C.red, ...font }}>Oprește</button>
+      <button onClick={() => onExtend(ev, 30)} className="text-xs font-bold uppercase px-2 py-1 rounded-sm" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>+30m</button>
+      <button onClick={() => onExtend(ev, 60)} className="text-xs font-bold uppercase px-2 py-1 rounded-sm" style={{ border: `1px solid ${C.line}`, color: C.ink, ...font }}>+1h</button>
+      <button onClick={onCancel} className="text-xs font-bold uppercase px-2 py-1 rounded-sm" style={{ color: C.red, ...font }}>Oprește</button>
     </div>
   );
 }
@@ -1005,7 +1005,7 @@ function EventsTab() {
             onChange={e => setConfigText(e.target.value)}
             rows={selectedType?.type === "REWARD_WHEEL" ? 14 : 5}
             spellCheck={false}
-            className="w-full px-3 py-2.5 rounded-lg text-xs outline-none"
+            className="w-full px-3 py-2.5 rounded-lg text-xs outline-hidden"
             style={{ border: `1px solid ${C.line}`, ...mono }}
           />
         </div>
@@ -1036,7 +1036,7 @@ function EventsTab() {
           </h3>
           <div className="flex flex-col gap-1.5">
             {past.map(ev => (
-              <div key={ev.id} className="flex items-center justify-between px-3 py-2 rounded" style={{ background: "#F7F8F6" }}>
+              <div key={ev.id} className="flex items-center justify-between px-3 py-2 rounded-sm" style={{ background: "#F7F8F6" }}>
                 <span className="text-sm" style={{ color: C.ink, ...font }}>{eventMeta(ev.type).label}</span>
                 <Pill tone="slate">{EVENT_STATUS_LABEL[ev.status] || ev.status}</Pill>
               </div>
@@ -1121,7 +1121,7 @@ function AnnouncementsAdminTab() {
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder={t("annadm.titlePlaceholder")}
-            className="w-full text-sm outline-none px-3 py-2 rounded-lg"
+            className="w-full text-sm outline-hidden px-3 py-2 rounded-lg"
             style={{ border: `1px solid ${C.line}`, ...font }}
           />
           <textarea
@@ -1129,7 +1129,7 @@ function AnnouncementsAdminTab() {
             onChange={e => setText(e.target.value)}
             placeholder={t("annadm.textPlaceholder")}
             rows={3}
-            className="w-full text-sm outline-none resize-none px-3 py-2 rounded-lg"
+            className="w-full text-sm outline-hidden resize-none px-3 py-2 rounded-lg"
             style={{ border: `1px solid ${C.line}`, ...font }}
           />
           <div className="flex justify-end">
@@ -1171,7 +1171,7 @@ function AnnouncementsAdminTab() {
                   >
                     {r.active ? t("annadm.active") : t("annadm.hidden")}
                   </button>
-                  <button onClick={() => setConfirmId(r.id)} disabled={busy} className="p-1.5 rounded-md hover:bg-black/[0.05]" title={t("annadm.delete")}>
+                  <button onClick={() => setConfirmId(r.id)} disabled={busy} className="p-1.5 rounded-md hover:bg-black/5" title={t("annadm.delete")}>
                     <Trash2 size={15} color={C.slate} />
                   </button>
                 </div>
@@ -1344,7 +1344,7 @@ function ChangelogAdminTab() {
 
           <div className="mt-4">
             <label className={labelCls} style={{ color: C.slate, ...font }}>{t("cadm.intro")} · {langLabel(form.formLang)}</label>
-            <textarea value={form.intro} onChange={e => setForm(f => ({ ...f, intro: e.target.value }))} rows={2} className="w-full px-3 py-2.5 rounded-lg text-sm outline-none resize-y" style={{ border: `1px solid ${C.line}`, ...font }} />
+            <textarea value={form.intro} onChange={e => setForm(f => ({ ...f, intro: e.target.value }))} rows={2} className="w-full px-3 py-2.5 rounded-lg text-sm outline-hidden resize-y" style={{ border: `1px solid ${C.line}`, ...font }} />
           </div>
 
           <div className="mt-4">
@@ -1352,10 +1352,10 @@ function ChangelogAdminTab() {
             <div className="flex flex-col gap-2">
               {form.items.map((it, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <select value={it.type} onChange={e => setItem(i, { type: e.target.value })} className="px-2 py-2 rounded-lg text-xs outline-none shrink-0" style={{ border: `1px solid ${C.line}`, ...font }}>
+                  <select value={it.type} onChange={e => setItem(i, { type: e.target.value })} className="px-2 py-2 rounded-lg text-xs outline-hidden shrink-0" style={{ border: `1px solid ${C.line}`, ...font }}>
                     {["new", "improved", "fixed"].map(tp => <option key={tp} value={tp}>{t(`changelog.tag.${tp}`)}</option>)}
                   </select>
-                  <input value={it.text} onChange={e => setItem(i, { text: e.target.value })} placeholder={t("cadm.itemText")} className="flex-1 px-3 py-2 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.line}`, ...font }} />
+                  <input value={it.text} onChange={e => setItem(i, { text: e.target.value })} placeholder={t("cadm.itemText")} className="flex-1 px-3 py-2 rounded-lg text-sm outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }} />
                   <button onClick={() => removeItem(i)} className="p-2 rounded-lg shrink-0" style={{ color: C.red }} aria-label={t("cadm.removeItem")}><X size={14} /></button>
                 </div>
               ))}

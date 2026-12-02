@@ -160,7 +160,7 @@ export function PositionBadge({ pos, size = "sm", title, className = "", style =
   return (
     <span
       title={title ?? (VALID_POSITIONS.includes(pos) ? t(`pos.${pos}`) : pos)}
-      className={`inline-flex items-center justify-center font-bold rounded uppercase leading-none shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center font-bold rounded-sm uppercase leading-none shrink-0 ${className}`}
       style={{ background: c.bg, color: c.fg, letterSpacing: 0.4, ...dim, ...font, ...style }}
     >
       {pos}
@@ -181,7 +181,7 @@ export function RoleBadge({ role, className = "", style = {} }) {
   const c = ROLE_BADGE[key] || ROLE_BADGE.PLAYER;
   return (
     <span
-      className={`inline-flex items-center justify-center font-bold rounded uppercase leading-none shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center font-bold rounded-sm uppercase leading-none shrink-0 ${className}`}
       style={{ background: c.bg, color: c.fg, fontSize: 11, padding: "3px 9px", letterSpacing: 0.5, ...font, ...style }}
     >
       {t(`role.${ROLE_BADGE[key] ? key : "PLAYER"}`)}
@@ -925,7 +925,7 @@ export function LogoPicker({ value, onChange, size = 56 }) {
           value={isData ? "" : (value || "")}
           onChange={e => onChange(e.target.value.trim())}
           placeholder={isData ? "Lipește un URL ca să înlocuiești imaginea" : "…sau lipește un URL de logo"}
-          className="w-full px-2.5 py-1.5 rounded-md text-xs outline-none" style={{ border: `1px solid ${C.line}`, ...font }}
+          className="w-full px-2.5 py-1.5 rounded-md text-xs outline-hidden" style={{ border: `1px solid ${C.line}`, ...font }}
         />
         {err && <span className="text-[11px]" style={{ color: C.red, ...font }}>{err}</span>}
       </div>
@@ -962,7 +962,7 @@ export function Pill({ children, tone = "green" }) {
   };
   const t = tones[tone];
   return (
-    <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide" style={{ background: t.bg, color: t.color, ...font }}>
+    <span className="px-2 py-0.5 rounded-sm text-xs font-bold uppercase tracking-wide" style={{ background: t.bg, color: t.color, ...font }}>
       {children}
     </span>
   );
@@ -972,7 +972,7 @@ export function Pill({ children, tone = "green" }) {
 export function LivePill({ small = false }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded font-bold uppercase tracking-widest ${small ? "px-1.5 py-0 text-[9px]" : "px-2 py-0.5 text-[10px]"}`}
+      className={`inline-flex items-center gap-1 rounded-sm font-bold uppercase tracking-widest ${small ? "px-1.5 py-0 text-[9px]" : "px-2 py-0.5 text-[10px]"}`}
       style={{ background: "#E5484D", color: "#fff", ...font }}
     >
       <span className="fl-live-dot rounded-full" style={{ width: small ? 5 : 6, height: small ? 5 : 6, background: "#fff" }} />
@@ -1013,7 +1013,7 @@ export function Dropdown({ value, options, onChange, labels, renderOption, optio
             <React.Fragment key={o}>
               <button
                 onClick={() => { onChange(o); setOpen(false); }}
-                className="block w-full text-left px-3 py-2.5 rounded-md text-sm font-semibold whitespace-nowrap hover:brightness-[0.97] hover:bg-black/[0.03]"
+                className="block w-full text-left px-3 py-2.5 rounded-md text-sm font-semibold whitespace-nowrap hover:brightness-[0.97] hover:bg-black/3"
                 style={{ color: o === value ? C.turf : C.ink, ...font, ...(optionStyle?.(o) || {}) }}
               >
                 {renderOption ? renderOption(o, { selected: o === value }) : (labels?.[o] ?? o)}
@@ -1264,7 +1264,7 @@ export function Tabs({ tabs, active, onChange }) {
   return (
     <div
       ref={wrapRef}
-      className="relative flex gap-1 overflow-x-auto sm:flex-wrap border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative flex gap-1 overflow-x-auto sm:flex-wrap border-b scrollbar-none [&::-webkit-scrollbar]:hidden"
       style={{ borderColor: C.line }}
     >
       {tabs.map(t => (
@@ -1389,7 +1389,7 @@ export function GhostButton({ children, onClick, full, tone = "default", disable
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`px-5 py-2.5 rounded-lg font-bold uppercase text-sm tracking-wide border transition-colors hover:bg-black/[0.03] disabled:opacity-40 ${full ? "w-full" : ""}`}
+      className={`px-5 py-2.5 rounded-lg font-bold uppercase text-sm tracking-wide border transition-colors hover:bg-black/3 disabled:opacity-40 ${full ? "w-full" : ""}`}
       style={{ borderColor: tone === "danger" ? C.red : C.line, color, ...font }}
     >
       {children}
