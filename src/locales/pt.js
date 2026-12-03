@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "Vencedor da taça", "cup.FINALIST": "Finalista da taça", "cup.SEMIFINALIST": "Semifinalista da taça", "cup.QUARTERFINALIST": "Quartofinalista da taça",
     "pp.clubBudget": "Orçamento do clube", "pp.tabSquad": "Plantel atual", "pp.tabTrophies": "Troféus conquistados", "pp.tabSeasons": "Histórico de épocas", "pp.emptySquad": "Plantel vazio.",
     "pp.trophyEyebrow": "Vitrina de troféus", "pp.seasonHistory": "Histórico de épocas", "pp.trophyCaseEmpty": "A vitrina está vazia — ainda sem troféus.", "pp.trophyHover": "Época {n} · {date}",
+    "pp.career": "Carreira", "pp.goalsPerMatch": "Golos / jogo", "pp.assistsPerMatch": "Assistências / jogo", "pp.contribPerMatch": "Participação em golos / jogo", "pp.mvpRate": "Taxa de MVP", "pp.noForm": "Ainda sem jogos nesta época.", "pp.dur.days": "{n} dias", "pp.dur.months": "{n} meses", "pp.dur.years": "{n} anos",
+    "pp.showAll": "Ver tudo", "pp.showLess": "Ver menos",
     "pp.currentTeam": "Equipa atual", "pp.stat.goalsCareer": "Golos (carreira)", "pp.stat.assistsCareer": "Assistências (carreira)", "pp.stat.matchesCareer": "Jogos (carreira)",
     "pp.distEyebrow": "Prémios individuais", "pp.distinctions": "Distinções", "pp.distHover": "{scope} · Época {n} · {date}", "pp.seasonN": "Época {n}",
     "pp.mvpHover": "Nomeado o jogador mais influente (MVP) em {n} {w}.", "pp.matchWordOne": "jogo", "pp.matchWordMany": "jogos", "pp.mvpOfMatch": "MVP do jogo",

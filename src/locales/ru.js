@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "Победитель кубка", "cup.FINALIST": "Финалист кубка", "cup.SEMIFINALIST": "Полуфиналист кубка", "cup.QUARTERFINALIST": "Четвертьфиналист кубка",
     "pp.clubBudget": "Бюджет клуба", "pp.tabSquad": "Текущий состав", "pp.tabTrophies": "Выигранные трофеи", "pp.tabSeasons": "История сезонов", "pp.emptySquad": "Состав пуст.",
     "pp.trophyEyebrow": "Витрина трофеев", "pp.seasonHistory": "История сезонов", "pp.trophyCaseEmpty": "Витрина пуста — пока нет трофеев.", "pp.trophyHover": "Сезон {n} · {date}",
+    "pp.career": "Карьера", "pp.goalsPerMatch": "Голы / матч", "pp.assistsPerMatch": "Передачи / матч", "pp.contribPerMatch": "Участие в голах / матч", "pp.mvpRate": "Доля MVP", "pp.noForm": "В этом сезоне ещё нет матчей.", "pp.dur.days": "{n} дн.", "pp.dur.months": "{n} мес.", "pp.dur.years": "{n} г.",
+    "pp.showAll": "Показать все", "pp.showLess": "Свернуть",
     "pp.currentTeam": "Текущая команда", "pp.stat.goalsCareer": "Голы (карьера)", "pp.stat.assistsCareer": "Передачи (карьера)", "pp.stat.matchesCareer": "Матчи (карьера)",
     "pp.distEyebrow": "Личные награды", "pp.distinctions": "Награды", "pp.distHover": "{scope} · Сезон {n} · {date}", "pp.seasonN": "Сезон {n}",
     "pp.mvpHover": "Признан самым влиятельным игроком (MVP) в {n} {w}.", "pp.matchWordOne": "матче", "pp.matchWordMany": "матчах", "pp.mvpOfMatch": "MVP матча",

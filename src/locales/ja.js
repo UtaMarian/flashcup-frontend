@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "カップ優勝", "cup.FINALIST": "カップ準優勝", "cup.SEMIFINALIST": "カップ ベスト4", "cup.QUARTERFINALIST": "カップ ベスト8",
     "pp.clubBudget": "クラブ予算", "pp.tabSquad": "現在のスカッド", "pp.tabTrophies": "獲得タイトル", "pp.tabSeasons": "シーズン履歴", "pp.emptySquad": "スカッドが空です。",
     "pp.trophyEyebrow": "トロフィーケース", "pp.seasonHistory": "シーズン履歴", "pp.trophyCaseEmpty": "ケースは空です — まだトロフィーがありません。", "pp.trophyHover": "シーズン {n} · {date}",
+    "pp.career": "キャリア", "pp.goalsPerMatch": "ゴール / 試合", "pp.assistsPerMatch": "アシスト / 試合", "pp.contribPerMatch": "得点関与 / 試合", "pp.mvpRate": "MVP率", "pp.noForm": "今シーズンはまだ試合がありません。", "pp.dur.days": "{n}日", "pp.dur.months": "{n}か月", "pp.dur.years": "{n}年",
+    "pp.showAll": "すべて表示", "pp.showLess": "折りたたむ",
     "pp.currentTeam": "現所属チーム", "pp.stat.goalsCareer": "ゴール（通算）", "pp.stat.assistsCareer": "アシスト（通算）", "pp.stat.matchesCareer": "試合（通算）",
     "pp.distEyebrow": "個人タイトル", "pp.distinctions": "受賞歴", "pp.distHover": "{scope} · シーズン {n} · {date}", "pp.seasonN": "シーズン {n}",
     "pp.mvpHover": "{n} {w}で最も影響力のある選手（MVP）に選出。", "pp.matchWordOne": "試合", "pp.matchWordMany": "試合", "pp.mvpOfMatch": "マッチMVP",

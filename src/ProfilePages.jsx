@@ -1,19 +1,15 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, Users, Target, Zap, Swords, Handshake, TrendingUp, MessageCircle, Gauge } from "lucide-react";
+import { ChevronLeft, Users, Target, Zap, Handshake, TrendingUp, Gauge } from "lucide-react";
 import { api } from "./lib/api";
-import { FriendActionButton } from "./Social.jsx";
 import {
-  C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtDateShort, fmtCompact,
-  positionGroup, VALID_POSITIONS, PositionBadge, orderSquad, initials, FlagIcon, TROPHY_META, TRAIT_LIST, ATTRIBUTE_MAX,
+  C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtCompact,
+  positionGroup, PositionBadge, orderSquad, FlagIcon, TROPHY_META,
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
   trophyScopeLabel, Loader,
 } from "./ui.jsx";
-import AchievementGrid, { PrestigeCrest } from "./Achievements.jsx";
-import { TraitPill, parseTraits } from "./training/TraitsPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 import { authorityTier } from "./Authority.jsx";
-import { PlayerCardView } from "./PlayerCard.jsx";
-import TrophyCabinet, { trophyPiece, mvpMedalPiece, sortPieces } from "./TrophyCabinet.jsx";
+import TrophyCabinet, { trophyPiece } from "./TrophyCabinet.jsx";
 const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
 
 /**
@@ -296,209 +292,8 @@ export function ClubPage({ teamId, onBack, onOpenPlayer, onOpenCompetitions }) {
   );
 }
 
-/* ---------------------------------------------------------
-   PLAYER PROFILE PAGE
---------------------------------------------------------- */
-export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, onUserChanged }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  const [friendStatus, setFriendStatus] = useState(null);
-  const [friendBusy, setFriendBusy] = useState(false);
-
-  const canSocial = !!me?.id && me.id !== userId;
-
-  const load = useCallback(() => {
-    api.getPlayerProfile(userId).then(setData).catch(e => setError(e.message));
-  }, [userId]);
-
-  useEffect(() => { setData(null); load(); }, [load]);
-
-  useEffect(() => {
-    if (!canSocial) { setFriendStatus(null); return; }
-    api.chatFriendStatus(userId).then(({ status }) => setFriendStatus(status)).catch(() => setFriendStatus(null));
-  }, [userId, canSocial]);
-
-  const friendAct = async (fn) => {
-    setFriendBusy(true);
-    try { const { status } = await fn(); setFriendStatus(status); }
-    catch (e) { setError(e.message); }
-    finally { setFriendBusy(false); }
-  };
-
-  if (error) return <ErrorPage error={error} onBack={onBack} />;
-  if (!data) return <Loader full />;
-
-  const { user, trophies, teamHistory, transfers = [], seasonStats, achievements = [], card } = data;
-  const traits = Object.values(parseTraits(user.traitsJson));
-  // MVP · Campionat (MVP_LIGA) and the Golden Boot (GHETA_AUR) are personal
-  // awards — they belong under "Distincții", not the club-trophy cabinet.
-  const PERSONAL_TROPHY_TYPES = new Set(["MVP_LIGA", "GHETA_AUR"]);
-  const distinctions = trophies.filter(x => PERSONAL_TROPHY_TYPES.has(x.competitionType));
-  const teamTrophies = trophies.filter(x => !PERSONAL_TROPHY_TYPES.has(x.competitionType));
-
-  return (
-    <div className="flex flex-col gap-6">
-      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase" style={{ color: C.slate, ...font }}>
-        <ChevronLeft size={16} /> {t("pp.back")}
-      </button>
-
-      <CoverHeader
-        image={COVERS.echipa}
-        eyebrow={user.position
-          ? <span className="inline-flex items-center gap-1.5"><PositionBadge pos={user.position} size="sm" /> {VALID_POSITIONS.includes(user.position) ? t(`pos.${user.position}`) : user.position}</span>
-          : t("role.PLAYER")}
-        title={
-          <div className="flex flex-col gap-1.5">
-            <span className="inline-flex items-center gap-2.5"><FlagIcon nationality={user.nationality} size={22} />{user.firstName} {user.lastName}<PrestigeCrest achievements={achievements} size={30} /></span>
-            {user.team && (
-              <button
-                onClick={() => onOpenClub(user.team.id)}
-                title={t("pp.currentTeam")}
-                className="inline-flex items-center gap-2 self-start px-2 py-1 rounded-md transition-colors hover:bg-white/10"
-                style={{ background: "rgba(255,255,255,0.10)" }}
-              >
-                <Badge team={normalizeTeam(user.team)} size={20} />
-                <span className="text-sm font-semibold normal-case" style={{ color: C.chalk, ...font, letterSpacing: 0 }}>{user.team.name}</span>
-              </button>
-            )}
-          </div>
-        }
-        right={
-          <div className="flex flex-col items-end gap-2.5 shrink-0">
-            <div className="w-14 h-14 rounded-full flex items-center justify-center text-lg font-bold" style={{ background: "rgba(255,255,255,0.12)", color: C.chalk, ...font }}>
-              {initials(`${user.firstName} ${user.lastName}`)}
-            </div>
-            {canSocial && (
-              <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  onClick={() => onMessage?.(userId)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors"
-                  style={{ background: C.amber, color: C.ink, ...font }}
-                >
-                  <MessageCircle size={14} /> {t("chat.sendMessage")}
-                </button>
-                <FriendActionButton
-                  status={friendStatus}
-                  busy={friendBusy}
-                  onAdd={() => friendAct(() => api.chatAddFriend(userId))}
-                  onAccept={() => friendAct(() => api.chatAcceptFriend(userId))}
-                  onRemove={() => friendAct(() => api.chatRemoveFriend(userId))}
-                />
-              </div>
-            )}
-          </div>
-        }
-      >
-        <IconStat dark iconCell={RESOURCE_ICON.LEVEL} label={t("dash.stat.level")} value={user.level} />
-        <IconStat dark icon={Target} label={t("pp.stat.goalsCareer")} value={user.totalGoals} />
-        <IconStat dark icon={Handshake} label={t("pp.stat.assistsCareer")} value={user.totalAssists} />
-        <IconStat dark icon={Swords} label={t("pp.stat.matchesCareer")} value={user.totalMatches} />
-        <IconStat dark iconCell={RESOURCE_ICON.MVP} label="MVP" value={user.mvpCount ?? 0} />
-      </CoverHeader>
-
-      {card && (
-        <div className="flex justify-center">
-          <PlayerCardView card={card} width={290} attributes={user} />
-        </div>
-      )}
-
-      {((user.mvpCount ?? 0) > 0 || distinctions.length > 0) && (
-        <Card>
-          <SectionTitle eyebrow={t("pp.distEyebrow")} title={t("pp.distinctions")} />
-          {/* Personal awards get their own smaller display case. */}
-          <TrophyCabinet
-            compact
-            pieces={[
-              ...sortPieces(distinctions.map(d => trophyPiece(d, t))),
-              ...((user.mvpCount ?? 0) > 0 ? [mvpMedalPiece(user.mvpCount, t)] : []),
-            ]}
-            sort={false}
-          />
-        </Card>
-      )}
-
-      <Card>
-        <SectionTitle eyebrow={t("pp.currentSeason")} title={t("pp.statistics")} />
-        <div className={`grid sm:grid-cols-2 gap-4${card ? "" : " mb-6"}`}>
-          <div className="p-4 rounded-lg" style={{ background: "#F7F8F6" }}>
-            <IconStat icon={Target} label={t("trf.thGoals")} value={seasonStats.goals} />
-          </div>
-          <div className="p-4 rounded-lg" style={{ background: "#F7F8F6" }}>
-            <IconStat icon={Handshake} label={t("trf.thAssists")} value={seasonStats.assists} />
-          </div>
-        </div>
-        {/* Attributes live on the player card (PAC/SHO/…); only list them here when there is no card. */}
-        {!card && (
-          <>
-            <div className="text-xs uppercase tracking-widest mb-3" style={{ color: C.slate, ...font }}>{t("train.attributes")}</div>
-            <div className="flex flex-col gap-3">
-              {TRAIT_LIST.map(tr => (
-                <div key={tr.key} className="flex items-center gap-4">
-                  <div className="w-24 shrink-0 text-sm font-bold" style={{ color: C.ink, ...font }}>{t(`attr.${tr.key}`)}</div>
-                  <div className="flex-1"><Bar value={user[tr.field] ?? 0} max={ATTRIBUTE_MAX} color={C.turf} height={10} /></div>
-                  <div className="w-14 text-right text-sm font-bold" style={mono}>{user[tr.field] ?? 0}</div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </Card>
-
-      <Card>
-        <SectionTitle title={t("ach.title")} />
-        {traits.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-4">
-            {traits.map(tr => <TraitPill key={tr} trait={tr} />)}
-          </div>
-        )}
-        <AchievementGrid achievements={achievements} canClaim={!!me?.id && me.id === user.id} onClaimed={() => onUserChanged?.()} />
-      </Card>
-
-      <Card>
-        <SectionTitle eyebrow={t("pp.trophyEyebrow")} title={t("pp.tabTrophies")} />
-        <TrophyCase trophies={teamTrophies} />
-      </Card>
-
-      <Card>
-        <SectionTitle title={t("mt.tabTransfers")} />
-        {transfers.length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.noTransfers")}</span>}
-        <div className="flex flex-col gap-2">
-          {transfers.map(tf => (
-            <div key={tf.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg" style={{ background: "#F7F8F6" }}>
-              <div className="flex items-center gap-2 text-sm min-w-0" style={{ color: C.ink, ...font }}>
-                <span className="truncate">{tf.fromTeam?.name || t("trf.freeAgent")}</span>
-                <span style={{ color: C.slate }}>→</span>
-                <span className="font-semibold truncate">{tf.toTeam.name}</span>
-                <Pill tone={tf.fee > 0 ? "amber" : "green"}>{tf.fee > 0 ? fmtCompact(tf.fee) : t("trf.free")}</Pill>
-              </div>
-              <span className="text-xs shrink-0" style={{ color: C.slate, ...mono }}>{fmtDateShort(tf.createdAt)}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card>
-        <SectionTitle title={t("pp.teamHistory")} />
-        {teamHistory.length === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.noHistory")}</span>}
-        <div className="flex flex-col gap-2">
-          {teamHistory.map(h => (
-            <div key={h.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg" style={{ background: "#F7F8F6" }}>
-              <div className="flex items-center gap-2.5">
-                <Badge team={normalizeTeam(h.team)} size={26} />
-                <button onClick={() => onOpenClub(h.team.id)} className="text-sm font-semibold hover:underline" style={{ color: C.ink, ...font }}>{h.team.name}</button>
-                <Pill tone={h.reason === "JOINED" ? "green" : h.reason === "TRANSFERRED" ? "amber" : "red"}>{t(`reason.${h.reason}`) === `reason.${h.reason}` ? h.reason : t(`reason.${h.reason}`)}</Pill>
-              </div>
-              <span className="text-xs" style={{ color: C.slate, ...mono }}>
-                {fmtDateShort(h.joinedAt)} {h.leftAt ? `→ ${fmtDateShort(h.leftAt)}` : `→ ${t("pp.present")}`}
-              </span>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-}
+/* Public player profile lives in PlayerProfile.jsx; re-exported so existing imports keep working. */
+export { PlayerProfilePage } from "./PlayerProfile.jsx";
 
 function ErrorPage({ error, onBack }) {
   const { t } = useI18n();

@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "Kupa şampiyonu", "cup.FINALIST": "Kupa finalisti", "cup.SEMIFINALIST": "Kupa yarı finalisti", "cup.QUARTERFINALIST": "Kupa çeyrek finalisti",
     "pp.clubBudget": "Kulüp bütçesi", "pp.tabSquad": "Mevcut kadro", "pp.tabTrophies": "Kazanılan kupalar", "pp.tabSeasons": "Sezon geçmişi", "pp.emptySquad": "Kadro boş.",
     "pp.trophyEyebrow": "Kupa dolabı", "pp.seasonHistory": "Sezon geçmişi", "pp.trophyCaseEmpty": "Dolap boş — henüz kupa yok.", "pp.trophyHover": "Sezon {n} · {date}",
+    "pp.career": "Kariyer", "pp.goalsPerMatch": "Gol / maç", "pp.assistsPerMatch": "Asist / maç", "pp.contribPerMatch": "Gol katkısı / maç", "pp.mvpRate": "MVP oranı", "pp.noForm": "Bu sezon henüz maç oynanmadı.", "pp.dur.days": "{n} gün", "pp.dur.months": "{n} ay", "pp.dur.years": "{n} yıl",
+    "pp.showAll": "Tümünü göster", "pp.showLess": "Daha az göster",
     "pp.currentTeam": "Mevcut takım", "pp.stat.goalsCareer": "Goller (kariyer)", "pp.stat.assistsCareer": "Asistler (kariyer)", "pp.stat.matchesCareer": "Maçlar (kariyer)",
     "pp.distEyebrow": "Bireysel ödüller", "pp.distinctions": "Ödüller", "pp.distHover": "{scope} · Sezon {n} · {date}", "pp.seasonN": "Sezon {n}",
     "pp.mvpHover": "{n} {w} en etkili oyuncu (MVP) seçildi.", "pp.matchWordOne": "maçta", "pp.matchWordMany": "maçta", "pp.mvpOfMatch": "Maçın MVP'si",

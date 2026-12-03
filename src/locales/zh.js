@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "杯赛冠军", "cup.FINALIST": "杯赛亚军", "cup.SEMIFINALIST": "杯赛四强", "cup.QUARTERFINALIST": "杯赛八强",
     "pp.clubBudget": "俱乐部预算", "pp.tabSquad": "当前阵容", "pp.tabTrophies": "已获奖杯", "pp.tabSeasons": "赛季历史", "pp.emptySquad": "阵容为空。",
     "pp.trophyEyebrow": "奖杯陈列", "pp.seasonHistory": "赛季历史", "pp.trophyCaseEmpty": "陈列柜是空的 — 还没有奖杯。", "pp.trophyHover": "第 {n} 赛季 · {date}",
+    "pp.career": "生涯", "pp.goalsPerMatch": "进球 / 场", "pp.assistsPerMatch": "助攻 / 场", "pp.contribPerMatch": "进球参与 / 场", "pp.mvpRate": "MVP 率", "pp.noForm": "本赛季尚未出场。", "pp.dur.days": "{n} 天", "pp.dur.months": "{n} 个月", "pp.dur.years": "{n} 年",
+    "pp.showAll": "显示全部", "pp.showLess": "收起",
     "pp.currentTeam": "当前球队", "pp.stat.goalsCareer": "进球（生涯）", "pp.stat.assistsCareer": "助攻（生涯）", "pp.stat.matchesCareer": "出场（生涯）",
     "pp.distEyebrow": "个人奖项", "pp.distinctions": "荣誉", "pp.distHover": "{scope} · 第 {n} 赛季 · {date}", "pp.seasonN": "第 {n} 赛季",
     "pp.mvpHover": "在 {n} {w}中被评为最具影响力球员（MVP）。", "pp.matchWordOne": "场比赛", "pp.matchWordMany": "场比赛", "pp.mvpOfMatch": "全场最佳",

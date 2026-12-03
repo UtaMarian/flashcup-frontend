@@ -234,6 +234,8 @@ export const SCREENS = {
     "cup.WINNER": "Vainqueur de coupe", "cup.FINALIST": "Finaliste de coupe", "cup.SEMIFINALIST": "Demi-finaliste de coupe", "cup.QUARTERFINALIST": "Quart-finaliste de coupe",
     "pp.clubBudget": "Budget du club", "pp.tabSquad": "Effectif actuel", "pp.tabTrophies": "Trophées remportés", "pp.tabSeasons": "Historique des saisons", "pp.emptySquad": "Effectif vide.",
     "pp.trophyEyebrow": "Vitrine des trophées", "pp.seasonHistory": "Historique des saisons", "pp.trophyCaseEmpty": "La vitrine est vide — aucun trophée pour l'instant.", "pp.trophyHover": "Saison {n} · {date}",
+    "pp.career": "Carrière", "pp.goalsPerMatch": "Buts / match", "pp.assistsPerMatch": "Passes décisives / match", "pp.contribPerMatch": "Implication sur buts / match", "pp.mvpRate": "Taux de MVP", "pp.noForm": "Aucun match joué cette saison.", "pp.dur.days": "{n} jours", "pp.dur.months": "{n} mois", "pp.dur.years": "{n} ans",
+    "pp.showAll": "Tout afficher", "pp.showLess": "Afficher moins",
     "pp.currentTeam": "Équipe actuelle", "pp.stat.goalsCareer": "Buts (carrière)", "pp.stat.assistsCareer": "Passes déc. (carrière)", "pp.stat.matchesCareer": "Matchs (carrière)",
     "pp.distEyebrow": "Récompenses individuelles", "pp.distinctions": "Distinctions", "pp.distHover": "{scope} · Saison {n} · {date}", "pp.seasonN": "Saison {n}",
     "pp.mvpHover": "Désigné joueur le plus influent (MVP) sur {n} {w}.", "pp.matchWordOne": "match", "pp.matchWordMany": "matchs", "pp.mvpOfMatch": "MVP du match",
