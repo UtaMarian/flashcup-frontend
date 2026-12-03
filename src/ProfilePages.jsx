@@ -399,7 +399,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
       {card && (
         <div className="flex justify-center">
-          <PlayerCardView card={card} width={260} attributes={user} />
+          <PlayerCardView card={card} width={290} attributes={user} />
         </div>
       )}
 

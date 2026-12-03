@@ -79,19 +79,15 @@ const CARD_ATTRS = [
   { abbr: "PHY", key: "fizic", field: "attrPhysical" },
 ];
 
+/** One column on the right of the shirt: "812 PAC" × 6. */
 function CardAttributes({ attributes, f }) {
   const { t } = useI18n();
-  const cols = [CARD_ATTRS.slice(0, 3), CARD_ATTRS.slice(3)];
   return (
-    <div className="w-full mt-2.5 grid grid-cols-2" style={{ borderTop: `1px solid ${f.sub}`, borderBottom: `1px solid ${f.sub}` }}>
-      {cols.map((col, ci) => (
-        <div key={ci} className="flex flex-col gap-0.5 py-1.5 px-2" style={ci === 0 ? { borderRight: `1px solid ${f.sub}` } : undefined}>
-          {col.map(a => (
-            <div key={a.abbr} className="flex items-baseline justify-center gap-1.5" title={t(`attr.${a.key}`)}>
-              <span className="w-10 text-right text-base font-extrabold tabular-nums" style={{ color: f.ink, ...mono }}>{attributes[a.field] ?? 0}</span>
-              <span className="w-8 text-xs font-bold tracking-wide" style={{ color: f.sub, ...font }}>{a.abbr}</span>
-            </div>
-          ))}
+    <div className="flex flex-col justify-center gap-1 pl-2" style={{ borderLeft: `1px solid ${f.sub}` }}>
+      {CARD_ATTRS.map(a => (
+        <div key={a.abbr} className="flex items-baseline gap-1 leading-none" title={t(`attr.${a.key}`)}>
+          <span className="w-9 text-right text-sm font-extrabold tabular-nums" style={{ color: f.ink, ...mono }}>{attributes[a.field] ?? 0}</span>
+          <span className="text-[10px] font-bold tracking-wide" style={{ color: f.sub, ...font }}>{a.abbr}</span>
         </div>
       ))}
     </div>
@@ -122,29 +118,28 @@ export function PlayerCardView({ card, width = 260, attributes }) {
     <div className="rounded-2xl p-[3px] shrink-0" style={{ width, background: f.bg, boxShadow: "0 10px 30px rgba(11,20,32,0.25)" }}>
       <div className="rounded-[14px] px-4 pt-3 pb-4 flex flex-col items-center relative overflow-hidden"
         style={{ background: f.bg, border: "1px solid rgba(255,255,255,0.35)" }}>
-        {/* Top row — level + position / flag + club */}
-        <div className="w-full flex items-start justify-between">
-          <div className="flex flex-col items-center leading-none">
-            <span className="text-4xl font-extrabold" style={{ color: f.ink, ...mono }}>{card.level}</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest mt-0.5" style={{ color: f.sub, ...font }}>{t("card.levelLabel")}</span>
+        {/* Top band — left: level, position, flag, club · centre: shirt · right: attributes */}
+        <div className="w-full flex items-center justify-between gap-1">
+          <div className="flex flex-col items-center leading-none shrink-0 w-11">
+            <span className="text-3xl font-extrabold" style={{ color: f.ink, ...mono }}>{card.level}</span>
+            <span className="text-[9px] font-bold uppercase tracking-widest mt-0.5" style={{ color: f.sub, ...font }}>{t("card.levelLabel")}</span>
             <div className="mt-1.5"><PositionBadge pos={card.position} size="xs" /></div>
+            <div className="mt-2"><FlagIcon nationality={card.nationality} size={20} /></div>
+            {team && <div className="mt-1.5"><Badge team={team} size={26} /></div>}
           </div>
-          <div className="flex flex-col items-center gap-1.5">
-            <FlagIcon nationality={card.nationality} size={20} />
-            {team && <Badge team={team} size={26} />}
+          <div className="flex-1 flex justify-center min-w-0">
+            <ShirtBack primary={team?.color || C.slate} secondary={team?.color2 || "#FFFFFF"} name={card.shirtName} number={card.shirtNumber}
+              width={attributes ? width * 0.4 : width * 0.5} />
           </div>
+          {attributes ? <CardAttributes attributes={attributes} f={f} /> : <div className="w-11 shrink-0" />}
         </div>
 
-        <div className="-mt-4"><ShirtBack primary={team?.color || C.slate} secondary={team?.color2 || "#FFFFFF"} name={card.shirtName} number={card.shirtNumber} width={width * 0.56} /></div>
-
-        <div className="text-center mt-1">
+        <div className="text-center mt-2">
           <div className="text-base font-extrabold uppercase leading-tight" style={{ color: f.ink, ...font }}>{card.firstName} {card.lastName}</div>
           <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-widest" style={{ background: f.plate, color: f.ink, ...font }}>
             {t(`card.frame.${card.frame}`)}
           </div>
         </div>
-
-        {attributes && <CardAttributes attributes={attributes} f={f} />}
 
         <div className="w-full mt-3 rounded-lg px-2.5 py-2" style={{ background: "rgba(20,24,28,0.82)" }}>
           <div className="flex items-center justify-between mb-1.5">
