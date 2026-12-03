@@ -5,55 +5,25 @@ import { FriendActionButton } from "./Social.jsx";
 import {
   C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtDateShort, fmtCompact,
   positionGroup, VALID_POSITIONS, PositionBadge, orderSquad, initials, FlagIcon, TROPHY_META, TRAIT_LIST, ATTRIBUTE_MAX,
-  CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon, MvpMedal, MvpLigaTrophy,
-  trophyScopeLabel, trophyPlaceLabel, LeagueFlag, Loader,
+  CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
+  trophyScopeLabel, Loader,
 } from "./ui.jsx";
 import AchievementGrid, { PrestigeCrest } from "./Achievements.jsx";
 import { TraitPill, parseTraits } from "./training/TraitsPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 import { authorityTier } from "./Authority.jsx";
 import { PlayerCardView } from "./PlayerCard.jsx";
-
-const FLAGGED_TROPHY_TYPES = new Set(["LIGA", "CUPA_INTERNA", "MVP_LIGA", "SUPERCUPA_NATIONALA", "GHETA_AUR"]);
+import TrophyCabinet, { trophyPiece, mvpMedalPiece, sortPieces } from "./TrophyCabinet.jsx";
 const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
 
 /**
- * Trophy shelf — the whole (uncropped) trophy, its type/scope caption below,
- * and season / date / placement on hover. Shared by the club page and the
- * player page.
+ * Trophy cabinet — walnut case with glass shelves, spotlights and a brass
+ * plate under every trophy (season / date / placement on hover). Shared by
+ * the club page, the player page and "Echipa mea".
  */
 export function TrophyCase({ trophies }) {
   const { t } = useI18n();
-  if (trophies.length === 0) return <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.trophyCaseEmpty")}</span>;
-  return (
-    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5">
-      {trophies.map((tr, i) => {
-        const meta = TROPHY_META[tr.competitionType] || TROPHY_META.LIGA;
-        const isMvpLiga = tr.competitionType === "MVP_LIGA";
-        const place = trophyPlaceLabel(tr, t);
-        const hover = `${t("pp.trophyHover", { n: tr.seasonNumber, date: fmtDateShort(tr.awardedAt) })}${place ? ` · ${place}` : ""}`;
-        const showFlag = tr.countryCode && FLAGGED_TROPHY_TYPES.has(tr.competitionType);
-        return (
-          <div
-            key={tr.id}
-            title={hover}
-            className="fl-anim-trophy-in flex flex-col items-center gap-2 p-2.5 rounded-xl"
-            style={{ background: "whitesmoke", border: `1px solid ${C.line}`, animationDelay: `${Math.min(i, 12) * 55}ms` }}
-          >
-            <div className="fl-trophy fl-trophy-glow flex items-center justify-center overflow-hidden rounded-lg" style={{ height: 88 }}>
-              {isMvpLiga
-                ? <MvpLigaTrophy tier={tr.tier || 1} width={40} />
-                : <img src={meta.image} alt={t(`trophy.${TROPHY_META[tr.competitionType] ? tr.competitionType : "LIGA"}.label`)} className="h-full w-auto max-w-full object-contain" style={{ filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.18))" }} />}
-            </div>
-            <div className="text-[11px] font-bold text-center leading-tight inline-flex items-center justify-center gap-1" style={{ color: C.ink, ...font }}>
-              {showFlag && <LeagueFlag flag={tr.countryCode} size={12} />}
-              {trophyScopeLabel(tr, t)}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <TrophyCabinet pieces={trophies.map(tr => trophyPiece(tr, t))} emptyText={t("pp.trophyCaseEmpty")} />;
 }
 
 /* ---------------------------------------------------------
@@ -436,42 +406,15 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
       {((user.mvpCount ?? 0) > 0 || distinctions.length > 0) && (
         <Card>
           <SectionTitle eyebrow={t("pp.distEyebrow")} title={t("pp.distinctions")} />
-          {/* Distinctions read like trophies: a single row of graphics, name
-              beneath each, full detail on hover. */}
-          <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
-            {distinctions.map((d, i) => {
-              const place = trophyPlaceLabel(d, t);
-              return (
-                <div
-                  key={d.id}
-                  className="fl-anim-trophy-in flex flex-col items-center gap-2 shrink-0 text-center"
-                  style={{ width: 116, animationDelay: `${i * 60}ms` }}
-                  title={`${t("pp.distHover", { scope: trophyScopeLabel(d, t), n: d.seasonNumber, date: fmtDateShort(d.awardedAt) })}${place ? ` · ${place}` : ""}`}
-                >
-                  <div className="fl-trophy fl-trophy-glow fl-trophy-float flex items-center justify-center" style={{ height: 60 }}>
-                    {d.competitionType === "GHETA_AUR"
-                      ? <img src={TROPHY_META.GHETA_AUR.image} alt={t("trophy.GHETA_AUR.label")} className="w-auto object-contain" style={{ height: 56, filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.22))" }} />
-                      : <MvpLigaTrophy tier={d.tier || 1} width={40} />}
-                  </div>
-                  <div className="text-[11px] font-bold leading-tight" style={{ color: C.ink, ...font }}>{trophyScopeLabel(d, t)}</div>
-                </div>
-              );
-            })}
-            {(user.mvpCount ?? 0) > 0 && (
-              <div
-                className="fl-anim-trophy-in flex flex-col items-center gap-2 shrink-0 text-center"
-                style={{ width: 116, animationDelay: `${distinctions.length * 60}ms` }}
-                title={t("pp.mvpHover", { n: user.mvpCount, w: user.mvpCount === 1 ? t("pp.matchWordOne") : t("pp.matchWordMany") })}
-              >
-                <div className="fl-trophy-glow fl-trophy-float flex items-center justify-center" style={{ height: 60 }}>
-                  <MvpMedal count={user.mvpCount} size={52} />
-                </div>
-                <div className="text-[11px] font-bold leading-tight" style={{ color: C.ink, ...font }}>
-                  {t("pp.mvpOfMatch")} <span style={{ color: C.slate, ...mono }}>×{user.mvpCount}</span>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Personal awards get their own smaller display case. */}
+          <TrophyCabinet
+            compact
+            pieces={[
+              ...sortPieces(distinctions.map(d => trophyPiece(d, t))),
+              ...((user.mvpCount ?? 0) > 0 ? [mvpMedalPiece(user.mvpCount, t)] : []),
+            ]}
+            sort={false}
+          />
         </Card>
       )}
 

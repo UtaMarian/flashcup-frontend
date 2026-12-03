@@ -1,0 +1,300 @@
+/* =========================================================
+   TROPHY CABINET — walnut case, velvet back, glass shelves,
+   spotlights and brass plates. See src/TrophyCabinet.jsx.
+   ========================================================= */
+
+.tc-cabinet {
+  --tc-wood-1: #4a2c18;
+  --tc-wood-2: #2c180c;
+  --tc-wood-3: #1b0e06;
+  --tc-velvet: #0b2c1e;
+  --tc-light: 255, 226, 168; /* warm halogen */
+  position: relative;
+  border-radius: 14px;
+  filter: drop-shadow(0 14px 22px rgba(11, 20, 32, 0.28));
+  user-select: none;
+}
+
+/* ---- Wood: cornice, frame, plinth share one grain ---- */
+.tc-cornice,
+.tc-frame,
+.tc-plinth {
+  background:
+    repeating-linear-gradient(92deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 7px, rgba(255,255,255,0.03) 7px 8px, transparent 8px 15px),
+    linear-gradient(180deg, var(--tc-wood-1), var(--tc-wood-2));
+}
+
+.tc-cornice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 14px 14px 4px 4px;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,0.10),
+    inset 0 -3px 0 rgba(0,0,0,0.35),
+    0 3px 0 var(--tc-wood-3);
+}
+.tc-cornice-tally { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.tc-tally {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 700 12px ui-monospace, 'SF Mono', Menlo, monospace;
+  color: #f3d79a;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.6);
+}
+.tc-tally img { height: 24px; width: auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
+/* Brass medallion with the total. */
+.tc-total {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px;
+  font: 800 13px 'Arial Narrow', Arial, sans-serif; color: #3a2606;
+  background: radial-gradient(circle at 35% 30%, #fff2c4, #e2b457 45%, #a8771f 100%);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.6), inset 0 -1px 2px rgba(0,0,0,0.3);
+  text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+}
+
+.tc-frame {
+  padding: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), inset 0 0 18px rgba(0,0,0,0.5);
+}
+.tc-compact .tc-frame { border-radius: 12px 12px 0 0; padding: 10px; }
+
+.tc-plinth {
+  height: 18px;
+  margin: 0 -4px;
+  border-radius: 3px 3px 10px 10px;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.08), inset 0 -4px 6px rgba(0,0,0,0.45);
+}
+
+/* ---- Interior: dark velvet with vignette ---- */
+.tc-interior {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  padding: 0 10px 14px;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 0%, rgba(var(--tc-light), 0.07), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, #134330, var(--tc-velvet) 60%, #051810);
+  box-shadow:
+    inset 0 0 0 2px #120a04,
+    inset 0 10px 24px rgba(0,0,0,0.65),
+    inset 0 -6px 18px rgba(0,0,0,0.5),
+    inset 14px 0 22px rgba(0,0,0,0.4),
+    inset -14px 0 22px rgba(0,0,0,0.4);
+}
+
+.tc-row { position: relative; padding-top: 4px; }
+.tc-row + .tc-row { margin-top: 6px; }
+
+/* LED strip on the underside of the shelf above */
+.tc-led {
+  height: 3px;
+  margin: 0 6%;
+  border-radius: 3px;
+  background: rgba(var(--tc-light), 0.85);
+  box-shadow: 0 0 6px rgba(var(--tc-light), 0.9), 0 0 18px rgba(var(--tc-light), 0.45);
+  opacity: 0.85;
+}
+
+.tc-slots {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 2;
+}
+
+.tc-slot {
+  position: relative;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+/* Spotlight cone from the LED down onto the trophy */
+.tc-spot {
+  position: absolute;
+  top: -4px; left: 50%;
+  width: 150%;
+  height: calc(100% + 14px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 14% at 50% 100%, rgba(var(--tc-light), 0.30), transparent 70%),
+    linear-gradient(180deg, rgba(var(--tc-light), 0.20), rgba(var(--tc-light), 0.05) 75%, transparent);
+  clip-path: polygon(40% 0, 60% 0, 88% 100%, 12% 100%);
+  filter: blur(3px);
+  opacity: 0.75;
+  transition: opacity .35s ease;
+  animation: tc-lights-on 1.1s ease-out both;
+}
+
+.tc-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: -7px; /* base sits on the shelf's top face */
+  transition: transform .35s cubic-bezier(.2,.8,.2,1);
+  animation: tc-place .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.tc-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  filter:
+    drop-shadow(0 1px 0 rgba(0,0,0,0.35))
+    drop-shadow(0 6px 6px rgba(0,0,0,0.45))
+    drop-shadow(0 0 14px rgba(var(--tc-light), 0.18));
+}
+/* Soft contact shadow where the trophy meets the glass */
+.tc-art::before {
+  content: "";
+  position: absolute;
+  left: 18%; right: 18%; bottom: -3px; height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), transparent 70%);
+  z-index: -1;
+}
+
+/* Mirror image on the polished glass shelf: the base of the trophy, flipped
+   down onto the shelf's top face and faded out. */
+.tc-reflect {
+  position: absolute;
+  top: 100%;
+  left: 0; right: 0;
+  height: 12px;
+  overflow: hidden;
+  opacity: 0.22;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+          mask-image: linear-gradient(180deg, #000, transparent);
+}
+.tc-reflect-inner {
+  position: absolute;
+  bottom: 100%;
+  left: 0; right: 0;
+  display: flex;
+  justify-content: center;
+  transform: scaleY(-1);
+  transform-origin: bottom;
+}
+
+.tc-slot:hover .tc-spot { opacity: 1; }
+.tc-slot:hover .tc-piece { transform: translateY(-3px); }
+
+/* ---- Glass shelf: top face + bright front edge ---- */
+.tc-shelf { position: relative; z-index: 1; margin: 0 -10px; }
+.tc-shelf-top {
+  height: 12px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.05), rgba(190,235,215,0.20)),
+    rgba(150, 200, 180, 0.08);
+  clip-path: polygon(2% 0, 98% 0, 100% 100%, 0 100%);
+}
+.tc-shelf-edge {
+  height: 5px;
+  background: linear-gradient(180deg, rgba(215,255,235,0.75), rgba(120,190,160,0.45) 60%, rgba(60,120,95,0.55));
+  box-shadow: 0 6px 12px rgba(0,0,0,0.55), 0 1px 0 rgba(255,255,255,0.25);
+}
+
+/* ---- Brass name plates ---- */
+.tc-plates { display: flex; justify-content: center; margin-top: 9px; position: relative; z-index: 1; }
+.tc-plate-cell { display: flex; justify-content: center; padding: 0 5px; }
+.tc-plate {
+  position: relative;
+  max-width: 100%;
+  min-width: 72%;
+  padding: 4px 8px 4px;
+  border-radius: 3px;
+  text-align: center;
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 45%, transparent 60%) no-repeat,
+    linear-gradient(180deg, #f4d98f, #d1a24a 48%, #b4842e 52%, #e1b964);
+  background-size: 250% 100%, 100% 100%;
+  background-position: 120% 0, 0 0;
+  box-shadow:
+    0 2px 3px rgba(0,0,0,0.55),
+    inset 0 1px 0 rgba(255,255,255,0.55),
+    inset 0 -1px 0 rgba(0,0,0,0.25);
+  transition: background-position .8s ease;
+}
+/* Screw heads */
+.tc-plate::before,
+.tc-plate::after {
+  content: "";
+  position: absolute; top: 50%;
+  width: 3px; height: 3px; margin-top: -1.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff4cf, #7a5514);
+}
+.tc-plate::before { left: 3px; }
+.tc-plate::after { right: 3px; }
+.tc-plate:hover { background-position: -40% 0, 0 0; }
+
+.tc-plate-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 700 10.5px/1.15 'Arial Narrow', Arial, sans-serif;
+  letter-spacing: 0.02em;
+  color: #3b2705;
+  text-shadow: 0 1px 0 rgba(255,240,200,0.7); /* engraved */
+}
+.tc-plate-sub {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  margin-top: 1px;
+  font: 700 9.5px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: #5a3d0c;
+  text-shadow: 0 1px 0 rgba(255,240,200,0.6);
+}
+
+/* ---- Empty shelf ---- */
+.tc-empty {
+  align-self: center;
+  padding: 0 16px;
+  text-align: center;
+  font: 600 13px 'Arial Narrow', Arial, sans-serif;
+  color: rgba(var(--tc-light), 0.55);
+  letter-spacing: 0.03em;
+}
+
+/* ---- Front glass: glare streaks + edge highlight ---- */
+.tc-glass {
+  position: absolute; inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 6px;
+  background:
+    linear-gradient(112deg, transparent 8%, rgba(255,255,255,0.07) 11%, rgba(255,255,255,0.02) 17%, transparent 19%),
+    linear-gradient(112deg, transparent 58%, rgba(255,255,255,0.045) 60%, transparent 66%),
+    linear-gradient(180deg, rgba(255,255,255,0.05), transparent 22%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 1px 1px 0 rgba(255,255,255,0.12);
+}
+
+/* ---- Compact (player distinctions) ---- */
+.tc-compact .tc-frame { box-shadow: inset 0 2px 0 rgba(255,255,255,0.1), inset 0 0 18px rgba(0,0,0,0.5); }
+
+/* ---- Motion ---- */
+@keyframes tc-lights-on {
+  0%   { opacity: 0; }
+  30%  { opacity: 0.55; }
+  40%  { opacity: 0.15; }
+  60%  { opacity: 0.85; }
+  100% { opacity: 0.75; }
+}
+@keyframes tc-place {
+  0%   { opacity: 0; transform: translateY(-10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-spot, .tc-piece { animation: none !important; }
+  .tc-piece, .tc-plate { transition: none !important; }
+}
