@@ -23,8 +23,9 @@ const FRAMES = {
   SILVER: { bg: "linear-gradient(160deg,#F4F6F8 0%,#BFC6CD 55%,#8E979F 100%)", ink: "#1D2329", sub: "rgba(29,35,41,0.65)", plate: "rgba(255,255,255,0.45)" },
   GOLD: { bg: "linear-gradient(160deg,#FFE9A8 0%,#E2B33F 55%,#B07F14 100%)", ink: "#2A1E02", sub: "rgba(42,30,2,0.66)", plate: "rgba(255,255,255,0.38)" },
   PLATINUM: {
-    bg: "linear-gradient(160deg,#FBFDFF 0%,#D6E2EC 35%,#A9BCCB 65%,#7E93A6 100%)",
-    border: "linear-gradient(160deg,#FFFFFF,#8FA6B8 50%,#E8F0F6)",
+    // Banded, cooler metal with a dark steel rim, so it never reads as Silver.
+    bg: "linear-gradient(160deg,#F4FAFF 0%,#C9DCE8 22%,#93AFC2 40%,#E9F2F8 52%,#8EA8BB 70%,#5E788B 100%)",
+    border: "linear-gradient(160deg,#E9F3FA,#3E5566 35%,#B9CCD9 60%,#2C3E4C)",
     ink: "#13212D", sub: "rgba(19,33,45,0.62)", plate: "rgba(255,255,255,0.55)", fx: ["shine"],
   },
   RUBY: {
