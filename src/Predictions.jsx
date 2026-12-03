@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Trophy, Medal, Lock, Megaphone, ArrowUpRight } from "lucide-react";
+import { Trophy, Medal, Lock, ArrowUpRight } from "lucide-react";
 import { api } from "./lib/api";
 import {
   C, font, mono, fmtTime, fmtCompact, normalizeTeam,
@@ -420,13 +420,11 @@ function PredictionGroup({ group, busyKey, pulse, clearing, receipts, onPick, on
         <div className="overflow-x-auto">
         <table className="w-full" style={{ tableLayout: "fixed", minWidth: 520 }}>
           <colgroup>
-            <col className="hidden sm:table-column" style={{ width: 48 }} />
             <col style={{ width: "auto" }} />
             <col style={{ width: 36 }} />
             <col style={{ width: 92 }} />
             <col style={{ width: 36 }} />
             <col style={{ width: "auto" }} />
-            <col className="hidden sm:table-column" style={{ width: 48 }} />
             <col style={{ width: 96 }} />
             <col style={{ width: 132 }} />
           </colgroup>
@@ -472,41 +470,15 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
     ? <button onClick={() => onOpenClub(tm.id)} className="hidden sm:block text-sm font-semibold truncate hover:underline max-w-full" style={{ color: C.ink, ...font }}>{tm.name}</button>
     : <span className="hidden sm:block text-sm font-semibold truncate" style={{ color: C.ink, ...font }}>{tm?.name || t("pred.tbd")}</span>;
 
-  const cell = "px-2 py-3 align-middle";
-  const border = { borderBottom: `1px solid ${C.line}` };
+  // The match line has no bottom border: the advantage bar row below closes it.
+  const cell = "px-2 pt-3 pb-1 align-middle";
+  const border = {};
 
-  // On row hover, a marker on the far left (home) and far right (away) of the
-  // row cycles between the team's crowd influence and its total squad level.
-  const [hover, setHover] = useState(false);
-  const [metric, setMetric] = useState("influence");
-  useEffect(() => {
-    if (!hover) { setMetric("influence"); return; }
-    const iv = setInterval(() => setMetric(m => (m === "influence" ? "level" : "influence")), 1600);
-    return () => clearInterval(iv);
-  }, [hover]);
-
-  const peek = (side, align) => {
-    const isInf = metric === "influence";
-    const val = isInf
-      ? (side === "home" ? match.homeInfluence : match.awayInfluence)
-      : (side === "home" ? match.homeTotalLevel : match.awayTotalLevel);
-    return (
-      <span
-        className={`flex items-center gap-1 text-xs font-bold ${align === "right" ? "justify-end" : "justify-start"}`}
-        style={{ height: 16, color: C.slate, ...mono, opacity: hover ? 1 : 0, transition: "opacity 140ms ease-out", pointerEvents: "none" }}
-        title={isInf ? t("pred.influence") : t("pred.totalLevel")}
-      >
-        {isInf ? <Megaphone size={14} color={C.turf} /> : <ResourceIcon cell={RESOURCE_ICON.LEVEL} size={14} />}
-        {fmtCompact(val ?? 0)}
-      </span>
-    );
-  };
+  const edge = matchEdge(match);
 
   return (
-    <tr onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <td className={`${cell} hidden sm:table-cell text-right`} style={border}>
-        {peek("home", "right")}
-      </td>
+    <>
+    <tr>
       <td className={`${cell} text-right`} style={border}>
         <div className="flex flex-col items-end">{teamName(home)}</div>
       </td>
@@ -530,9 +502,6 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
       </td>
       <td className={`${cell} text-left`} style={border}>
         <div className="flex flex-col items-start">{teamName(away)}</div>
-      </td>
-      <td className={`${cell} hidden sm:table-cell text-left`} style={border}>
-        {peek("away", "left")}
       </td>
       <td className={`${cell} text-center`} style={border}>
         {hasSuper ? (
@@ -625,5 +594,66 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
         )}
       </td>
     </tr>
+    <tr>
+      <td colSpan={5} className="px-2 pb-3 pt-1" style={{ borderBottom: `1px solid ${C.line}` }}>
+        <AdvantageBar edge={edge} homeName={home?.name} awayName={away?.name} />
+      </td>
+      <td colSpan={2} style={{ borderBottom: `1px solid ${C.line}` }} />
+    </tr>
+    </>
+  );
+}
+
+// Same strength formula the match sim uses (backend utils/matchSim.js):
+// squad level, +5% at home, plus 0.05 strength per crowd-influence point.
+const HOME_ADVANTAGE = 1.05;
+const INFLUENCE_WEIGHT = 0.05;
+
+/** Home share of the combined strength (0..1), or null when there's nothing to compare. */
+function matchEdge(match) {
+  const hs = (match.homeTotalLevel || 0) * HOME_ADVANTAGE + (match.homeInfluence || 0) * INFLUENCE_WEIGHT;
+  const as = (match.awayTotalLevel || 0) + (match.awayInfluence || 0) * INFLUENCE_WEIGHT;
+  if (hs + as <= 0) return null;
+  return hs / (hs + as);
+}
+
+/**
+ * A hairline under the match: it fills from the centre toward the favoured
+ * side. Strength gaps are usually small, so the gap is amplified (a 62/38
+ * split already reaches the team's end of the bar).
+ */
+function AdvantageBar({ edge, homeName, awayName }) {
+  const { t } = useI18n();
+  if (edge == null) return <div style={{ height: 3 }} />;
+  const diff = edge - 0.5;
+  const reach = Math.min(1, Math.abs(diff) * 4); // 0..1 of one half
+  const even = reach < 0.04;
+  const favHome = diff > 0;
+  const pct = Math.round(Math.max(edge, 1 - edge) * 100);
+  const title = even
+    ? t("pred.edgeEven")
+    : t("pred.edgeFavored", { team: (favHome ? homeName : awayName) || "", n: pct });
+  return (
+    <div
+      className="relative w-full rounded-full overflow-hidden"
+      style={{ height: 3, background: C.line }}
+      title={title}
+      aria-label={title}
+    >
+      {even ? (
+        <div className="absolute top-0 h-full" style={{ left: "calc(50% - 4px)", width: 8, background: C.slate }} />
+      ) : (
+        <div
+          className="absolute top-0 h-full"
+          style={{
+            [favHome ? "right" : "left"]: "50%",
+            width: `${Math.max(4, reach * 50)}%`,
+            background: favHome ? "#2E74C9" : C.red, // home (left) blue, away (right) red
+            borderRadius: 999,
+            transition: "width 300ms ease-out",
+          }}
+        />
+      )}
+    </div>
   );
 }
