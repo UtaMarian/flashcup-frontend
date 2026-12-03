@@ -1,0 +1,64 @@
+/* =========================================================
+   PLAYER CARD — effects for the higher frames (see FRAMES in
+   src/PlayerCard.jsx). Pure decoration: pointer-events off.
+   ========================================================= */
+
+/* Slow diagonal light sweep, like foil catching the light (Platinum+). */
+.pc-shine {
+  position: absolute; inset: -40%;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.28) 48%, rgba(255,255,255,0.08) 52%, transparent 58%);
+  mix-blend-mode: soft-light;
+  animation: pc-shine 6.5s ease-in-out infinite;
+}
+.pc-card:hover .pc-shine { animation-duration: 2.2s; }
+@keyframes pc-shine {
+  0%, 15%  { transform: translateX(-45%); }
+  60%, 100% { transform: translateX(45%); }
+}
+
+/* Twinkling glints (Diamond, Elite). */
+.pc-sparkle {
+  position: absolute; inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 14% 18%, #fff 0 1.2px, transparent 2.5px),
+    radial-gradient(circle at 82% 12%, #fff 0 1.5px, transparent 3px),
+    radial-gradient(circle at 90% 46%, #fff 0 1px, transparent 2.5px),
+    radial-gradient(circle at 8% 58%, #fff 0 1.3px, transparent 3px),
+    radial-gradient(circle at 70% 30%, #fff 0 0.9px, transparent 2px),
+    radial-gradient(circle at 26% 36%, #fff 0 1px, transparent 2.2px);
+  filter: drop-shadow(0 0 3px rgba(255,255,255,0.9));
+  animation: pc-twinkle 3.2s ease-in-out infinite;
+}
+.pc-sparkle::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 60% 8%, #fff 0 1.2px, transparent 2.6px),
+    radial-gradient(circle at 20% 80%, #fff 0 1px, transparent 2.4px),
+    radial-gradient(circle at 92% 70%, #fff 0 1.4px, transparent 3px),
+    radial-gradient(circle at 44% 22%, #fff 0 0.9px, transparent 2px);
+  animation: pc-twinkle 3.2s ease-in-out infinite 1.6s;
+}
+@keyframes pc-twinkle {
+  0%, 100% { opacity: 0.15; }
+  50%      { opacity: 1; }
+}
+
+/* Legend: the gold rim rotates slowly and glows. */
+@property --pc-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.pc-aura {
+  animation: pc-aura-spin 7s linear infinite;
+  box-shadow: 0 10px 30px rgba(11,20,32,0.25), 0 0 22px rgba(245,210,122,0.35) !important;
+}
+@keyframes pc-aura-spin { to { --pc-angle: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-shine, .pc-sparkle, .pc-sparkle::after, .pc-aura { animation: none !important; }
+}

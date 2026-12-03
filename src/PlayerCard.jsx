@@ -13,12 +13,47 @@ import { useI18n } from "./i18n.jsx";
    Data: GET /players/:id/profile → card, or /players/me/card.
 --------------------------------------------------------- */
 
+/* Frame by level (backend: playerCardService FRAME_TIERS):
+   Bronze 1 · Silver 25 · Gold 50 · Platinum 75 · Ruby 100 · Sapphire 115 ·
+   Diamond 125 · Elite 140 · Legend 150.
+   `border` = the 3px rim (defaults to bg); `fx` = extra layers (playerCard.css):
+   shine = slow light sweep, sparkle = glints, aura = animated gold rim. */
 const FRAMES = {
   BRONZE: { bg: "linear-gradient(160deg,#E7B98A 0%,#B9773F 55%,#8A5328 100%)", ink: "#2B1708", sub: "rgba(43,23,8,0.68)", plate: "rgba(255,255,255,0.32)" },
   SILVER: { bg: "linear-gradient(160deg,#F4F6F8 0%,#BFC6CD 55%,#8E979F 100%)", ink: "#1D2329", sub: "rgba(29,35,41,0.65)", plate: "rgba(255,255,255,0.45)" },
   GOLD: { bg: "linear-gradient(160deg,#FFE9A8 0%,#E2B33F 55%,#B07F14 100%)", ink: "#2A1E02", sub: "rgba(42,30,2,0.66)", plate: "rgba(255,255,255,0.38)" },
-  LEGEND: { bg: "linear-gradient(160deg,#2B3440 0%,#14181C 60%,#0B0E11 100%)", ink: "#F5D27A", sub: "rgba(245,247,242,0.68)", plate: "rgba(255,255,255,0.08)" },
+  PLATINUM: {
+    bg: "linear-gradient(160deg,#FBFDFF 0%,#D6E2EC 35%,#A9BCCB 65%,#7E93A6 100%)",
+    border: "linear-gradient(160deg,#FFFFFF,#8FA6B8 50%,#E8F0F6)",
+    ink: "#13212D", sub: "rgba(19,33,45,0.62)", plate: "rgba(255,255,255,0.55)", fx: ["shine"],
+  },
+  RUBY: {
+    bg: "linear-gradient(160deg,#FF7A8F 0%,#D3173A 40%,#8E0B25 75%,#4F0614 100%)",
+    border: "linear-gradient(160deg,#FFC2CC,#B3122F 45%,#FF8FA2 80%,#5C0717)",
+    ink: "#FFF4F6", sub: "rgba(255,236,240,0.75)", plate: "rgba(255,255,255,0.18)", fx: ["shine"],
+  },
+  SAPPHIRE: {
+    bg: "linear-gradient(160deg,#7FC0FF 0%,#2269E0 40%,#123E99 75%,#081E52 100%)",
+    border: "linear-gradient(160deg,#CFE6FF,#1A55C2 45%,#8CC4FF 80%,#0A2460)",
+    ink: "#F2F8FF", sub: "rgba(226,239,255,0.75)", plate: "rgba(255,255,255,0.18)", fx: ["shine"],
+  },
+  DIAMOND: {
+    bg: "linear-gradient(160deg,#FFFFFF 0%,#E3F6FF 25%,#BDE6F7 50%,#E7DCFF 72%,#A9D3EE 100%)",
+    border: "conic-gradient(from 200deg,#FFFFFF,#9EE7FF,#E0C9FF,#FFFFFF,#8FD3F2,#F5E1FF,#FFFFFF)",
+    ink: "#0C2433", sub: "rgba(12,36,51,0.62)", plate: "rgba(255,255,255,0.6)", fx: ["shine", "sparkle"],
+  },
+  ELITE: {
+    bg: "linear-gradient(160deg,#7B4CC8 0%,#4A2290 40%,#2A1060 75%,#140632 100%)",
+    border: "linear-gradient(160deg,#E2CCFF,#5B2BA8 45%,#C49BFF 80%,#1E0845)",
+    ink: "#F6EEFF", sub: "rgba(236,224,255,0.75)", plate: "rgba(255,255,255,0.16)", fx: ["shine", "sparkle"],
+  },
+  LEGEND: {
+    bg: "linear-gradient(160deg,#2B3440 0%,#14181C 60%,#0B0E11 100%)",
+    border: "conic-gradient(from var(--pc-angle,0deg),#7A5A12,#F5D27A,#FFF3C4,#C9971F,#7A5A12,#F5D27A,#7A5A12)",
+    ink: "#F5D27A", sub: "rgba(245,247,242,0.68)", plate: "rgba(245,210,122,0.14)", fx: ["shine", "aura"],
+  },
 };
+export const CARD_FRAMES = Object.keys(FRAMES);
 
 /** Big back-of-shirt with name + number; text keeps a dark outline so it reads on any stripe colour. */
 export function ShirtBack({ primary = C.turf, secondary = "#FFFFFF", name, number, width = 150 }) {
@@ -115,9 +150,12 @@ export function PlayerCardView({ card, width = 260, attributes }) {
   const TraitIcon = trait?.icon;
 
   return (
-    <div className="rounded-2xl p-[3px] shrink-0" style={{ width, background: f.bg, boxShadow: "0 10px 30px rgba(11,20,32,0.25)" }}>
-      <div className="rounded-[14px] px-4 pt-3 pb-4 flex flex-col items-center relative overflow-hidden"
+    <div className={`pc-card rounded-2xl p-[3px] shrink-0${f.fx?.includes("aura") ? " pc-aura" : ""}`}
+      style={{ width, background: f.border || f.bg, boxShadow: "0 10px 30px rgba(11,20,32,0.25)" }}>
+      <div className="rounded-[14px] px-4 pt-3 pb-4 flex flex-col items-center relative overflow-hidden isolate"
         style={{ background: f.bg, border: "1px solid rgba(255,255,255,0.35)" }}>
+        {f.fx?.includes("shine") && <div className="pc-shine" aria-hidden="true" />}
+        {f.fx?.includes("sparkle") && <div className="pc-sparkle" aria-hidden="true" />}
         {/* Top band — left: level, position, flag, club · centre: shirt · right: attributes */}
         <div className="w-full flex items-center justify-between gap-1">
           <div className="flex flex-col items-center leading-none shrink-0 w-11">
