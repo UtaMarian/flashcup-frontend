@@ -1208,7 +1208,9 @@ function TrophyBanner({ post }) {
       <div className="min-w-0">
         <div className="text-[11px] uppercase tracking-widest font-bold mb-1" style={{ color: C.amber, ...font }}>{t("feed.trophyWon")} · {t(`trophy.${type}.label`)}</div>
         <div className="text-base font-bold" style={{ color: C.chalk, ...font }}>{post.text}</div>
-        <div className="text-xs mt-1" style={{ color: C.mist, ...font }}>{t(`trophy.${type}.desc`)}</div>
+        {t(`trophy.${type}.desc`) !== `trophy.${type}.desc` && (
+          <div className="text-xs mt-1" style={{ color: C.mist, ...font }}>{t(`trophy.${type}.desc`)}</div>
+        )}
         <div className="text-[11px] mt-2" style={{ color: C.mist, ...mono }}>{fmtDate(post.createdAt)}</div>
       </div>
     </div>
