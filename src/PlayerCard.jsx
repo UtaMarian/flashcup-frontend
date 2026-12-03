@@ -68,6 +68,36 @@ export function ShirtBack({ primary = C.turf, secondary = "#FFFFFF", name, numbe
   );
 }
 
+/** Universal card abbreviations, laid out like a classic football card:
+ *  left column PAC/SHO/PAS, right column DRI/DEF/PHY. */
+const CARD_ATTRS = [
+  { abbr: "PAC", key: "viteza", field: "attrSpeed" },
+  { abbr: "SHO", key: "atac", field: "attrAttack" },
+  { abbr: "PAS", key: "pase", field: "attrPassing" },
+  { abbr: "DRI", key: "tehnica", field: "attrTechnique" },
+  { abbr: "DEF", key: "aparare", field: "attrDefense" },
+  { abbr: "PHY", key: "fizic", field: "attrPhysical" },
+];
+
+function CardAttributes({ attributes, f }) {
+  const { t } = useI18n();
+  const cols = [CARD_ATTRS.slice(0, 3), CARD_ATTRS.slice(3)];
+  return (
+    <div className="w-full mt-2.5 grid grid-cols-2" style={{ borderTop: `1px solid ${f.sub}`, borderBottom: `1px solid ${f.sub}` }}>
+      {cols.map((col, ci) => (
+        <div key={ci} className="flex flex-col gap-0.5 py-1.5 px-2" style={ci === 0 ? { borderRight: `1px solid ${f.sub}` } : undefined}>
+          {col.map(a => (
+            <div key={a.abbr} className="flex items-baseline justify-center gap-1.5" title={t(`attr.${a.key}`)}>
+              <span className="w-10 text-right text-base font-extrabold tabular-nums" style={{ color: f.ink, ...mono }}>{attributes[a.field] ?? 0}</span>
+              <span className="w-8 text-xs font-bold tracking-wide" style={{ color: f.sub, ...font }}>{a.abbr}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function RatingChip({ value, title }) {
   if (value == null) {
     return <span className="w-9 h-6 rounded-sm flex items-center justify-center text-[11px]" style={{ background: "rgba(0,0,0,0.12)", color: "rgba(255,255,255,0.7)", ...mono }}>–</span>;
@@ -78,7 +108,8 @@ function RatingChip({ value, title }) {
   );
 }
 
-export function PlayerCardView({ card, width = 260 }) {
+/** `attributes` (optional): an object with the attr* fields — shown as PAC/SHO/… on the card. */
+export function PlayerCardView({ card, width = 260, attributes }) {
   const { t } = useI18n();
   if (!card) return null;
   const f = FRAMES[card.frame] || FRAMES.BRONZE;
@@ -112,6 +143,8 @@ export function PlayerCardView({ card, width = 260 }) {
             {t(`card.frame.${card.frame}`)}
           </div>
         </div>
+
+        {attributes && <CardAttributes attributes={attributes} f={f} />}
 
         <div className="w-full mt-3 rounded-lg px-2.5 py-2" style={{ background: "rgba(20,24,28,0.82)" }}>
           <div className="flex items-center justify-between mb-1.5">

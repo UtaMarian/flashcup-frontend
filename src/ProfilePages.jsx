@@ -399,7 +399,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
       {card && (
         <div className="flex justify-center">
-          <PlayerCardView card={card} width={260} />
+          <PlayerCardView card={card} width={260} attributes={user} />
         </div>
       )}
 
@@ -420,7 +420,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
       <Card>
         <SectionTitle eyebrow={t("pp.currentSeason")} title={t("pp.statistics")} />
-        <div className="grid sm:grid-cols-2 gap-4 mb-6">
+        <div className={`grid sm:grid-cols-2 gap-4${card ? "" : " mb-6"}`}>
           <div className="p-4 rounded-lg" style={{ background: "#F7F8F6" }}>
             <IconStat icon={Target} label={t("trf.thGoals")} value={seasonStats.goals} />
           </div>
@@ -428,16 +428,21 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
             <IconStat icon={Handshake} label={t("trf.thAssists")} value={seasonStats.assists} />
           </div>
         </div>
-        <div className="text-xs uppercase tracking-widest mb-3" style={{ color: C.slate, ...font }}>{t("train.attributes")}</div>
-        <div className="flex flex-col gap-3">
-          {TRAIT_LIST.map(tr => (
-            <div key={tr.key} className="flex items-center gap-4">
-              <div className="w-24 shrink-0 text-sm font-bold" style={{ color: C.ink, ...font }}>{t(`attr.${tr.key}`)}</div>
-              <div className="flex-1"><Bar value={user[tr.field] ?? 0} max={ATTRIBUTE_MAX} color={C.turf} height={10} /></div>
-              <div className="w-14 text-right text-sm font-bold" style={mono}>{user[tr.field] ?? 0}</div>
+        {/* Attributes live on the player card (PAC/SHO/…); only list them here when there is no card. */}
+        {!card && (
+          <>
+            <div className="text-xs uppercase tracking-widest mb-3" style={{ color: C.slate, ...font }}>{t("train.attributes")}</div>
+            <div className="flex flex-col gap-3">
+              {TRAIT_LIST.map(tr => (
+                <div key={tr.key} className="flex items-center gap-4">
+                  <div className="w-24 shrink-0 text-sm font-bold" style={{ color: C.ink, ...font }}>{t(`attr.${tr.key}`)}</div>
+                  <div className="flex-1"><Bar value={user[tr.field] ?? 0} max={ATTRIBUTE_MAX} color={C.turf} height={10} /></div>
+                  <div className="w-14 text-right text-sm font-bold" style={mono}>{user[tr.field] ?? 0}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
       </Card>
 
       <Card>
