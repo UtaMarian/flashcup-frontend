@@ -22,8 +22,8 @@ function Preview({ title, text }) {
     <div className="flex items-start gap-3 rounded-xl border border-[#F2D9AE] bg-[#FFF8E8] p-3">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FCEED2] text-[#D98F1F]"><RiMegaphoneLine className="size-4" aria-hidden /></span>
       <div className="min-w-0">
-        {title && <div className="text-body-2-semibold text-text-primary">{title}</div>}
-        <p className="whitespace-pre-wrap text-body-2-regular text-text-secondary">{text || "Textul anunțului apare aici."}</p>
+        {title && <div className="text-body-2-semibold text-[#0b1420]">{title}</div>}
+        <p className="whitespace-pre-wrap text-body-2-regular text-[#5b6660]">{text || "Textul anunțului apare aici."}</p>
       </div>
     </div>
   );

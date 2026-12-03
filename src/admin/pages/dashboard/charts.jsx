@@ -3,7 +3,8 @@ import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 import { fmtCompact } from "../../../ui.jsx";
-import { VIZ, AXIS, ChartTooltip } from "../../ui.jsx";
+import { axisProps, ChartTooltip } from "../../ui.jsx";
+import { useViz } from "../../theme.jsx";
 
 /* Dashboard charts (Recharts). One count axis each — never a dual axis. */
 
@@ -12,25 +13,27 @@ export const dayLabel = (iso) =>
 
 const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmtCompact(Math.abs(v));
 const BAR_RADIUS = [4, 4, 0, 0];
-const xAxis = <XAxis dataKey="day" tickFormatter={dayLabel} minTickGap={28} {...AXIS} />;
-const grid = <CartesianGrid vertical={false} stroke={VIZ.grid} />;
-const hoverBand = { fill: "rgba(0,0,0,0.04)" };
+const xAxisFor = (AXIS) => <XAxis dataKey="day" tickFormatter={dayLabel} minTickGap={28} {...AXIS} />;
+const gridFor = (VIZ) => <CartesianGrid vertical={false} stroke={VIZ.grid} />;
+const hoverBand = { fill: "rgba(128,128,128,0.12)" };
 
 /** Label only the most recent point of a line (selective direct label). */
-function LastPointLabel({ x, y, index, value, count }) {
+function LastPointLabel({ x, y, index, value, count, color }) {
   if (index !== count - 1 || value == null) return null;
   return (
-    <text x={x - 8} y={y - 10} textAnchor="end" fontSize="12" fontWeight="600" fill="#191919">{value}</text>
+    <text x={x - 8} y={y - 10} textAnchor="end" fontSize="12" fontWeight="600" fill={color}>{value}</text>
   );
 }
 
 /** Daily active users (line) + new signups (bars) — both counts, one axis. */
 export function EngagementChart({ series }) {
+  const VIZ = useViz();
+  const AXIS = axisProps(VIZ);
   return (
     <ResponsiveContainer width="100%" height={240}>
       <ComposedChart data={series} margin={{ top: 20, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%">
-        {grid}
-        {xAxis}
+        {gridFor(VIZ)}
+        {xAxisFor(AXIS)}
         <YAxis width={36} allowDecimals={false} tickFormatter={fmtCompact} {...AXIS} />
         <Tooltip
           cursor={hoverBand}
@@ -46,7 +49,7 @@ export function EngagementChart({ series }) {
         <Line
           dataKey="dau" type="monotone" stroke={VIZ.series1} strokeWidth={2} dot={false}
           activeDot={{ r: 4, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false}
-          label={<LastPointLabel count={series.length} />}
+          label={<LastPointLabel count={series.length} color={VIZ.text} />}
         />
       </ComposedChart>
     </ResponsiveContainer>
@@ -68,12 +71,14 @@ function DownBar({ x, y, width, height, fill }) {
 
 /** Inflow above / outflow below a zero baseline, per day (diverging bars). */
 export function FlowChart({ series, unit }) {
+  const VIZ = useViz();
+  const AXIS = axisProps(VIZ);
   const data = series.map((d) => ({ ...d, out: -d.outflow }));
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} stackOffset="sign" margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%">
-        {grid}
-        {xAxis}
+        {gridFor(VIZ)}
+        {xAxisFor(AXIS)}
         <YAxis width={44} tickFormatter={signed} {...AXIS} />
         <ReferenceLine y={0} stroke={VIZ.baseline} />
         <Tooltip
@@ -96,11 +101,13 @@ export function FlowChart({ series, unit }) {
 
 /** Completed transfers per day; fee volume in the tooltip. */
 export function TransfersChart({ series }) {
+  const VIZ = useViz();
+  const AXIS = axisProps(VIZ);
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%">
-        {grid}
-        {xAxis}
+        {gridFor(VIZ)}
+        {xAxisFor(AXIS)}
         <YAxis width={30} allowDecimals={false} {...AXIS} />
         <Tooltip
           cursor={hoverBand}

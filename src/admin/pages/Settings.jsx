@@ -151,7 +151,7 @@ export default function SettingsPage() {
                 {g.fields.map(([key, label, hint]) => (
                   <NumberField
                     key={key}
-                    label={<span className={cx(changed.includes(key) && "text-accent-700")}>{label}</span>}
+                    label={<span className={cx(changed.includes(key) && "text-accent-700 dark:text-accent-300")}>{label}</span>}
                     hint={hint || (changed.includes(key) ? `Înainte: ${saved[key]}` : undefined)}
                     value={draft[key]}
                     onChange={(v) => set(key, v)}

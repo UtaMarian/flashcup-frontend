@@ -10,7 +10,8 @@ import { cx } from "@/utils/cx";
 import { api } from "../../lib/api";
 import { setVisibleInterval } from "../../lib/poll";
 import { fmtCompact } from "../../ui.jsx";
-import { Panel, KpiCard, ChartLegend, EmptyState, BarList, VIZ } from "../ui.jsx";
+import { Panel, KpiCard, ChartLegend, EmptyState, BarList } from "../ui.jsx";
+import { useViz } from "../theme.jsx";
 import { EngagementChart, FlowChart, TransfersChart, dayLabel } from "./dashboard/charts.jsx";
 import { AttentionPanel, SystemPanel, buildAttention } from "./dashboard/attention.jsx";
 
@@ -97,6 +98,7 @@ function Segmented({ value, onChange, options, label }) {
 }
 
 export default function Dashboard({ onNavigate }) {
+  const VIZ = useViz();
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");

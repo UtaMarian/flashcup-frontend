@@ -69,8 +69,8 @@ export function MonthGrid({ month, selected, onDayPress, isDayDisabled, renderDa
               "flex flex-col gap-0.5 p-1 text-start outline-none",
               minCellHeight,
               inMonth ? "bg-background-primary-default" : "bg-background-secondary-default/60",
-              !disabled && "cursor-pointer hover:bg-accent-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
-              isSelected && "bg-accent-50 ring-2 ring-inset ring-accent-500",
+              !disabled && "cursor-pointer hover:bg-accent-50/60 dark:hover:bg-accent-950/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
+              isSelected && "bg-accent-50 dark:bg-accent-950/60 ring-2 ring-inset ring-accent-500",
             )}
           >
             <span

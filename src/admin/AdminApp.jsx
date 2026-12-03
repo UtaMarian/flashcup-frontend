@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { RiArrowLeftLine, RiMenuLine, RiSearchLine } from "@remixicon/react";
+import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { RiArrowLeftLine, RiMenuLine, RiSearchLine, RiMoonLine, RiSunLine } from "@remixicon/react";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
 import { Button } from "@/components/base/buttons/button";
 import { CommandPalette, CommandPaletteItem, CommandPaletteSection } from "@/components/base/command-palette/command-palette";
 import { Drawer } from "@/components/base/drawer/drawer";
 import { Toaster } from "@/components/base/toast/toast";
 import { TemplateCopyProvider } from "@/components/foundations/template-copy/template-copy";
-import "./admin.css";
 import { Loader } from "../ui.jsx";
+import { mountAdminStyles } from "./styles.js";
+import { AdminThemeProvider, useAdminTheme } from "./theme.jsx";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { ADMIN_NAV, findAdminPage } from "./nav.js";
 import { useAdminRoute, clearAdminHash } from "./route.js";
@@ -15,12 +16,48 @@ import { useAdminT, boarduiTranslator } from "./i18n.js";
 
 const COLLAPSE_KEY = "fc.admin.sidebarCollapsed";
 
+/**
+ * Mounts the admin stylesheet (and removes it on the way out) before the
+ * panel first renders, so nothing measures or paints unstyled.
+ */
+export default function AdminApp(props) {
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const unmount = mountAdminStyles();
+    setReady(true);
+    return unmount;
+  }, []);
+  if (!ready) return null;
+  return (
+    <AdminThemeProvider>
+      <AdminShell {...props} />
+    </AdminThemeProvider>
+  );
+}
+
+/** Light / dark switch for the top bar. */
+function ThemeToggle() {
+  const { at } = useAdminT();
+  const { theme, toggle } = useAdminTheme();
+  const dark = theme === "dark";
+  return (
+    <Button
+      variant="secondary" size="small" iconOnly
+      leadingIcon={dark ? RiSunLine : RiMoonLine}
+      aria-label={dark ? at("shell.lightMode") : at("shell.darkMode")}
+      title={dark ? at("shell.lightMode") : at("shell.darkMode")}
+      onClick={toggle}
+    />
+  );
+}
+
 /* ---------------------------------------------------------
    ADMIN SHELL — full-screen dashboard layout (BoardUI): grouped sidebar,
    top bar with breadcrumbs, Ctrl+K command palette, deep-linkable sections.
 --------------------------------------------------------- */
-export default function AdminApp({ user, onExit, onLogout }) {
-  const { at, t, lang } = useAdminT();
+function AdminShell({ user, onExit, onLogout }) {
+  const { at, lang } = useAdminT();
+  const { theme, toggle: toggleTheme } = useAdminTheme();
   const [page, navigate] = useAdminRoute();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
@@ -54,7 +91,8 @@ export default function AdminApp({ user, onExit, onLogout }) {
         <AdminSidebar {...sidebarProps} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
       </div>
 
-      <Drawer isOpen={mobileNav} onOpenChange={setMobileNav} placement="start" size="sm" aria-label={at("shell.openMenu")}>
+      <Drawer isOpen={mobileNav} onOpenChange={setMobileNav} placement="start" size="sm" aria-label={at("shell.openMenu")}
+        className="dark !border-white/10 !bg-[#0b1420]">
         <AdminSidebar {...sidebarProps} mobile onClose={() => setMobileNav(false)} />
       </Drawer>
 
@@ -75,6 +113,7 @@ export default function AdminApp({ user, onExit, onLogout }) {
             <BreadcrumbItem current>{title}</BreadcrumbItem>
           </Breadcrumb>
           <Button variant="secondary" size="small" leadingIcon={RiSearchLine} iconOnly aria-label={at("shell.search")} onClick={() => setPaletteOpen(true)} className="lg:hidden" />
+          <ThemeToggle />
           <Button variant="secondary" size="small" leadingIcon={RiArrowLeftLine} onClick={exit} className="max-sm:hidden">
             {at("shell.backToGame")}
           </Button>
@@ -104,6 +143,7 @@ export default function AdminApp({ user, onExit, onLogout }) {
         onAction={(key) => {
           const k = String(key);
           if (k === "action:exit") exit();
+          else if (k === "action:theme") toggleTheme();
           else navigate(k);
         }}
       >
@@ -117,6 +157,7 @@ export default function AdminApp({ user, onExit, onLogout }) {
           </CommandPaletteSection>
         ))}
         <CommandPaletteSection title={at("palette.actions")}>
+          <CommandPaletteItem id="action:theme" icon={theme === "dark" ? RiSunLine : RiMoonLine}>{at("palette.toggleTheme")}</CommandPaletteItem>
           <CommandPaletteItem id="action:exit" icon={RiArrowLeftLine}>{at("palette.goGame")}</CommandPaletteItem>
         </CommandPaletteSection>
       </CommandPalette>

@@ -4,27 +4,18 @@ import {
   RiArrowUpLine, RiArrowDownLine,
 } from "@remixicon/react";
 import { cx } from "@/utils/cx";
+import { useViz } from "./theme.jsx";
 
 /* ---------------------------------------------------------
    Shared building blocks for the admin pages, on BoardUI tokens.
 --------------------------------------------------------- */
 
-/** Chart palette — the validated data-viz defaults (light mode). */
-export const VIZ = {
-  series1: "#257de0", // categorical 1 — the main measure
-  series2: "#f47230", // categorical 2 — a second measure
-  negative: "#ec4647", // diverging pole — outflow
-  grid: "#ebebeb",
-  baseline: "#c9c9c9",
-  axis: "#666666",
-};
-
 /** Recharts axis styling: small, recessive, text ink (never series colour). */
-export const AXIS = {
-  tick: { fill: VIZ.axis, fontSize: 11 },
+export const axisProps = (viz) => ({
+  tick: { fill: viz.axis, fontSize: 11 },
   tickLine: false,
   axisLine: false,
-};
+});
 
 /** A white card section with an optional header row. */
 export function Panel({ title, description, actions, children, className, bodyClassName }) {
@@ -45,7 +36,9 @@ export function Panel({ title, description, actions, children, className, bodyCl
 }
 
 /** Tiny trend line for a KPI card — no axes, the card names it. */
-export function Sparkline({ values, color = VIZ.series1, height = 32 }) {
+export function Sparkline({ values, color: colorProp, height = 32 }) {
+  const viz = useViz();
+  const color = colorProp || viz.series1;
   if (!values || values.length < 2) return null;
   const max = Math.max(1, ...values);
   const w = 100;
@@ -172,7 +165,9 @@ export function EmptyState({ children }) {
 }
 
 /** Labelled horizontal bar list (ranking / funnel) — single hue, value at the end. */
-export function BarList({ rows, color = VIZ.series1, valueWidth = "w-16" }) {
+export function BarList({ rows, color: colorProp, valueWidth = "w-16" }) {
+  const viz = useViz();
+  const color = colorProp || viz.series1;
   const max = Math.max(1, ...rows.map((r) => r.max ?? r.value));
   return (
     <ul className="flex flex-col gap-2.5">

@@ -1,8 +1,10 @@
 /*
-  Admin panel stylesheet — imported only by the lazy admin chunk, so players
-  never download it. Brings in the BoardUI design system (theme tokens, type
-  scale, component styles) plus Tailwind utilities generated from the admin
-  and BoardUI sources only. No preflight: the main stylesheet already has it.
+  Admin panel stylesheet — inlined into the lazy admin chunk and only present
+  in the page while the admin is open (see src/admin/styles.js), so players
+  never download it and it can never override the game's styles. Brings in
+  the BoardUI design system (theme tokens, type scale, component styles) plus
+  Tailwind utilities generated from the admin and BoardUI sources only.
+  No preflight: the main stylesheet already has it.
 */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
@@ -13,6 +15,16 @@
 @source "../boardui";
 @source "./";
 
-.admin-root {
+/* Set on <html> while the admin is mounted; `dark` joins it in dark mode. */
+html.admin-active {
   --font-inter: "Inter Variable";
+  color-scheme: light;
+}
+html.admin-active.dark {
+  color-scheme: dark;
+}
+html.admin-active body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background-full);
+  color: var(--color-text-primary);
 }

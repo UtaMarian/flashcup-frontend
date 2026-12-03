@@ -96,7 +96,7 @@ export default function FormsPage() {
                       type="button" onClick={() => setOpenId(m.id)} aria-current={openId === m.id ? "true" : undefined}
                       className={cx(
                         "flex w-full cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                        openId === m.id ? "bg-accent-50" : "hover:bg-background-secondary-default",
+                        openId === m.id ? "bg-accent-50 dark:bg-accent-950/60" : "hover:bg-background-secondary-default",
                       )}
                     >
                       <span className="flex items-center gap-2">
@@ -138,7 +138,7 @@ function MessageView({ m, busy, onStatus, onReplied }) {
     >
       <div className="flex flex-col gap-5">
         <div>
-          <span className="mb-2 inline-flex rounded-md bg-accent-50 px-1.5 py-0.5 text-caption-1-semibold text-accent-700">{t(`fa.topic.${topicOf(m)}`)}</span>
+          <span className="mb-2 inline-flex rounded-md bg-accent-50 px-1.5 py-0.5 text-caption-1-semibold text-accent-700 dark:bg-accent-950/60 dark:text-accent-300">{t(`fa.topic.${topicOf(m)}`)}</span>
           <p className="whitespace-pre-wrap text-body-regular leading-relaxed text-text-primary">{m.message}</p>
         </div>
 

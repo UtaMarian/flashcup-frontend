@@ -40,7 +40,7 @@ function NavRow({ icon: Icon, label, selected, collapsed, onClick, href }) {
         collapsed ? "w-9" : "w-full",
         selected
           ? "bg-linear-to-b from-accent-500 to-accent-600 shadow-nav-selected"
-          : "hover:bg-background-secondary-hover",
+          : "hover:bg-white/8",
       )}
     >
       <span className="flex min-w-0 items-center gap-2">
@@ -67,8 +67,9 @@ export default function AdminSidebar({
   return (
     <aside
       className={cx(
-        "flex h-full shrink-0 flex-col justify-between overflow-hidden",
-        mobile ? "w-full p-3" : "rounded-3xl border border-border-button-white bg-background-secondary-default shadow-sidebar",
+        // Always dark, whatever the panel theme: `dark` flips the BoardUI tokens inside.
+        "dark flex h-full shrink-0 flex-col justify-between overflow-hidden text-text-primary",
+        mobile ? "w-full p-3" : "rounded-3xl border border-white/8 bg-[#0b1420] shadow-sidebar",
         !mobile && "transition-[width] duration-300 ease-in-out",
         !mobile && (isCollapsed ? "w-[60px] px-[11px] py-3" : "w-[248px] p-3"),
       )}
@@ -106,7 +107,7 @@ export default function AdminSidebar({
           onClick={onOpenPalette}
           title={isCollapsed ? at("shell.search") : undefined}
           className={cx(
-            "flex cursor-pointer items-center gap-2 rounded-full bg-background-tertiary-default p-2 hover:bg-background-tertiary-hover/55",
+            "flex cursor-pointer items-center gap-2 rounded-full bg-white/8 p-2 hover:bg-white/12",
             "transition-[width] duration-300 ease-in-out",
             isCollapsed ? "w-9" : "w-full",
           )}
@@ -148,7 +149,7 @@ export default function AdminSidebar({
       {/* Footer: back to game, account */}
       <div className="flex w-full shrink-0 flex-col gap-2 pt-3">
         <NavRow icon={RiArrowLeftLine} label={at("shell.backToGame")} collapsed={isCollapsed} onClick={onExit} href="#" />
-        <div className={cx("flex items-center gap-2.5 rounded-2xl bg-background-primary-default p-1.5 shadow-xs", isCollapsed ? "w-9 justify-center p-0.5" : "w-full")}>
+        <div className={cx("flex items-center gap-2.5 rounded-2xl bg-white/6 p-1.5", isCollapsed ? "w-9 justify-center p-0.5" : "w-full")}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-100 text-caption-1-semibold text-accent-800">
             {initials}
           </span>
@@ -157,7 +158,7 @@ export default function AdminSidebar({
             <span className="text-caption-1-regular text-text-tertiary">{at("shell.admin")}</span>
           </Fade>
           {!isCollapsed && (
-            <button type="button" onClick={onLogout} aria-label={at("shell.logout")} title={at("shell.logout")} className="cursor-pointer rounded-lg p-1.5 text-foreground-icon-secondary hover:bg-background-secondary-hover">
+            <button type="button" onClick={onLogout} aria-label={at("shell.logout")} title={at("shell.logout")} className="cursor-pointer rounded-lg p-1.5 text-foreground-icon-secondary hover:bg-white/10">
               <RiLogoutBoxRLine className="size-[18px]" aria-hidden />
             </button>
           )}
