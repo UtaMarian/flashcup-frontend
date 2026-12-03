@@ -12,6 +12,13 @@ function isCupType(type) {
   return type && type !== "LIGA";
 }
 
+// Every pick pays a fixed x2; a superbet pays x{multiplier} in total instead.
+// Mirrors backend src/utils/predictions.js. Not shown as "odds" in the UI.
+const FIXED_PAYOUT_MULTIPLIER = 2;
+function potentialWin(mine) {
+  return Math.round(mine.stake * (mine.superMultiplier || FIXED_PAYOUT_MULTIPLIER));
+}
+
 function toMyPrediction(prediction) {
   return {
     id: prediction.id,
@@ -20,7 +27,6 @@ function toMyPrediction(prediction) {
     outcome: prediction.outcome,
     payout: prediction.payout,
     collected: !!prediction.collectedAt,
-    odds: prediction.odds ?? null,
     superMultiplier: prediction.superMultiplier ?? null,
   };
 }
@@ -135,7 +141,6 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
       myPrediction: {
         id: prev?.id ?? `tmp-${matchId}`, choice, stake,
         outcome: "PENDING", payout: null, collected: false,
-        odds: current?.odds?.[choice] ?? null, // the server locks the real price in its reply
         superMultiplier: prev?.superMultiplier ?? null,
       },
     });
@@ -545,7 +550,7 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
         ) : mine ? (
           <span
             className="hidden sm:inline text-[11px] whitespace-nowrap" style={{ color: C.slate, ...mono }}
-            title={mine.odds && !played ? t("pred.toWin", { n: fmtCompact(Math.round(mine.stake * mine.odds)) }) : undefined}
+            title={!played ? t("pred.toWin", { n: fmtCompact(potentialWin(mine)) }) : undefined}
           >
             {t("pred.stakeShort", { n: mine.stake })}
           </span>
@@ -595,13 +600,11 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
               } else if (match.locked) {
                 opacity = 0.35;
               }
-              // The price shown: the one locked on my pick, else the live quote.
-              const price = isMine && mine.odds ? mine.odds : (!match.locked ? match.odds?.[choice] : null);
               return (
                 <button
                   key={choice}
                   disabled={!clickable}
-                  title={removable ? t("pred.removeBet") : price ? `${t("pred.odds")} ${price.toFixed(2)}` : undefined}
+                  title={removable ? t("pred.removeBet") : undefined}
                   onClick={() => {
                     if (!clickable) return;
                     if (removable) onCancelPick(mine.id, match.id, choice);
@@ -615,7 +618,6 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
                 >
                   <span className={removable ? "group-hover/chip:hidden" : ""}>{choice}</span>
                   {removable && <span className="hidden group-hover/chip:inline">×</span>}
-                  {price != null && <span style={{ fontSize: 8.5, fontWeight: 600, opacity: 0.8, ...mono }}>{price.toFixed(2)}</span>}
                 </button>
               );
             })}
