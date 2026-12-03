@@ -1715,7 +1715,7 @@ function AnnouncementsList({ announcements }) {
   );
 }
 
-function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChanged, onOpenClub, onOpenMatch, onOpenPlayer }) {
+function Dashboard({ team, teamLoading, user,progression, setPage, onTeamChanged, onUserChanged, onOpenClub, onOpenMatch, onOpenPlayer }) {
   const { t } = useI18n();
   const [items, setItems] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
@@ -1760,6 +1760,12 @@ function Dashboard({ team, user, progression, setPage, onTeamChanged, onUserChan
       ? prev.filter(it => !(it.kind === "post" && it.post.id === postId))
       : prev.map(it => (it.kind === "post" && it.post.id === postId) ? { ...it, post: nextPost } : it));
   };
+
+  // The user has a club but its details haven't arrived yet: wait instead of
+  // flashing the free-agent "Semnează" picker.
+  if (!team && teamLoading) {
+    return <div className="flex items-center justify-center py-24"><Loader size={34} /></div>;
+  }
 
   if (!team) {
     return (
@@ -2070,7 +2076,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
 /* ---------------------------------------------------------
    PROFILE
 --------------------------------------------------------- */
-function Profile({ user, team, onUpdate, onLogout, onOpenProfile }) {
+function Profile({ user, team, teamLoading, onUpdate, onLogout, onOpenProfile }) {
   const { t } = useI18n();
   const [names, setNames] = useState({ firstName: user.firstName, lastName: user.lastName, nationality: user.nationality || "" });
   const [pwd, setPwd] = useState({ currentPassword: "", newPassword: "", confirm: "" });
@@ -2180,6 +2186,8 @@ function Profile({ user, team, onUpdate, onLogout, onOpenProfile }) {
             </div>
           )}
         </Card>
+      ) : teamLoading ? (
+        <Loader />
       ) : (
         <TeamPicker onSigned={onUpdate} />
       )}
@@ -2994,7 +3002,9 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
     return () => window.removeEventListener("hashchange", onHash);
   }, [user.role]);
   const [team, setTeam] = useState(null);
-  const [teamLoading, setTeamLoading] = useState(false);
+  // Start "loading" when the user has a club, so the first render doesn't
+  // treat them as a free agent before the team request has even started.
+  const [teamLoading, setTeamLoading] = useState(() => !!user.teamId);
   const [stadiumMatchId, setStadiumMatchId] = useState(null);
   const [stadiumReturn, setStadiumReturn] = useState("match");
   const [clubTeamId, setClubTeamId] = useState(null);
@@ -3086,7 +3096,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
   return (
     <Shell role={role} page={shellPage} setPage={setPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
       <React.Suspense fallback={<Loader />}>
-        {page === "dashboard" && <Dashboard team={team} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
+        {page === "dashboard" && <Dashboard team={team} teamLoading={teamLoading} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
         {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
         {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
@@ -3110,7 +3120,7 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
           />
         )}
         {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
-        {page === "profile" && <Profile user={user} team={team} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
+        {page === "profile" && <Profile user={user} team={team} teamLoading={teamLoading} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
         {page === "contact" && <ContactPage user={user} onDone={() => setPage("dashboard")} />}
         {page === "privacy" && <LegalPage kind="privacy" />}
         {page === "terms" && <LegalPage kind="terms" />}
