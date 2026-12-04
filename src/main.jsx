@@ -9,6 +9,9 @@ import "./styles/tailwind.css";
 import App from "./App.jsx";
 import { I18nProvider } from "./i18n.jsx";
 
+// Bundle is in: nudge the cold-start loader (index.html) forward.
+window.FlashLoader?.setProgress(0.55);
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <I18nProvider>

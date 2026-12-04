@@ -9,9 +9,227 @@
     <title>Flash Cup</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Bebas+Neue&family=Oswald:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="preload" as="image" href="/loader/stadion_cover.webp" />
+    <link rel="preload" as="image" href="/loader/logo.webp" />
+    <!--
+      Cold-start loader. Lives here (not in React) so it paints before the JS bundle
+      has downloaded. Styles: public/loader/loader.css. React calls window.FlashLoader.done() once the boot request
+      (api.me) settles — see App.jsx. Inline on purpose: no extra request.
+    -->
+    <link rel="stylesheet" href="/loader/loader.css" />
   </head>
-  <body>
+  <body class="fl-loading">
+    <div id="fl-loader" role="status" aria-live="polite" aria-label="Flash Cup se încarcă">
+      <div class="fl-bg"></div>
+      <div class="fl-streak"></div>
+      <div class="fl-flood l"></div>
+      <div class="fl-flood r"></div>
+      <div class="fl-flashes"></div>
+      <canvas class="fl-embers"></canvas>
+      <div class="fl-vignette"></div>
+      <div class="fl-stage">
+        <div class="fl-logo-wrap">
+          <img class="fl-logo" src="/loader/logo.webp" alt="Flash Cup" />
+          <div class="fl-shine"></div>
+        </div>
+        <div class="fl-word" aria-hidden="true"><span>FLASH</span><span>CUP</span></div>
+        <div class="fl-tagline">Antrenează · Joacă · <b>Cucerește</b></div>
+        <div class="fl-pitchbar" aria-hidden="true">
+          <div class="fl-goal l"></div>
+          <div class="fl-strip"><div class="fl-fill"></div></div>
+          <div class="fl-goal r"></div>
+          <div class="fl-track">
+            <div class="fl-ball"><svg viewBox="0 0 100 100"></svg><div class="fl-ball-shadow"></div></div>
+          </div>
+        </div>
+        <div class="fl-scoreline">
+          <div class="fl-status">Aprindem nocturna…</div>
+          <div class="fl-clock"><span class="fl-live"></span><span class="fl-minute">0'</span><small>MIN</small></div>
+        </div>
+        <div class="fl-tip"><span class="tag">Sfat</span><p></p></div>
+      </div>
+      <div class="fl-burst"><i></i><b>GOL!</b></div>
+      <canvas class="fl-confetti"></canvas>
+    </div>
+    <script>
+      (function () {
+        var root = document.getElementById('fl-loader');
+        if (!root) return;
+        var $ = function (s) { return root.querySelector(s); };
+        var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Full show (intro + GOL!) only on the first open in this tab; a reload just fades out when ready.
+        var quick = false;
+        try { quick = sessionStorage.getItem('fl-loader-seen') === '1'; sessionStorage.setItem('fl-loader-seen', '1'); } catch (e) {}
+        if (quick) root.classList.add('quick');
+        var T0 = performance.now();
+        var INTRO = quick || reduce ? 0 : 1200;     // bar starts moving after the lights + logo
+        var MIN_SHOW = quick || reduce ? 0 : 2600;  // never flash the full show for less than this
+
+        /* Ball SVG: centre pentagon + 5 clipped outer pentagons + seams */
+        (function () {
+          var P = function (cx, cy, r, rot) { var a = []; for (var i = 0; i < 5; i++) { var t = (rot + i * 72) * Math.PI / 180; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; };
+          var pts = function (a) { return a.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' '); };
+          var line = function (a, b) { return '<line x1="' + a[0].toFixed(2) + '" y1="' + a[1].toFixed(2) + '" x2="' + b[0].toFixed(2) + '" y2="' + b[1].toFixed(2) + '"/>'; };
+          var center = P(50, 50, 15, -90), outer = [], g = '<polygon points="' + pts(center) + '" fill="#14181f"/>';
+          for (var k = 0; k < 5; k++) {
+            var a = (-90 + k * 72) * Math.PI / 180, poly = P(50 + 45 * Math.cos(a), 50 + 45 * Math.sin(a), 15, -90 + k * 72 + 180);
+            outer.push(poly);
+            g += '<polygon points="' + pts(poly) + '" fill="#14181f"/>' + line(center[k], poly[0]);
+          }
+          for (k = 0; k < 5; k++) {
+            var A = outer[k], B = outer[(k + 1) % 5], best = null, bd = 1e9;
+            A.forEach(function (x) { B.forEach(function (y) { var d = Math.hypot(x[0] - y[0], x[1] - y[1]); if (d < bd) { bd = d; best = [x, y]; } }); });
+            g += line(best[0], best[1]);
+          }
+          $('.fl-ball svg').innerHTML =
+            '<defs><radialGradient id="flbS" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#fff"/><stop offset="60%" stop-color="#e9ebee"/><stop offset="100%" stop-color="#9aa1ab"/></radialGradient>' +
+            '<radialGradient id="flbG" cx="35%" cy="28%" r="40%"><stop offset="0%" stop-color="#fff" stop-opacity=".85"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+            '<clipPath id="flbC"><circle cx="50" cy="50" r="47"/></clipPath></defs>' +
+            '<circle cx="50" cy="50" r="47" fill="url(#flbS)"/>' +
+            '<g clip-path="url(#flbC)"><g class="fl-spin" stroke="#2a2f38" stroke-width="1.6" stroke-linecap="round">' + g + '</g></g>' +
+            '<circle cx="50" cy="50" r="47" fill="url(#flbG)"/><circle cx="50" cy="50" r="47" fill="none" stroke="#3b3f47" stroke-width="2"/>';
+        })();
+        var spin = $('.fl-spin'), ball = $('.fl-ball'), statusEl = $('.fl-status'), minuteEl = $('.fl-minute'), tipEl = $('.fl-tip p');
+
+        var STAGES = [
+          [0.00, 'Aprindem nocturna…'], [0.12, 'Tundem gazonul…'], [0.24, 'Deschidem vestiarul…'],
+          [0.36, 'Încălzim jucătorii…'], [0.48, 'Reîncărcăm energia…'], [0.60, 'Galeria pregătește coregrafia…'],
+          [0.72, 'Lustruim trofeele din vitrină…'], [0.84, 'Arbitrul verifică VAR-ul…'], [0.95, 'Fluierul de start!']
+        ];
+        var TIPS = [
+          'Fiecare sesiune de antrenament costă energie, care se reface cu +1 la câteva minute.',
+          'Intră în stadion în timpul meciului și fă o coregrafie a galeriei pentru influență.',
+          'Meciurile se simulează automat la ora de start — le urmărești minut cu minut.',
+          'Nu uita de cadoul zilnic din Magazin!',
+          'Pariază pe rezultate la Predicții și câștigă tokeni.',
+          'Urmărește evenimentele pe timp limitat: XP dublu, roata norocului, super-pariu.',
+          'Trofeele cucerite cu echipa ajung în vitrina clubului tău.'
+        ];
+        var tipIdx = Math.floor(Math.random() * TIPS.length);
+        tipEl.textContent = TIPS[tipIdx];
+        var tipTimer = setInterval(function () {
+          tipEl.style.opacity = 0;
+          setTimeout(function () { tipIdx = (tipIdx + 1) % TIPS.length; tipEl.textContent = TIPS[tipIdx]; tipEl.style.opacity = 1; }, 350);
+        }, 4200);
+
+        var stage = -1, progress = 0;
+        function render(p) {
+          progress = p;
+          root.style.setProperty('--p', p);
+          minuteEl.textContent = Math.round(p * 90) + "'";
+          var w = ball.parentNode.clientWidth;
+          spin.setAttribute('transform', 'rotate(' + ((p * w) / (Math.PI * 44) * 360).toFixed(1) + ' 50 50)');
+          var s = 0;
+          for (var i = 0; i < STAGES.length; i++) if (p >= STAGES[i][0]) s = i;
+          if (s !== stage) {
+            stage = s;
+            statusEl.classList.add('swap');
+            setTimeout(function () { statusEl.textContent = STAGES[stage][1]; statusEl.classList.remove('swap'); }, 160);
+          }
+        }
+
+        /* Progress: trickles toward 90% until the app says it's ready, then sprints to 100%. */
+        var target = 0, ready = false, finishing = false, raf;
+        function tick(now) {
+          var t = now - T0 - INTRO;
+          if (t > 0 && !ready) target = Math.max(target, 0.9 * (1 - Math.exp(-t / 2600)));
+          var next = progress + (target - progress) * (ready ? 0.14 : 0.08);
+          if (ready && target - next < 0.004) next = 1;
+          render(Math.min(1, next));
+          if (progress >= 1) { finale(); return; }
+          raf = requestAnimationFrame(tick);
+        }
+
+        function finale() {
+          if (finishing) return;
+          finishing = true;
+          var leave = function () {
+            root.classList.add('is-done');
+            document.body.classList.remove('fl-loading');
+            clearInterval(tipTimer); clearInterval(flashTimer); cancelAnimationFrame(emberRAF);
+            setTimeout(function () { root.remove(); }, 700);
+          };
+          if (quick || reduce) { leave(); return; }
+          setTimeout(function () {
+            ball.classList.add('kick');
+            setTimeout(function () { $('.fl-goal.r').classList.add('ripple'); }, 260);
+            setTimeout(function () { root.classList.add('is-goal'); confetti(); }, 380);
+            setTimeout(leave, 1900);
+          }, 200);
+        }
+
+        function done() {
+          if (ready) return;
+          var wait = Math.max(0, MIN_SHOW - (performance.now() - T0));
+          setTimeout(function () { ready = true; target = 1; }, wait);
+        }
+        // Public API — React calls FlashLoader.done() after the boot request settles (App.jsx).
+        window.FlashLoader = {
+          setProgress: function (p) { target = Math.max(target, Math.min(0.95, p)); },
+          done: done
+        };
+        // Safety net: never trap the user behind the loader if the app fails to boot.
+        setTimeout(done, 20000);
+        raf = requestAnimationFrame(tick);
+
+        /* Camera flashes in the stands */
+        var flashes = $('.fl-flashes');
+        var flashTimer = setInterval(function () {
+          if (reduce || document.hidden) return;
+          var n = 1 + (Math.random() * 3 | 0);
+          for (var i = 0; i < n; i++) {
+            var f = document.createElement('i');
+            f.className = 'fl-camflash';
+            f.style.left = (8 + Math.random() * 84) + '%';
+            f.style.top = (Math.random() * 100) + '%';
+            flashes.appendChild(f);
+            setTimeout(function (el) { el.remove(); }.bind(null, f), 400);
+          }
+        }, 260);
+
+        /* Gold embers */
+        function size(c) { var d = window.devicePixelRatio || 1; c.width = innerWidth * d; c.height = innerHeight * d; c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+        var ec = $('.fl-embers'), ex = ec.getContext('2d'), embers = [], emberRAF;
+        size(ec);
+        for (var i = 0, n = Math.round(Math.min(70, innerWidth / 18)); i < n; i++) {
+          embers.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: .6 + Math.random() * 1.8, vy: .25 + Math.random() * .7, vx: (Math.random() - .5) * .3, a: .2 + Math.random() * .6, ph: Math.random() * 6.28 });
+        }
+        (function draw() {
+          ex.clearRect(0, 0, innerWidth, innerHeight);
+          ex.shadowColor = 'rgba(242,169,59,.9)'; ex.shadowBlur = 8;
+          embers.forEach(function (e) {
+            e.y -= e.vy; e.x += e.vx + Math.sin(e.ph += .02) * .25;
+            if (e.y < -10) { e.y = innerHeight + 10; e.x = Math.random() * innerWidth; }
+            ex.beginPath(); ex.arc(e.x, e.y, e.r, 0, 6.28);
+            ex.fillStyle = 'rgba(255,' + (190 + (e.r * 20 | 0)) + ',90,' + (e.a * (.6 + .4 * Math.sin(e.ph * 2))) + ')';
+            ex.fill();
+          });
+          if (!reduce) emberRAF = requestAnimationFrame(draw);
+        })();
+        addEventListener('resize', function () { if (root.isConnected) { size(ec); render(progress); } });
+
+        /* Confetti for GOL! */
+        function confetti() {
+          var cc = $('.fl-confetti'), cx = cc.getContext('2d'), W = innerWidth, H = innerHeight;
+          size(cc);
+          var cols = ['#F2A93B', '#FFE08A', '#D98F1F', '#F5F7F2', '#2E6BC6', '#1F6F4A'], parts = [];
+          for (var i = 0; i < 160; i++) {
+            var a = Math.random() * 6.28, sp = 4 + Math.random() * 9;
+            parts.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, rot: Math.random() * 6.28, vr: (Math.random() - .5) * .4, c: cols[Math.random() * cols.length | 0] });
+          }
+          var t0 = performance.now();
+          (function frame(now) {
+            cx.clearRect(0, 0, W, H);
+            parts.forEach(function (p) {
+              p.vy += .22; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+              cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
+            });
+            if (now - t0 < 2200) requestAnimationFrame(frame);
+          })(t0);
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

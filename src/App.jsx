@@ -3156,6 +3156,11 @@ export default function App() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Boot finished (session restored or not) → let the cold-start loader in index.html play out.
+  useEffect(() => {
+    if (!loading) window.FlashLoader?.done();
+  }, [loading]);
+
   const handleAuthed = ({ user, devCode }) => {
     setUser(user);
     setAuthDevCode(devCode || null);
