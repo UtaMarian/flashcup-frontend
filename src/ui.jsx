@@ -30,6 +30,7 @@ import evPitch from "./img_background/events/photo-1434648957308-5e6a859697e8.av
 import iconCash from "./img_background/cash.webp";
 import iconToken from "./img_background/token.webp";
 import iconLevel from "./img_background/level.webp";
+import iconLevelNew from "./img_background/level_newicon.webp";
 
 /** Full-bleed artwork for the level-up celebration card. */
 export const LEVELUP_ART = levelUpArt;
@@ -528,9 +529,9 @@ export function fmtExact(n) {
   return Math.round(num).toLocaleString("ro-RO");
 }
 
-/** Kept in sync with flashleague-backend/src/jobs/dailyBonusJob.js. */
-export function dailyCashForLevel(level) {
-  return 20 + level * 5;
+/** Mirrors backend utils/dailyBonus.js; `eco` = GET /players/economy (admin-editable). */
+export function dailyCashForLevel(level, eco) {
+  return (eco?.dailyGiftBaseCash ?? 20) + level * (eco?.dailyGiftCashPerLevel ?? 5);
 }
 
 /** Flat cash stake per prediction, scaled by level. Kept in sync with flashleague-backend/src/utils/predictions.js. */
@@ -540,13 +541,13 @@ export function dailyCashForLevel(level) {
  * within 48h keeps the streak, each day adds +15% cash up to day 7, and
  * every 7th day adds 2 bonus tokens.
  */
-export function dailyGiftFor(user, level) {
+export function dailyGiftFor(user, level, eco) {
   const last = user?.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
   const alive = !!last && Date.now() - last < 2 * 24 * 60 * 60 * 1000;
   const nextStreak = (alive ? user.giftStreak || 0 : 0) + 1;
   const bonusPct = (Math.min(nextStreak, 7) - 1) * 15;
   return {
-    cash: Math.round(dailyCashForLevel(level) * (1 + bonusPct / 100)),
+    cash: Math.round(dailyCashForLevel(level, eco) * (1 + bonusPct / 100)),
     tokens: 1 + (nextStreak % 7 === 0 ? 2 : 0),
     nextStreak,
     bonusPct,
@@ -559,8 +560,9 @@ export function isDerbyPair(home, away) {
   return home.rivalTeamId === away.id || away.rivalTeamId === home.id;
 }
 
-export function betAmountForLevel(level) {
-  return Math.max(1, level) * 10;
+/** Mirrors backend utils/predictions.js; `eco` = GET /players/economy (admin-editable). */
+export function betAmountForLevel(level, eco) {
+  return Math.max(1, (eco?.betStakeBase ?? 0) + Math.max(1, level) * (eco?.betStakePerLevel ?? 10));
 }
 
 /** Trophy artwork + blurb per League.type, for the trophy showcase and the club-feed trophy banner. */
@@ -615,10 +617,22 @@ export const TROPHY_META = {
  */
 const SPRITE_COLS = 3;
 const SPRITE_ROWS = 2;
+/**
+ * Player-level artwork switch. true = the new crowned shield
+ * (level_newicon.webp) with the level number written under it (LevelBadge);
+ * false = the original level.webp with the number beside it. Both images are
+ * kept so this can be flipped back in one place.
+ */
+export const USE_NEW_LEVEL_ICON = true;
+const LEVEL_ICON_OLD = { img: iconLevel };
+const LEVEL_ICON_NEW = { img: iconLevelNew, ratio: 256 / 198 };
+
 export const RESOURCE_ICON = {
   CASH: { img: iconCash, wide: true },
   TOKENS: { img: iconToken },
-  LEVEL: { img: iconLevel },
+  LEVEL: USE_NEW_LEVEL_ICON ? LEVEL_ICON_NEW : LEVEL_ICON_OLD,
+  LEVEL_OLD: LEVEL_ICON_OLD,
+  LEVEL_NEW: LEVEL_ICON_NEW,
   // The energy sprite cell carries more transparent padding than the others,
   // so it reads small next to the token coin — `bump` scales the art up
   // inside the same box to visually match.
@@ -628,7 +642,7 @@ export const RESOURCE_ICON = {
 };
 export function ResourceIcon({ cell, size = 16, className = "" }) {
   if (cell?.img) {
-    const w = cell.wide ? Math.round(size * 1.78) : size;
+    const w = cell.ratio ? Math.round(size * cell.ratio) : cell.wide ? Math.round(size * 1.78) : size;
     return (
       <img
         src={cell.img}
@@ -653,6 +667,29 @@ export function ResourceIcon({ cell, size = 16, className = "" }) {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * A player's level: the level icon with the number written under it.
+ * `size` is the icon height; `color` the number's colour. With
+ * USE_NEW_LEVEL_ICON off it falls back to the old "number + icon" inline look.
+ */
+export function LevelBadge({ level, size = 18, color = C.ink, title, className = "" }) {
+  if (!USE_NEW_LEVEL_ICON) {
+    return (
+      <span className={`inline-flex items-center gap-1 ${className}`} style={{ color, ...mono }} title={title}>
+        {level}<ResourceIcon cell={LEVEL_ICON_OLD} size={Math.round(size * 0.75)} />
+      </span>
+    );
+  }
+  return (
+    <span className={`inline-flex flex-col items-center leading-none ${className}`} title={title ?? `Nivel ${level}`}>
+      <ResourceIcon cell={LEVEL_ICON_NEW} size={size} />
+      <span className="font-extrabold tabular-nums" style={{ color, fontSize: Math.max(9, Math.round(size * 0.62)), marginTop: 1, ...mono }}>
+        {level}
+      </span>
+    </span>
   );
 }
 

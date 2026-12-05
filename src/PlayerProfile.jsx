@@ -7,7 +7,7 @@ import { api } from "./lib/api";
 import { FriendActionButton } from "./Social.jsx";
 import {
   C, font, mono, Badge, Pill, normalizeTeam, fmtDateShort, fmtCompact, PositionBadge, VALID_POSITIONS,
-  initials, FlagIcon, ATTRIBUTE_MAX, COVERS, RESOURCE_ICON, ResourceIcon, Loader,
+  initials, FlagIcon, ATTRIBUTE_MAX, COVERS, RESOURCE_ICON, ResourceIcon, Loader, LevelBadge,
 } from "./ui.jsx";
 import AchievementGrid, { PrestigeCrest } from "./Achievements.jsx";
 import { TraitPill, parseTraits } from "./training/TraitsPanel.jsx";
@@ -119,9 +119,9 @@ function Avatar({ user, accent }) {
             : initials(`${user.firstName} ${user.lastName}`)}
         </div>
       </div>
-      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold whitespace-nowrap"
-        style={{ background: C.amber, color: C.ink, boxShadow: "0 2px 8px rgba(0,0,0,0.35)", ...mono }}>
-        <ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} />{user.level}
+      <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 inline-flex px-2 pt-1 pb-0.5 rounded-xl whitespace-nowrap"
+        style={{ background: C.amber, boxShadow: "0 2px 8px rgba(0,0,0,0.35)" }}>
+        <LevelBadge level={user.level} size={18} color={C.ink} />
       </span>
     </div>
   );

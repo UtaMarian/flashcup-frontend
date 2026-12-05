@@ -84,6 +84,7 @@ export const api = {
 
   // players (self)
   playerMe: () => request("/players/me"),
+  economy: () => request("/players/economy"),
   updateProfile: (payload) => request("/players/me", { method: "PATCH", body: payload }),
   changePassword: (payload) => request("/players/me/password", { method: "PATCH", body: payload }),
   train: (attribute, quality) => request("/players/me/train", { method: "POST", body: { attribute, quality } }),

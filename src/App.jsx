@@ -10,7 +10,7 @@ import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } fro
 import backgroundLogin from "./img_background/background_login.webp";
 import backgroundApp from "./img_background/background_app.webp";
 import logoImg from "./img_background/logo.webp";
-import { C, font, mono, VALID_POSITIONS, PositionBadge, orderSquad, RoleBadge, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Pill, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, EnergyPill, ModalShell, fmtCompact, fmtExact, postFont, COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, Loader, Skeleton, SkeletonRows, SkeletonPost, TeamLink, useCountdown, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker, Jersey, PitchFormation, dailyGiftFor } from "./ui.jsx";
+import { C, font, mono, VALID_POSITIONS, PositionBadge, orderSquad, RoleBadge, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Pill, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, EnergyPill, ModalShell, fmtCompact, fmtExact, postFont, COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, Loader, Skeleton, SkeletonRows, SkeletonPost, TeamLink, useCountdown, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker, Jersey, PitchFormation, dailyGiftFor, LevelBadge } from "./ui.jsx";
 import { useI18n, LANGS } from "./i18n.jsx";
 import { useCountUp, DUR, useReducedMotion } from "./lib/motion";
 
@@ -692,7 +692,7 @@ function OnboardingProfile({ user, onDone, onLogout }) {
  *  (predictions, rewards, gift, shop purchases, level-up…). The "+N" is
  *  rendered fixed-position (anchored to the icon's rect) so the wallet
  *  cluster's `overflow-hidden` can't clip it. */
-function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, gain }) {
+function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, gain, badge }) {
   const Tag = onClick ? "button" : "div";
   const iconRef = useRef(null);
   const [pos, setPos] = useState(null);
@@ -709,13 +709,13 @@ function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, 
     <Tag
       onClick={onClick}
       title={title}
-      className="relative flex items-center gap-1.5 px-2.5 md:px-3 py-2 transition-colors"
+      className={`relative flex items-center gap-1.5 px-2.5 md:px-3 ${badge ? "py-1" : "py-2"} transition-colors`}
       style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent" }}
     >
       <span ref={iconRef} className={`inline-flex ${gain && !isLoss ? "fl-anim-coin" : ""}`}>
-        <ResourceIcon cell={cell} size={cell.wide ? 17 : 19} />
+        {badge || <ResourceIcon cell={cell} size={cell.wide ? 17 : 19} />}
       </span>
-      <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>{format(Math.round(animatedValue))}</span>
+      {!badge && <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>{format(Math.round(animatedValue))}</span>}
       {gain && pos && (
         <span
           key={gain.key}
@@ -745,6 +745,9 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
   const giftCd = useCountdown(giftReady ? null : new Date(giftAvailableAt).toISOString());
 
   const lvl = progression?.level ?? user.level;
+  // Admin-editable level economy, for the daily-gift preview below.
+  const [economy, setEconomy] = useState(null);
+  useEffect(() => { api.economy().then(setEconomy).catch(() => {}); }, []);
 
   // Flash a "+N"/"−N" over the cash / tokens / level readouts whenever they
   // change (predictions, rewards, daily gift, shop purchases & refunds,
@@ -980,7 +983,7 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <WalletStat cell={RESOURCE_ICON.TOKENS} value={user.tokens} title={`Tokens: ${fmtExact(user.tokens)}`} gain={walletGain.tokens} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
-              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} />
+              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} badge={<LevelBadge level={lvl} size={18} color={C.chalk} title={`Nivel jucător: ${lvl}`} />} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <EnergyPill energy={user.energy} lastEnergyRegenAt={user.lastEnergyRegenAt} tone="dark" bare />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
@@ -993,9 +996,9 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
                 <Gift size={14} color={C.amber} />
                 {giftReady ? (
                   <>
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl).cash)}</span>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl, economy).cash)}</span>
                     <ResourceIcon cell={RESOURCE_ICON.CASH} size={13} />
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl).tokens}</span>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl, economy).tokens}</span>
                     <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} />
                     <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 3px rgba(242,169,59,0.30)" }} />
                   </>
@@ -1942,7 +1945,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists ?? 0}</td>
       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches ?? 0}</td>
       <td className="px-3 py-2.5 text-center">
-        <span className="inline-flex items-center gap-1 justify-center" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span>
+        <LevelBadge level={p.level} size={16} />
       </td>
       <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
     </tr>
@@ -2516,7 +2519,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals}</td>
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches}</td>
-                      <td className="px-3 py-2.5"><span className="inline-flex items-center gap-1 justify-center w-full" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={13} /></span></td>
+                      <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={16} /></td>
                       <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
                       <td className="px-3 py-2.5 text-right">
                         <button onClick={() => setToRemove(p)} disabled={kickLocked}

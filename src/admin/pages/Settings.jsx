@@ -17,6 +17,15 @@ import { Panel, ErrorBanner, StatusBadge } from "../ui.jsx";
 
 const GROUPS = [
   {
+    id: "level-economy", title: "Economie pe nivel", unit: "cash", preview: true,
+    fields: [
+      ["dailyGiftBaseCash", "Bonus zilnic — cash de bază", "Primit la orice nivel."],
+      ["dailyGiftCashPerLevel", "Bonus zilnic — cash per nivel", "Bonus = bază + nivel × valoare (înainte de bonusul de serie)."],
+      ["betStakeBase", "Miză pariu — cash de bază"],
+      ["betStakePerLevel", "Miză pariu — cash per nivel", "Miză = bază + nivel × valoare."],
+    ],
+  },
+  {
     id: "league-prizes", title: "Premii campionat", unit: "cash",
     fields: [
       ["leagueWinnerTeamPrize", "Premiu echipă campioană"],
@@ -159,6 +168,7 @@ export default function SettingsPage() {
                   />
                 ))}
               </div>
+              {g.preview && <LevelEconomyPreview s={draft} />}
               {g.toggle && (
                 <SwitchCard className="mt-4" title={g.toggle[1]} description={g.toggle[2]} isSelected={!!draft[g.toggle[0]]} onChange={(v) => set(g.toggle[0], v)} />
               )}
@@ -182,6 +192,40 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What players get / pay at a few sample levels with the values being edited. */
+const PREVIEW_LEVELS = [1, 5, 10, 25, 50, 100];
+function LevelEconomyPreview({ s }) {
+  const n = (v) => (Number.isFinite(v) ? v : 0);
+  const daily = (l) => n(s.dailyGiftBaseCash) + l * n(s.dailyGiftCashPerLevel);
+  const stake = (l) => Math.max(1, n(s.betStakeBase) + Math.max(1, l) * n(s.betStakePerLevel));
+  const fmt = (v) => Math.round(v).toLocaleString("ro-RO");
+  return (
+    <div className="mt-5 overflow-x-auto">
+      <p className="mb-2 text-caption-1-regular text-text-tertiary">
+        Previzualizare. Bonusul zilnic crește cu încă +15% pe zi de serie (până la +90% în ziua 7).
+      </p>
+      <table className="w-full min-w-96 text-body-2-regular">
+        <thead>
+          <tr className="text-text-tertiary">
+            <th className="py-1.5 pe-3 text-start font-medium">Nivel</th>
+            {PREVIEW_LEVELS.map((l) => <th key={l} className="px-2 py-1.5 text-end font-medium tabular-nums">{l}</th>)}
+          </tr>
+        </thead>
+        <tbody className="text-text-primary">
+          <tr className="border-t border-border-table">
+            <td className="py-1.5 pe-3">Bonus zilnic</td>
+            {PREVIEW_LEVELS.map((l) => <td key={l} className="px-2 py-1.5 text-end tabular-nums">{fmt(daily(l))}</td>)}
+          </tr>
+          <tr className="border-t border-border-table">
+            <td className="py-1.5 pe-3">Miză pariu</td>
+            {PREVIEW_LEVELS.map((l) => <td key={l} className="px-2 py-1.5 text-end tabular-nums">{fmt(stake(l))}</td>)}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

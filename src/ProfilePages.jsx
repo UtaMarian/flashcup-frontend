@@ -5,7 +5,7 @@ import {
   C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtCompact,
   positionGroup, PositionBadge, orderSquad, FlagIcon, TROPHY_META,
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
-  trophyScopeLabel, Loader,
+  trophyScopeLabel, Loader, LevelBadge,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 import { authorityTier } from "./Authority.jsx";
@@ -37,7 +37,7 @@ function SquadRow({ p, onOpenPlayer }) {
       <td className="px-4 py-2.5 w-44">
         <div className="flex items-center gap-2">
           <div className="w-20"><Bar value={p.level} max={150} color={p.level > 75 ? C.turf : p.level > 30 ? C.amber : C.red} height={6} /></div>
-          <span className="inline-flex items-center gap-1" style={mono}>{p.level}<ResourceIcon cell={RESOURCE_ICON.LEVEL} size={14} /></span>
+          <LevelBadge level={p.level} size={16} />
         </div>
       </td>
       <td className="px-4 py-2.5">
