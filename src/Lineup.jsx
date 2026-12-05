@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { AlertTriangle, X, GripVertical, UserMinus } from "lucide-react";
 import { api } from "./lib/api";
 import {
   C, font, mono, PositionBadge,
@@ -101,11 +101,35 @@ function flattenFormation(formation) {
   return FORMATIONS[formation].flat();
 }
 
+/**
+ * Re-seats the current starters in a new formation instead of emptying the
+ * pitch: first every slot whose position matches a starter's own position,
+ * then the remaining starters fill the remaining slots in order.
+ */
+function reseat(nextFormation, prevSlots, playerById) {
+  const positions = flattenFormation(nextFormation);
+  const left = prevSlots.map(s => s.playerId).filter(Boolean);
+  const out = positions.map(position => ({ position, playerId: null }));
+  out.forEach((slot) => {
+    const i = left.findIndex(id => playerById[id]?.position === slot.position);
+    if (i >= 0) slot.playerId = left.splice(i, 1)[0];
+  });
+  out.forEach((slot) => { if (!slot.playerId && left.length) slot.playerId = left.shift(); });
+  return out;
+}
+
+const DRAG_MIME = "application/x-flashcup-player";
+
 /* ---------------------------------------------------------
-   PRIM 11 — formation picker + interactive pitch + tactics.
+   PRIM 11 — squad (drag source) + interactive pitch + tactics.
    GET/PUT /api/manager/lineup, GET /api/teams/:id/profile (squad pool).
+
+   Layout: [squad | pitch] on top, tactics & roles under them, then
+   `children` (authority, colours…). The squad list itself is rendered by
+   the parent through `renderSquad(dnd)`, which receives everything it needs
+   to make its rows draggable and to act as a "send to bench" drop zone.
 --------------------------------------------------------- */
-export default function Lineup({ team }) {
+export default function Lineup({ team, renderSquad, children }) {
   const { t } = useI18n();
   const TAC_STYLE_LBL = Object.fromEntries(Object.keys(TACTIC_STYLE_LABELS).map(k => [k, t(`tac.style.${k}`)]));
   const TAC_MARK_LBL = Object.fromEntries(Object.keys(TACTIC_MARKING_LABELS).map(k => [k, t(`tac.mark.${k}`)]));
@@ -123,6 +147,15 @@ export default function Lineup({ team }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [savedSnap, setSavedSnap] = useState("");
+  // Drag state: { playerId, fromSlot|null } while a player is being dragged.
+  const [drag, setDrag] = useState(null);
+  const [overSlot, setOverSlot] = useState(null);
+  const [overBench, setOverBench] = useState(false);
+
+  const snapshot = (s) => JSON.stringify(s);
+  const current = { formation, playerIds: slots.map(s => s.playerId), style, marking, pressing, ...roles };
+  const dirty = !loading && savedSnap !== "" && snapshot(current) !== savedSnap;
 
   const load = useCallback(() => {
     if (!team?.id) return;
@@ -130,16 +163,16 @@ export default function Lineup({ team }) {
     setError("");
     Promise.all([api.getLineup(), api.getTeamProfile(team.id)])
       .then(([lineupRes, profileRes]) => {
-        setFormation(lineupRes.lineup.formation);
-        setSlots(lineupRes.lineup.slots.map(s => ({ position: s.position, playerId: s.player?.id || null })));
-        setStyle(lineupRes.lineup.style);
-        setMarking(lineupRes.lineup.marking);
-        setPressing(lineupRes.lineup.pressing);
-        setRoles({
-          captainId: lineupRes.lineup.captainId || null,
-          penaltyTakerId: lineupRes.lineup.penaltyTakerId || null,
-          cornerTakerId: lineupRes.lineup.cornerTakerId || null,
-        });
+        const l = lineupRes.lineup;
+        const nextSlots = l.slots.map(s => ({ position: s.position, playerId: s.player?.id || null }));
+        const nextRoles = { captainId: l.captainId || null, penaltyTakerId: l.penaltyTakerId || null, cornerTakerId: l.cornerTakerId || null };
+        setFormation(l.formation);
+        setSlots(nextSlots);
+        setStyle(l.style);
+        setMarking(l.marking);
+        setPressing(l.pressing);
+        setRoles(nextRoles);
+        setSavedSnap(snapshot({ formation: l.formation, playerIds: nextSlots.map(s => s.playerId), style: l.style, marking: l.marking, pressing: l.pressing, ...nextRoles }));
         setSquad(profileRes.squad.filter(p => p.role === "PLAYER" || p.role === "MANAGER"));
       })
       .catch(e => setError(e.message))
@@ -150,18 +183,36 @@ export default function Lineup({ team }) {
 
   useEffect(load, [load]);
 
+  // Close the slot menu on Escape.
+  useEffect(() => {
+    if (openSlot == null) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setOpenSlot(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSlot]);
+
+  const playerById = Object.fromEntries(squad.map(p => [p.id, p]));
+
   const changeFormation = (next) => {
     setFormation(next);
-    setSlots(flattenFormation(next).map(position => ({ position, playerId: null })));
+    setSlots(prev => reseat(next, prev, playerById));
     setOpenSlot(null);
   };
 
-  const assign = (slotIndex, playerId) => {
-    setSlots(prev => prev.map((s, i) => {
-      if (i === slotIndex) return { ...s, playerId };
-      if (playerId && s.playerId === playerId) return { ...s, playerId: null }; // auto-vacate elsewhere
-      return s;
-    }));
+  /**
+   * Put `playerId` into `target`. If the player already sits in another slot
+   * the two swap places; otherwise whoever held `target` goes to the bench.
+   */
+  const placePlayer = (target, playerId) => {
+    setSlots(prev => {
+      const from = prev.findIndex(s => s.playerId === playerId);
+      if (from === target) return prev;
+      return prev.map((s, i) => {
+        if (i === target) return { ...s, playerId };
+        if (i === from) return { ...s, playerId: prev[target].playerId };
+        return s;
+      });
+    });
     setOpenSlot(null);
   };
 
@@ -175,7 +226,8 @@ export default function Lineup({ team }) {
     setError("");
     setSuccess(false);
     try {
-      await api.saveLineup({ formation, playerIds: slots.map(s => s.playerId), style, marking, pressing, ...roles });
+      await api.saveLineup(current);
+      setSavedSnap(snapshot(current));
       setSuccess(true);
       setTimeout(() => setSuccess(false), 2500);
     } catch (e) {
@@ -185,10 +237,58 @@ export default function Lineup({ team }) {
     }
   };
 
-  if (!team) return null;
-  if (loading) return <Card><Loader /></Card>;
+  /* ---- drag & drop ---- */
+  const startDrag = (e, playerId, fromSlot = null) => {
+    if (!playerById[playerId]) { e.preventDefault(); return; }
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(DRAG_MIME, playerId);
+    e.dataTransfer.setData("text/plain", playerId); // Firefox needs some data to start a drag
+    setDrag({ playerId, fromSlot });
+    setOpenSlot(null);
+  };
+  const endDrag = () => { setDrag(null); setOverSlot(null); setOverBench(false); };
+  const isPlayerDrag = (e) => !!drag || Array.from(e.dataTransfer?.types || []).includes(DRAG_MIME);
 
-  const playerById = Object.fromEntries(squad.map(p => [p.id, p]));
+  const slotDropProps = (slotIndex) => ({
+    onDragOver: (e) => { if (!isPlayerDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overSlot !== slotIndex) setOverSlot(slotIndex); },
+    onDragLeave: () => setOverSlot(o => (o === slotIndex ? null : o)),
+    onDrop: (e) => {
+      e.preventDefault();
+      const id = drag?.playerId || e.dataTransfer.getData(DRAG_MIME);
+      if (id && playerById[id]) placePlayer(slotIndex, id);
+      endDrag();
+    },
+  });
+
+  const usedIds = new Set(slots.map(s => s.playerId).filter(Boolean));
+  const slotOf = (id) => slots.findIndex(s => s.playerId === id);
+
+  // Everything the parent's squad list needs to take part in drag & drop.
+  const squadDnd = {
+    loading,
+    liveLineup: { playerIds: slots.map(s => s.playerId) },
+    isStarter: (id) => usedIds.has(id),
+    canDrag: (id) => !!playerById[id],
+    dragging: drag,
+    rowProps: (id) => (playerById[id] ? {
+      draggable: true,
+      onDragStart: (e) => startDrag(e, id, usedIds.has(id) ? slotOf(id) : null),
+      onDragEnd: endDrag,
+      style: { cursor: "grab", opacity: drag?.playerId === id ? 0.45 : 1 },
+    } : {}),
+    // Dropping a pitch player back on the squad list takes him out of the XI.
+    dropZoneProps: {
+      onDragOver: (e) => { if (drag?.fromSlot == null) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOverBench(true); },
+      onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverBench(false); },
+      onDrop: (e) => { e.preventDefault(); if (drag?.fromSlot != null) clearSlot(drag.fromSlot); endDrag(); },
+    },
+    benchDropActive: drag?.fromSlot != null,
+    overBench,
+    removeFromXI: (id) => { const i = slotOf(id); if (i >= 0) clearSlot(i); },
+  };
+
+  if (!team) return null;
+
   const energyById = Object.fromEntries((scouting?.fitness || []).map(f => [f.id, f.energy]));
   // Role pickers list the eleven starters; a role whose holder has left the XI reads as unassigned.
   const starterIds = slots.map(s => s.playerId).filter(Boolean);
@@ -196,94 +296,145 @@ export default function Lineup({ team }) {
   const roleValue = (id) => (id && usedIds.has(id) ? id : "");
   const setRole = (key) => (id) => setRoles(r => ({ ...r, [key]: id || null }));
   const isTired = (id) => energyById[id] != null && energyById[id] < FULL_FITNESS_ENERGY;
-  const usedIds = new Set(slots.map(s => s.playerId).filter(Boolean));
-  const bench = squad.filter(p => !usedIds.has(p.id));
+  const bench = squad.filter(p => !usedIds.has(p.id)).sort((a, b) => b.level - a.level || a.lastName.localeCompare(b.lastName));
 
   let cursor = 0;
-  const rows = FORMATIONS[formation].map(row => {
+  const rows = (FORMATIONS[formation] || FORMATIONS["4-4-2"]).map(row => {
     const rowSlots = row.map((pos, i) => ({ slotIndex: cursor + i, position: pos }));
     cursor += row.length;
     return rowSlots;
   });
 
-  return (
+  const saveBar = (
+    <div className="flex items-center gap-2">
+      {dirty && <span className="text-[10px] font-bold uppercase px-2 py-1 rounded-full" style={{ background: "#FBF1DD", color: C.amberDeep, ...font }}>{t("lu.unsaved")}</span>}
+      <PrimaryButton onClick={save} disabled={saving || loading}>{saving ? t("lu.saving") : t("lu.save")}</PrimaryButton>
+    </div>
+  );
+
+  const pitchCard = (
     <Card>
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-        <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("lu.title")}</h3>
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
+        <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("lu.pitchTitle")}</h3>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("lu.formation")}</span>
           <Dropdown value={formation} options={Object.keys(FORMATIONS)} onChange={changeFormation} />
-          <PrimaryButton onClick={save} disabled={saving}>{saving ? t("lu.saving") : t("lu.save")}</PrimaryButton>
+          {saveBar}
         </div>
       </div>
+      <p className="text-[11px] mb-3" style={{ color: C.slate, ...font }}>{t("lu.dragHint")}</p>
 
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
       {success && <div className="mb-3"><SuccessNote>{t("lu.saved")}</SuccessNote></div>}
 
-      <div className="flex flex-col gap-6">
-        <div
-          className="relative w-full flex flex-col-reverse justify-around py-4 overflow-hidden"
-          style={{ background: "#6aa63c", border: "1px solid #4e8a2c", borderRadius: 8, aspectRatio: "4/5" }}
-        >
-          <div className="absolute inset-0 pointer-events-none" style={{ background: "repeating-linear-gradient(180deg,#6fab40 0 9%,#649f39 9% 18%)" }} />
-          <PitchMarkings />
-          {rows.map((row, ri) => (
-            <div key={ri} className="relative z-10 flex justify-center gap-4 flex-wrap px-4">
-              {row.map(({ slotIndex, position }) => (
-                <SlotTile
-                  key={slotIndex}
-                  slotIndex={slotIndex}
-                  position={position}
-                  player={slots[slotIndex]?.playerId ? playerById[slots[slotIndex].playerId] : null}
-                  energy={slots[slotIndex]?.playerId ? energyById[slots[slotIndex].playerId] : null}
-                  teamColor={team.color}
-                  teamColor2={team.color2}
-                  open={openSlot === slotIndex}
-                  openUpward={ri < rows.length / 2}
-                  onToggle={() => setOpenSlot(o => o === slotIndex ? null : slotIndex)}
-                  onClear={() => clearSlot(slotIndex)}
-                  candidates={squad.filter(p => !usedIds.has(p.id) || slots[slotIndex]?.playerId === p.id)}
-                  onAssign={(playerId) => assign(slotIndex, playerId)}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <p className="-mt-3 text-[11px]" style={{ color: C.slate, ...font }}>{t("lu.fitnessNote")}</p>
-
-        <div>
-          <h4 className="text-xs uppercase tracking-widest mb-3" style={{ color: C.slate, ...font }}>{t("lu.tactics")}</h4>
-          <div className="grid sm:grid-cols-3 gap-3 mb-4">
-            <TacticRow label={t("lu.styleLabel")} value={style} options={TAC_STYLE_LBL} onChange={setStyle} />
-            <TacticRow label={t("tac.lblMarking")} value={marking} options={TAC_MARK_LBL} onChange={setMarking} />
-            <TacticRow label={t("tac.lblPressing")} value={pressing} options={TAC_PRESS_LBL} onChange={setPressing} />
-          </div>
-          <h4 className="text-xs uppercase tracking-widest mb-1" style={{ color: C.slate, ...font }}>{t("lu.roles")}</h4>
-          <p className="text-[11px] mb-3" style={{ color: C.slate, ...font }}>{t("lu.rolesHint")}</p>
-          <div className="grid sm:grid-cols-3 gap-3 mb-4">
-            <TacticRow label={t("lu.captain")} value={roleValue(roles.captainId)} options={roleLabels} onChange={setRole("captainId")} />
-            <TacticRow label={t("lu.penaltyTaker")} value={roleValue(roles.penaltyTakerId)} options={roleLabels} onChange={setRole("penaltyTakerId")} />
-            <TacticRow label={t("lu.cornerTaker")} value={roleValue(roles.cornerTakerId)} options={roleLabels} onChange={setRole("cornerTakerId")} />
-          </div>
-          <ScoutingPanel scouting={scouting} own={{ style, marking, pressing }} />
-        </div>
-
-        <div>
-          <h4 className="text-xs uppercase tracking-widest mb-3" style={{ color: C.slate, ...font }}>{t("lu.bench", { n: bench.length })}</h4>
-          <div className="flex flex-wrap gap-1.5">
-            {bench.map(p => (
-              <div key={p.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-md" style={{ background: "#F7F8F6" }}>
-                <PositionBadge pos={p.position} size="xs" />
-                <span className="text-xs font-semibold" style={{ color: C.ink, ...font }}>{p.firstName} {p.lastName}</span>
-                <span className="text-xs" style={mono}>{p.level}</span>
-                {isTired(p.id) && <span className="text-[10px] font-bold" style={{ color: C.amber, ...mono }} title={t("scout.lowEnergy", { n: energyById[p.id] })}>⚡{energyById[p.id]}</span>}
+      {loading ? <Loader /> : (
+        <>
+          <div
+            className="relative w-full flex flex-col-reverse justify-around py-4"
+            style={{ background: "#6aa63c", border: "1px solid #4e8a2c", borderRadius: 8, aspectRatio: "4/5" }}
+            onClick={(e) => { if (e.target === e.currentTarget) setOpenSlot(null); }}
+          >
+            <div className="absolute inset-0 pointer-events-none rounded-lg overflow-hidden" style={{ background: "repeating-linear-gradient(180deg,#6fab40 0 9%,#649f39 9% 18%)" }} />
+            <PitchMarkings />
+            {rows.map((row, ri) => (
+              <div key={ri} className="relative flex justify-center gap-2 sm:gap-4 px-2 sm:px-4" style={{ zIndex: row.some(s => s.slotIndex === openSlot) ? 30 : 10 }}>
+                {row.map(({ slotIndex, position }) => {
+                  const pid = slots[slotIndex]?.playerId;
+                  return (
+                    <SlotTile
+                      key={slotIndex}
+                      position={position}
+                      player={pid ? playerById[pid] : null}
+                      energy={pid ? energyById[pid] : null}
+                      teamColor={team.color}
+                      teamColor2={team.color2}
+                      open={openSlot === slotIndex}
+                      openUpward={ri >= rows.length / 2}
+                      dropActive={!!drag}
+                      dropOver={overSlot === slotIndex}
+                      dragging={drag?.fromSlot === slotIndex}
+                      dropProps={slotDropProps(slotIndex)}
+                      dragProps={pid ? {
+                        draggable: true,
+                        onDragStart: (e) => startDrag(e, pid, slotIndex),
+                        onDragEnd: endDrag,
+                      } : {}}
+                      onToggle={() => setOpenSlot(o => o === slotIndex ? null : slotIndex)}
+                      onClose={() => setOpenSlot(null)}
+                      onClear={() => clearSlot(slotIndex)}
+                      benchPlayers={bench}
+                      starters={slots.map((s, i) => ({ slotIndex: i, position: s.position, player: s.playerId ? playerById[s.playerId] : null }))
+                        .filter(s => s.player && s.slotIndex !== slotIndex)}
+                      energyById={energyById}
+                      onPick={(playerId) => placePlayer(slotIndex, playerId)}
+                    />
+                  );
+                })}
               </div>
             ))}
-            {bench.length === 0 && <span className="text-xs" style={{ color: C.slate, ...font }}>{t("lu.allInXI")}</span>}
           </div>
-        </div>
-      </div>
+
+          <p className="mt-2 text-[11px]" style={{ color: C.slate, ...font }}>{t("lu.fitnessNote")}</p>
+
+          <div className="mt-4">
+            <h4 className="text-xs uppercase tracking-widest mb-2" style={{ color: C.slate, ...font }}>{t("lu.bench", { n: bench.length })}</h4>
+            <div className="flex flex-wrap gap-1.5">
+              {bench.map(p => (
+                <div
+                  key={p.id}
+                  draggable
+                  onDragStart={(e) => startDrag(e, p.id, null)}
+                  onDragEnd={endDrag}
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-md select-none"
+                  style={{ background: "#F7F8F6", border: `1px solid ${C.line}`, cursor: "grab", opacity: drag?.playerId === p.id ? 0.45 : 1 }}
+                  title={t("lu.dragOne")}
+                >
+                  <GripVertical size={12} color={C.mist} />
+                  <PositionBadge pos={p.position} size="xs" />
+                  <span className="text-xs font-semibold" style={{ color: C.ink, ...font }}>{p.firstName} {p.lastName}</span>
+                  <span className="text-xs" style={mono}>{p.level}</span>
+                  {isTired(p.id) && <span className="text-[10px] font-bold" style={{ color: C.amber, ...mono }} title={t("scout.lowEnergy", { n: energyById[p.id] })}>⚡{energyById[p.id]}</span>}
+                </div>
+              ))}
+              {bench.length === 0 && <span className="text-xs" style={{ color: C.slate, ...font }}>{t("lu.allInXI")}</span>}
+            </div>
+          </div>
+        </>
+      )}
     </Card>
+  );
+
+  const tacticsCard = !loading && (
+    <Card>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+        <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("lu.tacticsTitle")}</h3>
+        {saveBar}
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3 mb-5">
+        <TacticRow label={t("lu.styleLabel")} value={style} options={TAC_STYLE_LBL} onChange={setStyle} />
+        <TacticRow label={t("tac.lblMarking")} value={marking} options={TAC_MARK_LBL} onChange={setMarking} />
+        <TacticRow label={t("tac.lblPressing")} value={pressing} options={TAC_PRESS_LBL} onChange={setPressing} />
+      </div>
+      <h4 className="text-xs uppercase tracking-widest mb-1" style={{ color: C.slate, ...font }}>{t("lu.roles")}</h4>
+      <p className="text-[11px] mb-3" style={{ color: C.slate, ...font }}>{t("lu.rolesHint")}</p>
+      <div className="grid sm:grid-cols-3 gap-3 mb-5">
+        <TacticRow label={t("lu.captain")} value={roleValue(roles.captainId)} options={roleLabels} onChange={setRole("captainId")} />
+        <TacticRow label={t("lu.penaltyTaker")} value={roleValue(roles.penaltyTakerId)} options={roleLabels} onChange={setRole("penaltyTakerId")} />
+        <TacticRow label={t("lu.cornerTaker")} value={roleValue(roles.cornerTakerId)} options={roleLabels} onChange={setRole("cornerTakerId")} />
+      </div>
+      <ScoutingPanel scouting={scouting} own={{ style, marking, pressing }} />
+    </Card>
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
+        {renderSquad ? renderSquad(squadDnd) : null}
+        {pitchCard}
+      </div>
+      {tacticsCard}
+      {children}
+    </div>
   );
 }
 
@@ -296,20 +447,65 @@ function TacticRow({ label, value, options, onChange }) {
   );
 }
 
-function SlotTile({ slotIndex, position, player, energy = null, teamColor, teamColor2, open, openUpward, onToggle, onClear, candidates, onAssign }) {
+/** One row in the slot menu: a player you can put on this post. */
+function PickRow({ p, post, energy, hint, onClick }) {
   const { t } = useI18n();
+  const fits = p.position === post;
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-black/5">
+      <PositionBadge pos={p.position} size="xs" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold truncate" style={{ color: C.ink, ...font }}>{p.firstName} {p.lastName}</span>
+        {hint && <span className="block text-[10px] truncate" style={{ color: C.slate, ...font }}>{hint}</span>}
+      </span>
+      {!fits && <AlertTriangle size={11} color={C.amberDeep} title={t("lu.outOfPos")} />}
+      {energy != null && energy < FULL_FITNESS_ENERGY && <span className="text-[10px] font-bold" style={{ color: C.amberDeep, ...mono }}>⚡{energy}</span>}
+      <span className="text-[10px] font-bold w-7 text-right" style={{ color: C.slate, ...mono }}>{p.level}</span>
+    </button>
+  );
+}
+
+function SlotTile({
+  position, player, energy = null, teamColor, teamColor2, open, openUpward,
+  dropActive, dropOver, dragging, dropProps, dragProps,
+  onToggle, onClose, onClear, benchPlayers, starters, energyById, onPick,
+}) {
+  const { t } = useI18n();
+  const ref = useRef(null);
   const mismatched = player && player.position !== position;
-  const sorted = [...candidates].sort((a, b) => {
-    const aMatch = a.position === position ? 0 : 1;
-    const bMatch = b.position === position ? 0 : 1;
-    return aMatch - bMatch || a.lastName.localeCompare(b.lastName);
-  });
+
+  // Click outside closes the menu.
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open, onClose]);
+
+  // Best fits first: own position, then level.
+  const byFit = (a, b) => ((a.position === position ? 0 : 1) - (b.position === position ? 0 : 1)) || (b.level - a.level);
+  const benchSorted = [...benchPlayers].sort(byFit);
+  const startersSorted = [...starters].sort((a, b) => byFit(a.player, b.player));
 
   return (
-    <div className="relative flex flex-col items-center gap-1" style={{ width: 84 }}>
-      <button onClick={onToggle} className="relative flex flex-col items-center gap-0.5">
+    <div ref={ref} className="relative flex flex-col items-center gap-1" style={{ width: 78 }} {...dropProps}>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onToggle}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
+        {...dragProps}
+        className="relative flex flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-all"
+        style={{
+          cursor: player ? "grab" : "pointer",
+          opacity: dragging ? 0.4 : 1,
+          outline: dropOver ? `2px solid ${C.amber}` : dropActive ? "2px dashed rgba(255,255,255,0.55)" : open ? "2px solid rgba(255,255,255,0.9)" : "2px solid transparent",
+          background: dropOver ? "rgba(242,169,59,0.25)" : open ? "rgba(11,20,32,0.25)" : "transparent",
+        }}
+        title={player ? t("lu.slotTip") : t("lu.emptySlot")}
+      >
         <div className="flex items-center justify-center" style={{ opacity: player ? 1 : 0.45 }}>
-          <Jersey primary={teamColor || C.turf} secondary={teamColor2 || "#FFFFFF"} size={38} />
+          <Jersey primary={teamColor || C.turf} secondary={teamColor2 || "#FFFFFF"} size={36} />
         </div>
         {mismatched && (
           <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center" style={{ background: C.amber }} title={t("lu.outOfPos")}>
@@ -318,7 +514,7 @@ function SlotTile({ slotIndex, position, player, energy = null, teamColor, teamC
         )}
         {player ? (
           <>
-            <span className="text-[10px] font-bold" style={{ color: C.chalk, textShadow: "0 1px 2px rgba(0,0,0,0.7)", ...font }}>{player.lastName}</span>
+            <span className="text-[10px] font-bold max-w-[74px] truncate" style={{ color: C.chalk, textShadow: "0 1px 2px rgba(0,0,0,0.7)", ...font }}>{player.lastName}</span>
             <span className="flex items-center gap-0.5">
               <PositionBadge pos={position} size="xs" />
               {mismatched && <PositionBadge pos={player.position} size="xs" />}
@@ -329,38 +525,58 @@ function SlotTile({ slotIndex, position, player, energy = null, teamColor, teamC
             )}
           </>
         ) : (
-          <PositionBadge pos={position} size="xs" />
+          <>
+            <span className="text-[10px] font-bold" style={{ color: "rgba(255,255,255,0.85)", ...font }}>{t("lu.emptySlot")}</span>
+            <PositionBadge pos={position} size="xs" />
+          </>
         )}
-      </button>
+      </div>
 
       {open && (
         <div
-          className={`absolute z-30 w-48 rounded-lg overflow-hidden ${openUpward ? "bottom-full mb-1" : "top-full mt-1"}`}
-          style={{ background: C.paper, boxShadow: "0 8px 20px rgba(11,20,32,0.3)" }}
+          className={`absolute z-40 w-64 rounded-lg overflow-hidden ${openUpward ? "bottom-full mb-1" : "top-full mt-1"}`}
+          style={{ background: C.paper, boxShadow: "0 10px 28px rgba(11,20,32,0.35)", border: `1px solid ${C.line}` }}
         >
-          <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: `1px solid ${C.line}` }}>
-            <span className="text-[10px] font-bold uppercase inline-flex items-center gap-1.5" style={{ color: C.slate, ...font }}>{t("lu.postLabel")} <PositionBadge pos={position} size="xs" /></span>
-            {player && (
-              <button onClick={onClear} className="flex items-center gap-1 text-[10px] font-bold uppercase" style={{ color: C.red, ...font }}>
-                <X size={11} /> {t("lu.clearSlot")}
-              </button>
-            )}
+          <div className="flex items-center justify-between gap-2 px-3 py-2" style={{ borderBottom: `1px solid ${C.line}`, background: "#F7F8F6" }}>
+            <span className="min-w-0 text-[11px] font-bold inline-flex items-center gap-1.5" style={{ color: C.ink, ...font }}>
+              <PositionBadge pos={position} size="xs" />
+              <span className="truncate">{player ? `${player.firstName} ${player.lastName}` : t("lu.emptySlot")}</span>
+            </span>
+            <button onClick={onClose} className="shrink-0" aria-label={t("common.close")}><X size={14} color={C.slate} /></button>
           </div>
-          <div className="max-h-52 overflow-y-auto">
-            {sorted.length === 0 && <div className="px-3 py-3 text-xs" style={{ color: C.slate, ...font }}>{t("lu.noPlayer")}</div>}
-            {sorted.map(p => (
-              <button
-                key={p.id}
-                onClick={() => onAssign(p.id)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-black/3"
-              >
-                <span className="text-xs font-semibold truncate" style={{ color: C.ink, ...font }}>{p.firstName} {p.lastName}</span>
-                <span className="flex items-center gap-1 shrink-0">
-                  <PositionBadge pos={p.position} size="xs" />
-                  <span className="text-[10px] font-bold" style={{ color: C.slate, ...mono }}>{p.level}</span>
-                </span>
-              </button>
+
+          {player && (
+            <button onClick={onClear} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase hover:bg-black/5" style={{ color: C.red, borderBottom: `1px solid ${C.line}`, ...font }}>
+              <UserMinus size={13} /> {t("lu.removeFromXI")}
+            </button>
+          )}
+
+          <div className="max-h-72 overflow-y-auto">
+            <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
+              {player ? t("lu.replaceWith") : t("lu.putIn")} · {benchSorted.length}
+            </div>
+            {benchSorted.length === 0 && <div className="px-3 pb-2 text-xs" style={{ color: C.slate, ...font }}>{t("lu.noPlayer")}</div>}
+            {benchSorted.map(p => (
+              <PickRow key={p.id} p={p} post={position} energy={energyById[p.id]} onClick={() => onPick(p.id)} />
             ))}
+
+            {startersSorted.length > 0 && (
+              <>
+                <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: C.slate, borderTop: `1px solid ${C.line}`, ...font }}>
+                  {player ? t("lu.swapWith") : t("lu.moveHere")}
+                </div>
+                {startersSorted.map(s => (
+                  <PickRow
+                    key={s.player.id}
+                    p={s.player}
+                    post={position}
+                    energy={energyById[s.player.id]}
+                    hint={t("lu.nowAt", { pos: s.position })}
+                    onClick={() => onPick(s.player.id)}
+                  />
+                ))}
+              </>
+            )}
           </div>
         </div>
       )}

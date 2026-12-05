@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Globe, Gift, Ticket, Coins } from "lucide-react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Globe, Gift, Ticket, Coins, GripVertical, UserMinus } from "lucide-react";
 import MissionsCard from "./Missions.jsx";
 import { AchievementSpotlight } from "./Achievements.jsx";
 import { AuthorityCard } from "./Authority.jsx";
@@ -2471,80 +2471,97 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
       )}
 
       {tab === "echipa" && (
-        <div className="grid lg:grid-cols-2 gap-6 items-start">
-          <AuthorityCard teamId={team.id} refreshKey={team.managerAuthority} />
-          <TeamColorsCard team={team} onChanged={onChanged} />
-        </div>
-      )}
-
-      {tab === "echipa" && (
-      <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
-        <Card style={{ padding: 0 }}>
-          <div className="px-5 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
-            <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("mt.squadTitle")}</h3>
-            <span className="text-xs" style={{ color: C.slate, ...font }}>{t("mt.playersCount", { n: team.players.length })}</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr style={{ borderBottom: `1px solid ${C.line}` }}>
-                  <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
-                  <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
-                  {iconTh(Target, t("trf.thGoals"))}
-                  {iconTh(Handshake, t("trf.thAssists"))}
-                  {iconTh(Swords, t("trf.thMatches"))}
-                  <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
-                  <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("mt.thActive")}</th>
-                  <th className="px-3 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {(() => {
-                  const { starters, bench } = orderSquad(team.players, team.lineup);
-                  const groupHeader = (label, count) => (
-                    <tr key={`h-${label}`} style={{ background: "#F7F8F6" }}>
-                      <td colSpan={8} className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
-                        {label} <span style={{ color: C.mist }}>· {count}</span>
-                      </td>
-                    </tr>
-                  );
-                  const row = (p) => (
-                    <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/1.5">
-                      <td className="px-4 py-2.5 font-semibold">
-                        <button onClick={() => onOpenPlayer(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
-                          <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
-                      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals}</td>
-                      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
-                      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches}</td>
-                      <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
-                      <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
-                      <td className="px-3 py-2.5 text-right">
-                        <button onClick={() => setToRemove(p)} disabled={kickLocked}
-                          title={kickLocked ? t("auth.kickLocked") : t("mt.kick")} className="inline-flex disabled:opacity-30 disabled:cursor-not-allowed" style={{ color: C.red }}>
-                          <UserX size={16} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                  return [
-                    starters.length > 0 && groupHeader(t("mt.starters"), starters.length),
-                    ...starters.map(row),
-                    bench.length > 0 && groupHeader(starters.length ? t("mt.bench") : t("mt.squadNoXI"), bench.length),
-                    ...bench.map(row),
-                  ];
-                })()}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
         <React.Suspense fallback={<Loader />}>
-          <Lineup team={team} />
+          {/* Squad + pitch first, tactics under them, then authority & colours. */}
+          <Lineup
+            team={team}
+            renderSquad={(dnd) => (
+              <Card style={{ padding: 0, position: "relative" }}>
+                <div {...dnd.dropZoneProps}>
+                {/* Dragging a pitch player back here takes him out of the XI. */}
+                {dnd.benchDropActive && (
+                  <div className="absolute inset-0 z-20 rounded-xl flex items-center justify-center pointer-events-none"
+                    style={{ background: dnd.overBench ? "rgba(214,69,65,0.12)" : "rgba(11,20,32,0.04)", border: `2px dashed ${dnd.overBench ? C.red : C.mist}` }}>
+                    <span className="px-3 py-1.5 rounded-full text-xs font-bold uppercase inline-flex items-center gap-1.5" style={{ background: C.paper, color: dnd.overBench ? C.red : C.slate, boxShadow: "0 2px 8px rgba(0,0,0,0.12)", ...font }}>
+                      <UserMinus size={13} /> {t("lu.dropToBench")}
+                    </span>
+                  </div>
+                )}
+                <div className="px-5 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
+                  <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("mt.squadTitle")}</h3>
+                  <span className="text-xs" style={{ color: C.slate, ...font }}>{t("mt.playersCount", { n: team.players.length })}</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr style={{ borderBottom: `1px solid ${C.line}` }}>
+                        <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
+                        <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
+                        {iconTh(Target, t("trf.thGoals"))}
+                        {iconTh(Handshake, t("trf.thAssists"))}
+                        {iconTh(Swords, t("trf.thMatches"))}
+                        <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
+                        <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("mt.thActive")}</th>
+                        <th className="px-3 py-3" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const { starters, bench } = orderSquad(team.players, dnd.loading ? team.lineup : dnd.liveLineup);
+                        const groupHeader = (label, count) => (
+                          <tr key={`h-${label}`} style={{ background: "#F7F8F6" }}>
+                            <td colSpan={8} className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
+                              {label} <span style={{ color: C.mist }}>· {count}</span>
+                            </td>
+                          </tr>
+                        );
+                        const row = (p) => {
+                          const drag = dnd.rowProps(p.id);
+                          return (
+                          <tr key={p.id} {...drag} style={{ borderBottom: `1px solid ${C.line}`, ...(drag.style || {}) }} className="hover:bg-black/1.5" title={dnd.canDrag(p.id) ? t("lu.dragOne") : undefined}>
+                            <td className="px-4 py-2.5 font-semibold">
+                              <span className="flex items-center gap-1.5">
+                                {dnd.canDrag(p.id) && <GripVertical size={13} color={C.mist} className="shrink-0" />}
+                                <button onClick={() => onOpenPlayer(p.id)} className="hover:underline flex items-center gap-1.5 whitespace-nowrap" style={{ color: C.turf, ...font }}>
+                                  <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
+                                </button>
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
+                            <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals}</td>
+                            <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
+                            <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches}</td>
+                            <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
+                            <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
+                            <td className="px-3 py-2.5 text-right">
+                              <button onClick={() => setToRemove(p)} disabled={kickLocked}
+                                title={kickLocked ? t("auth.kickLocked") : t("mt.kick")} className="inline-flex disabled:opacity-30 disabled:cursor-not-allowed" style={{ color: C.red }}>
+                                <UserX size={16} />
+                              </button>
+                            </td>
+                          </tr>
+                          );
+                        };
+                        return [
+                          starters.length > 0 && groupHeader(t("mt.starters"), starters.length),
+                          ...starters.map(row),
+                          bench.length > 0 && groupHeader(starters.length ? t("mt.bench") : t("mt.squadNoXI"), bench.length),
+                          ...bench.map(row),
+                        ];
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+                </div>
+              </Card>
+            )}
+          >
+            <div className="grid lg:grid-cols-2 gap-6 items-start">
+              <AuthorityCard teamId={team.id} refreshKey={team.managerAuthority} />
+              <TeamColorsCard team={team} onChanged={onChanged} />
+            </div>
+          </Lineup>
         </React.Suspense>
-      </div>
       )}
       </TabSwap>
     </div>
