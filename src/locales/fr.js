@@ -195,7 +195,7 @@ export const SCREENS = {
     "trf.freeAgentsTitle": "Joueurs agents libres", "trf.freeAgentsNote": "Uniquement les joueurs de niveau 5+ actifs ces 10 derniers jours.", "trf.searchName": "Rechercher par nom…", "trf.minLevel": "Niveau min.",
     "trf.sortLevel": "Tri : niveau", "trf.sortGoals": "Tri : buts", "trf.sortName": "Tri : nom", "trf.thPlayer": "Joueur", "trf.thPos": "Poste", "trf.thLevel": "Niveau",
     "trf.cancel": "Annuler", "trf.propose": "Proposer", "trf.noFreeAgents": "Aucun joueur agent libre.", "trf.thGoals": "Buts", "trf.thAssists": "Passes déc.", "trf.thMatches": "Matchs",
-    "mt.eyebrow": "Rôle de manager", "mt.tabTeam": "Équipe", "mt.tabTransfers": "Transferts", "mt.confirmKick": "Confirmer l'exclusion", "mt.kickBody": "Es-tu sûr de vouloir retirer {name} de l'effectif ?",
+    "mt.eyebrow": "Rôle de manager", "mt.tabTeam": "Équipe", "mt.tabTactics": "Tactique & club", "mt.tabTransfers": "Transferts", "mt.confirmKick": "Confirmer l'exclusion", "mt.kickBody": "Es-tu sûr de vouloir retirer {name} de l'effectif ?",
     "mt.squadTitle": "Effectif de l'équipe", "mt.playersCount": "{n} / 30 joueurs", "mt.thActive": "Actif", "mt.kick": "Exclure", "mt.starters": "Onze de départ", "mt.bench": "Banc", "mt.squadNoXI": "Effectif (aucun onze de départ enregistré)",
     "mt.managerLine": "Manager : {name}", "mt.teamRank": "Rang au classement mondial d'influence", "mt.lastSeasonTrophies": "Trophées remportés lors de la saison {n}",
     "ua.eyebrow": "{n} sur {total} comptes", "ua.searchNameEmail": "Nom ou e-mail…", "ua.reset": "Réinitialiser", "ua.allTeams": "Toutes les équipes", "ua.freeAgent": "Agent libre",

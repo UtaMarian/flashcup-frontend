@@ -2444,9 +2444,10 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
   return (
     <div className="flex flex-col gap-6">
       <SectionTitle eyebrow={t("mt.eyebrow")} title={t("nav.manage")} />
-      <Tabs tabs={[{ id: "echipa", label: t("mt.tabTeam") }, { id: "transferuri", label: t("mt.tabTransfers") }]} active={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "echipa", label: t("mt.tabTeam") }, { id: "tactica", label: t("mt.tabTactics") }, { id: "transferuri", label: t("mt.tabTransfers") }]} active={tab} onChange={setTab} />
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      {(tab === "transferuri" || (tab === "echipa" && toRemove)) && (
       <TabSwap k={tab} className="flex flex-col gap-6">
       {tab === "transferuri" && (
         <React.Suspense fallback={<Loader />}>
@@ -2470,11 +2471,16 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
         </Card>
       )}
 
-      {tab === "echipa" && (
+      </TabSwap>
+      )}
+
+      {(tab === "echipa" || tab === "tactica") && (
         <React.Suspense fallback={<Loader />}>
-          {/* Squad + pitch first, tactics under them, then authority & colours. */}
+          {/* One Lineup instance for both tabs: "Echipă" shows squad + pitch,
+              "Tactică & club" shows tactics, roles, authority and colours. */}
           <Lineup
             team={team}
+            view={tab === "echipa" ? "pitch" : "tactics"}
             renderSquad={(dnd) => (
               <Card style={{ padding: 0, position: "relative" }}>
                 <div {...dnd.dropZoneProps}>
@@ -2563,7 +2569,6 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
           </Lineup>
         </React.Suspense>
       )}
-      </TabSwap>
     </div>
   );
 }

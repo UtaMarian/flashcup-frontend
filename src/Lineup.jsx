@@ -129,7 +129,7 @@ const DRAG_MIME = "application/x-flashcup-player";
    the parent through `renderSquad(dnd)`, which receives everything it needs
    to make its rows draggable and to act as a "send to bench" drop zone.
 --------------------------------------------------------- */
-export default function Lineup({ team, renderSquad, children }) {
+export default function Lineup({ team, renderSquad, children, view = "all" }) {
   const { t } = useI18n();
   const TAC_STYLE_LBL = Object.fromEntries(Object.keys(TACTIC_STYLE_LABELS).map(k => [k, t(`tac.style.${k}`)]));
   const TAC_MARK_LBL = Object.fromEntries(Object.keys(TACTIC_MARKING_LABELS).map(k => [k, t(`tac.mark.${k}`)]));
@@ -426,14 +426,18 @@ export default function Lineup({ team, renderSquad, children }) {
     </Card>
   );
 
+  const showPitch = view !== "tactics";
+  const showTactics = view !== "pitch";
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
-        {renderSquad ? renderSquad(squadDnd) : null}
-        {pitchCard}
-      </div>
-      {tacticsCard}
-      {children}
+    <div className="flex flex-col gap-6 fl-anim-tab" key={view}>
+      {showPitch && (
+        <div className="grid xl:grid-cols-[1.05fr_1fr] gap-6 items-start">
+          {renderSquad ? renderSquad(squadDnd) : null}
+          {pitchCard}
+        </div>
+      )}
+      {showTactics && tacticsCard}
+      {showTactics && children}
     </div>
   );
 }
