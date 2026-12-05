@@ -695,6 +695,48 @@ export function ResourceIcon({ cell, size = 16, className = "" }) {
  * readable on the dark plate); with "below" it is written under the icon in
  * `color`. With USE_NEW_LEVEL_ICON off it falls back to the old inline look.
  */
+/** Plain football glyph (same drawing as the Loader ball). Accepts lucide-style props. */
+export function BallIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style={{ display: "block" }}>
+      <circle cx="16" cy="16" r="15" fill="#F5F7F2" stroke={C.ink} strokeWidth="1.8" />
+      <path d="M16 7l5 3.6-1.9 5.9h-6.2L11 10.6 16 7zm0 4.2l-2.4 1.8.9 2.9h3l.9-2.9L16 11.2z" fill={C.ink} />
+      <path d="M16 1.5v3M30.5 16h-3M16 30.5v-3M1.5 16h3" stroke={C.ink} strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Goals as a ball with the count in a small circle on its bottom-right. */
+export function GoalsBadge({ goals = 0, size = 22, title }) {
+  const n = Number(goals) || 0;
+  const label = n > 999 ? fmtCompact(n) : String(n);
+  const dot = Math.max(15, Math.round(size * 0.68));
+  return (
+    <span className="relative inline-flex align-middle" title={title} style={{ width: size, height: size, opacity: n ? 1 : 0.45 }}>
+      <BallIcon size={size} />
+      <span
+        className="absolute inline-flex items-center justify-center rounded-full font-bold leading-none"
+        style={{
+          right: -dot * 0.42, bottom: -dot * 0.3, minWidth: dot, height: dot, padding: "0 3px",
+          fontSize: label.length > 2 ? dot * 0.5 : dot * 0.62,
+          background: n ? C.turf : C.slate, color: "#fff", border: "1.5px solid #fff", ...mono,
+        }}
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
+/** Crowd-influence icon — the smoke-flare ("torță") choreography sticker. */
+export function InfluenceIcon({ size = 18 }) {
+  return (
+    <span className="relative inline-block shrink-0 align-middle" style={{ width: size, height: size }}>
+      <StickerSprite sticker="flare" size={size} />
+    </span>
+  );
+}
+
 export function LevelBadge({ level, size = 18, color = C.ink, title, className = "" }) {
   if (!USE_NEW_LEVEL_ICON) {
     return (

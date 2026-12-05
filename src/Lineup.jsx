@@ -5,7 +5,7 @@ import {
   C, font, mono, PositionBadge,
   Card, Pill, Dropdown, PrimaryButton, ErrorNote, SuccessNote,
   FORMATIONS, TACTIC_STYLE_LABELS, TACTIC_MARKING_LABELS, TACTIC_PRESSING_LABELS, Loader,
-  Jersey, PitchMarkings, Badge, normalizeTeam, fmtDateShort, tacticMatchup, FULL_FITNESS_ENERGY,
+  Jersey, PitchMarkings, Badge, normalizeTeam, fmtDateShort, tacticMatchup, FULL_FITNESS_ENERGY, PitchLevelBadge,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 
@@ -296,6 +296,9 @@ export default function Lineup({ team, renderSquad, children, view = "all" }) {
   const roleValue = (id) => (id && usedIds.has(id) ? id : "");
   const setRole = (key) => (id) => setRoles(r => ({ ...r, [key]: id || null }));
   const isTired = (id) => energyById[id] != null && energyById[id] < FULL_FITNESS_ENERGY;
+  // Live total level of whoever is on the pitch right now (updates while editing).
+  const xiLevel = starterIds.reduce((sum, id) => sum + (playerById[id]?.level || 0), 0);
+  const squadLevel = squad.reduce((sum, p) => sum + (p.level || 0), 0);
   const bench = squad.filter(p => !usedIds.has(p.id)).sort((a, b) => b.level - a.level || a.lastName.localeCompare(b.lastName));
 
   let cursor = 0;
@@ -330,12 +333,16 @@ export default function Lineup({ team, renderSquad, children, view = "all" }) {
       {loading ? <Loader /> : (
         <>
           <div
-            className="relative w-full flex flex-col-reverse justify-around py-4"
+            className="relative w-full flex flex-col-reverse justify-around pt-14 pb-4"
             style={{ background: "#6aa63c", border: "1px solid #4e8a2c", borderRadius: 8, aspectRatio: "4/5" }}
             onClick={(e) => { if (e.target === e.currentTarget) setOpenSlot(null); }}
           >
             <div className="absolute inset-0 pointer-events-none rounded-lg overflow-hidden" style={{ background: "repeating-linear-gradient(180deg,#6fab40 0 9%,#649f39 9% 18%)" }} />
             <PitchMarkings />
+            {/* Same total-level chip as the read-only pitch (Echipa mea), live while editing. */}
+            <div title={t("lu.xiLevelTip", { n: starterIds.length, s: squadLevel })}>
+              <PitchLevelBadge value={xiLevel} label={t("mt.teamRatingShort")} />
+            </div>
             {rows.map((row, ri) => (
               <div key={ri} className="relative flex justify-center gap-2 sm:gap-4 px-2 sm:px-4" style={{ zIndex: row.some(s => s.slotIndex === openSlot) ? 30 : 10 }}>
                 {row.map(({ slotIndex, position }) => {
