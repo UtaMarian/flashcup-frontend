@@ -696,12 +696,64 @@ export function ResourceIcon({ cell, size = 16, className = "" }) {
  * `color`. With USE_NEW_LEVEL_ICON off it falls back to the old inline look.
  */
 /** Plain football glyph (same drawing as the Loader ball). Accepts lucide-style props. */
+// Classic truncated-icosahedron look, seen face-on: a central black pentagon,
+// five rim pentagons (clipped by the ball's edge) and the seams between them.
+// Geometry is computed once (viewBox 0 0 100 100, ball radius 47).
+const BALL_GEO = (() => {
+  const P = (r, deg) => [50 + r * Math.cos((deg * Math.PI) / 180), 50 + r * Math.sin((deg * Math.PI) / 180)];
+  const poly = (pts) => "M" + pts.map((p) => p.map((v) => v.toFixed(2)).join(",")).join("L") + "Z";
+  const centre = [0, 1, 2, 3, 4].map((k) => P(14, -90 + k * 72));
+  const outer = [0, 1, 2, 3, 4].map((k) => {
+    const a = -54 + k * 72;              // across each edge of the central pentagon
+    const [cx, cy] = P(41, a);
+    return [0, 1, 2, 3, 4].map((j) => {
+      const b = ((a + 180 + j * 72) * Math.PI) / 180; // one vertex points at the centre
+      return [cx + 13 * Math.cos(b), cy + 13 * Math.sin(b)];
+    });
+  });
+  const seams = [];
+  centre.forEach((v, k) => {
+    const mid = P(27, -90 + k * 72);     // seam out from each central vertex…
+    seams.push([v, mid]);
+    [outer[k], outer[(k + 4) % 5]].forEach((pent) => {   // …then to the two nearest rim pentagons
+      const near = pent.reduce((best, p) => (Math.hypot(p[0] - mid[0], p[1] - mid[1]) < Math.hypot(best[0] - mid[0], best[1] - mid[1]) ? p : best));
+      seams.push([mid, near]);
+    });
+  });
+  return {
+    centre: poly(centre),
+    outer: outer.map(poly).join(""),
+    seams: seams.map(([a, b]) => `M${a[0].toFixed(2)},${a[1].toFixed(2)}L${b[0].toFixed(2)},${b[1].toFixed(2)}`).join(""),
+  };
+})();
+
+/** Realistic football glyph. Accepts lucide-style props (`size`). */
 export function BallIcon({ size = 18 }) {
+  const uid = React.useId().replace(/:/g, "");
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style={{ display: "block" }}>
-      <circle cx="16" cy="16" r="15" fill="#F5F7F2" stroke={C.ink} strokeWidth="1.8" />
-      <path d="M16 7l5 3.6-1.9 5.9h-6.2L11 10.6 16 7zm0 4.2l-2.4 1.8.9 2.9h3l.9-2.9L16 11.2z" fill={C.ink} />
-      <path d="M16 1.5v3M30.5 16h-3M16 30.5v-3M1.5 16h3" stroke={C.ink} strokeWidth="1.6" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: "block" }}>
+      <defs>
+        <radialGradient id={`bl-${uid}`} cx="36%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#ECEEEA" />
+          <stop offset="100%" stopColor="#A9AFA8" />
+        </radialGradient>
+        <radialGradient id={`bs-${uid}`} cx="36%" cy="30%" r="80%">
+          <stop offset="0%" stopColor="#000" stopOpacity="0" />
+          <stop offset="70%" stopColor="#000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000" stopOpacity="0.28" />
+        </radialGradient>
+        <clipPath id={`bc-${uid}`}><circle cx="50" cy="50" r="47" /></clipPath>
+      </defs>
+      <circle cx="50" cy="50" r="47" fill={`url(#bl-${uid})`} />
+      <g clipPath={`url(#bc-${uid})`}>
+        <path d={BALL_GEO.seams} stroke="#7C837D" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+        <path d={BALL_GEO.outer} fill="#16191C" stroke="#16191C" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={BALL_GEO.centre} fill="#16191C" stroke="#16191C" strokeWidth="2.5" strokeLinejoin="round" />
+        <circle cx="50" cy="50" r="47" fill={`url(#bs-${uid})`} />
+        <ellipse cx="35" cy="27" rx="13" ry="7" fill="#fff" opacity="0.45" transform="rotate(-30 35 27)" />
+      </g>
+      <circle cx="50" cy="50" r="47" fill="none" stroke="#2A2F33" strokeWidth="2.5" />
     </svg>
   );
 }
