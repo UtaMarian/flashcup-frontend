@@ -50,6 +50,7 @@ export const T = {
     "menu.language": "语言",
     "shell.account": "账户",
     "notif.title": "通知", "notif.titleUnread": "通知（{n} 条未读）", "notif.markAll": "全部标为已读", "notif.empty": "暂无通知。", "notif.loading": "加载中…", "notif.error": "无法加载通知。", "notif.more": "更早的通知",
+    "shell.friendRequestsBadge": "{n} 个好友请求", "shell.uncollectedBadge": "可在预测中领取：{cash} 现金 + {tokens} 代币",
     "share.button": "分享", "share.title": "分享", "share.close": "关闭", "share.copy": "复制", "share.copied": "已复制", "share.download": "下载图片", "share.more": "更多", "share.previewAlt": "卡片预览", "share.previewLoading": "正在生成卡片…", "share.previewError": "无法预览。", "share.refHint": "通过你的链接加入的玩家会为你带来邀请奖励。", "share.defaultText": "来和我一起玩 Flash Cup ⚽", "share.text.match": "Flash Cup：{home} – {away} ⚽", "share.text.team": "来看看 Flash Cup 上的 {name} 俱乐部 ⚽", "share.text.myTeam": "来 Flash Cup 加入我的球队 {name} ⚽", "share.text.player": "来看看 {name} 在 Flash Cup 的球员卡 ⚽", "share.text.me": "来看看我在 Flash Cup 的球员卡 ⚽",
     "shell.shopTitle": "商店 — 用现金购买体力",
     "shell.dailyBonus": "等级 {lvl} 的每日奖励：{cash} 现金 + 1 代币",

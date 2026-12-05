@@ -50,6 +50,7 @@ export const T = {
     "menu.language": "Язык",
     "shell.account": "Аккаунт",
     "notif.title": "Уведомления", "notif.titleUnread": "Уведомления ({n} непрочитанных)", "notif.markAll": "Отметить все как прочитанные", "notif.empty": "Уведомлений пока нет.", "notif.loading": "Загрузка…", "notif.error": "Не удалось загрузить уведомления.", "notif.more": "Более старые",
+    "shell.friendRequestsBadge": "Заявок в друзья: {n}", "shell.uncollectedBadge": "Забрать в Прогнозах: {cash} денег + {tokens} токенов",
     "share.button": "Поделиться", "share.title": "Поделиться", "share.close": "Закрыть", "share.copy": "Копировать", "share.copied": "Скопировано", "share.download": "Скачать изображение", "share.more": "Ещё", "share.previewAlt": "Превью карточки", "share.previewLoading": "Создаём карточку…", "share.previewError": "Превью недоступно.", "share.refHint": "За каждого, кто придёт по твоей ссылке, ты получишь награду за приглашение.", "share.defaultText": "Играй со мной в Flash Cup ⚽", "share.text.match": "{home} – {away} в Flash Cup ⚽", "share.text.team": "Смотри клуб {name} в Flash Cup ⚽", "share.text.myTeam": "Вступай в мою команду {name} в Flash Cup ⚽", "share.text.player": "Смотри карточку {name} в Flash Cup ⚽", "share.text.me": "Смотри мою карточку игрока в Flash Cup ⚽",
     "shell.shopTitle": "Магазин — покупайте энергию за деньги",
     "shell.dailyBonus": "Ежедневный бонус для уровня {lvl}: {cash} денег + 1 токен",

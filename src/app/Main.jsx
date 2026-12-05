@@ -85,6 +85,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
   // treat them as a free agent before the team request has even started.
   const [teamLoading, setTeamLoading] = useState(() => !!user.teamId);
   const [unreadDM, setUnreadDM] = useState({ count: 0, friendRequests: 0 });
+  const [uncollected, setUncollected] = useState({ count: 0, cash: 0, tokens: 0 });
 
   const role = user.role.toLowerCase();
   const isAdmin = role === "admin";
@@ -118,6 +119,14 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
     const stopPoll = setVisibleInterval(refreshUnread, 25000);
     return stopPoll;
   }, [refreshUnread]);
+
+  // Sidebar badge on Predicții: winnings still waiting to be collected.
+  // Polled, and re-read whenever cash/tokens change (a collect changes them).
+  const refreshUncollected = useCallback(() => {
+    api.predictionsUncollected().then(setUncollected).catch(() => {});
+  }, []);
+  useEffect(() => setVisibleInterval(refreshUncollected, 60000), [refreshUncollected]);
+  useEffect(() => { refreshUncollected(); }, [refreshUncollected, user.cash, user.tokens]);
 
   // Keeps the navbar's energy value in sync with the backend's +1/5min
   // regen job even if the player doesn't trigger any action themselves.
@@ -161,7 +170,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
   }
 
   return (
-    <Shell role={role} page={navKey} routeKey={location.pathname} setPage={goPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
+    <Shell role={role} page={navKey} routeKey={location.pathname} setPage={goPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM} uncollected={uncollected}>
       <React.Suspense fallback={<Loader />}>
         <Routes>
           <Route path={PATHS.dashboard} element={<Dashboard team={team} teamLoading={teamLoading} user={user} progression={progression} setPage={goPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />} />

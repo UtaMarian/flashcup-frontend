@@ -50,6 +50,7 @@ export const T = {
     "menu.language": "Dil",
     "shell.account": "Hesap",
     "notif.title": "Bildirimler", "notif.titleUnread": "Bildirimler ({n} okunmamış)", "notif.markAll": "Tümünü okundu işaretle", "notif.empty": "Henüz bildirimin yok.", "notif.loading": "Yükleniyor…", "notif.error": "Bildirimler yüklenemedi.", "notif.more": "Daha eski",
+    "shell.friendRequestsBadge": "{n} arkadaşlık isteği", "shell.uncollectedBadge": "Tahminlerde toplanacak: {cash} para + {tokens} jeton",
     "share.button": "Paylaş", "share.title": "Paylaş", "share.close": "Kapat", "share.copy": "Kopyala", "share.copied": "Kopyalandı", "share.download": "Görseli indir", "share.more": "Daha fazla", "share.previewAlt": "Kart önizlemesi", "share.previewLoading": "Kart oluşturuluyor…", "share.previewError": "Önizleme kullanılamıyor.", "share.refHint": "Bağlantınla katılan herkes sana davet ödülü kazandırır.", "share.defaultText": "Benimle Flash Cup oyna ⚽", "share.text.match": "Flash Cup'ta {home} – {away} ⚽", "share.text.team": "Flash Cup'ta {name} kulübüne göz at ⚽", "share.text.myTeam": "Flash Cup'ta takımım {name}'e katıl ⚽", "share.text.player": "Flash Cup'ta {name} kartına göz at ⚽", "share.text.me": "Flash Cup'taki oyuncu kartıma göz at ⚽",
     "shell.shopTitle": "Mağaza — parayla enerji satın al",
     "shell.dailyBonus": "{lvl}. seviye için günlük bonus: {cash} para + 1 jeton",

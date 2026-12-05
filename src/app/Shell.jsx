@@ -57,9 +57,33 @@ function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, 
   );
 }
 
+/** Sidebar counter: gradient pill that pops in on every change. `pulse`
+ *  adds a soft halo + sheen for things worth acting on (money to collect). */
+function NavBadge({ count, icon, title, pulse = false }) {
+  if (!count) return null;
+  return (
+    <span className="relative ml-auto inline-flex shrink-0" title={title} aria-label={title}>
+      {pulse && <span className="fl-badge-ring absolute inset-0 rounded-full" style={{ background: "rgba(242,169,59,0.55)" }} />}
+      <span
+        key={count}
+        className={`fl-badge relative overflow-hidden inline-flex items-center gap-1 h-5 min-w-[20px] px-1.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${pulse ? "fl-badge-shine" : ""}`}
+        style={{
+          background: "linear-gradient(135deg, #FFD98A 0%, #F2A93B 52%, #D98F1F 100%)",
+          color: C.ink,
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,0,0,0.12), 0 2px 8px rgba(242,169,59,0.45)",
+          ...mono,
+        }}
+      >
+        {icon}
+        <span className="relative leading-none">{count > 9 ? "9+" : count}</span>
+      </span>
+    </span>
+  );
+}
+
 // `page` is the menu entry to highlight; `routeKey` (the URL path) changes on
 // every navigation — also between two clubs — and drives scroll/animation.
-export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
+export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM, uncollected }) {
   const { t, lang, setLang } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
@@ -67,6 +91,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
 
   const dmCount = unreadDM?.count || 0;
   const friendReq = unreadDM?.friendRequests || 0;
+  const toCollect = uncollected?.count || 0;
 
   // Daily gift is a manual claim from the Shop — show a "ready" cue in the navbar.
   const giftLastAt = user.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
@@ -164,6 +189,22 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
     backgroundPosition: "center",
   };
 
+  const badgeFor = (id) => {
+    if (id === "friends") return <NavBadge count={friendReq} title={t("shell.friendRequestsBadge", { n: friendReq })} />;
+    if (id === "predictions") {
+      return (
+        <NavBadge
+          count={toCollect}
+          pulse
+          icon={<ResourceIcon cell={RESOURCE_ICON.CASH} size={12} />}
+          title={t("shell.uncollectedBadge", { cash: fmtExact(uncollected?.cash || 0), tokens: uncollected?.tokens || 0 })}
+        />
+      );
+    }
+    return null;
+  };
+  const hasBadge = (id) => (id === "friends" && friendReq > 0) || (id === "predictions" && toCollect > 0);
+
   const sidebarInner = (
     <>
       <div className="flex items-center gap-2.5 px-6 py-6">
@@ -204,12 +245,8 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
             >
               <Icon size={17} />
               {it.label}
-              {it.id === "friends" && friendReq > 0 && (
-                <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold" style={{ background: C.amber, color: C.ink, ...mono }}>
-                  {friendReq > 9 ? "9+" : friendReq}
-                </span>
-              )}
-              {active && <ChevronRight size={14} className={it.id === "friends" && friendReq > 0 ? "" : "ml-auto"} />}
+              {badgeFor(it.id)}
+              {active && <ChevronRight size={14} className={hasBadge(it.id) ? "" : "ml-auto"} />}
             </a>
           );
         })}
@@ -290,10 +327,16 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
             <button
               onClick={() => setNavOpen(true)}
               aria-label="Deschide meniul"
-              className="md:hidden shrink-0 p-1.5 rounded-md"
+              className="md:hidden relative shrink-0 p-1.5 rounded-md"
               style={{ background: "rgba(255,255,255,0.10)", color: C.chalk }}
             >
               <Menu size={20} />
+              {(toCollect > 0 || friendReq > 0) && (
+                <span className="absolute -top-0.5 -right-0.5 flex w-2.5 h-2.5">
+                  <span className="fl-badge-ring absolute inset-0 rounded-full" style={{ background: C.amber }} />
+                  <span className="relative w-2.5 h-2.5 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 2px #0B1420" }} />
+                </span>
+              )}
             </button>
             <div className="md:hidden flex items-center gap-2">
               <img src={logoImg} alt="Flash Cup" className="w-6 h-6 rounded-sm object-contain" />

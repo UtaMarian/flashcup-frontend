@@ -50,6 +50,7 @@ export const T = {
     "menu.language": "Idioma",
     "shell.account": "Cuenta",
     "notif.title": "Notificaciones", "notif.titleUnread": "Notificaciones ({n} sin leer)", "notif.markAll": "Marcar todas como leídas", "notif.empty": "Aún no tienes notificaciones.", "notif.loading": "Cargando…", "notif.error": "No se pudieron cargar las notificaciones.", "notif.more": "Anteriores",
+    "shell.friendRequestsBadge": "{n} solicitudes de amistad", "shell.uncollectedBadge": "Por cobrar en Predicciones: {cash} dinero + {tokens} tokens",
     "share.button": "Compartir", "share.title": "Compartir", "share.close": "Cerrar", "share.copy": "Copiar", "share.copied": "Copiado", "share.download": "Descargar imagen", "share.more": "Más", "share.previewAlt": "Vista previa de la tarjeta", "share.previewLoading": "Generando la tarjeta…", "share.previewError": "Vista previa no disponible.", "share.refHint": "Quien se una con tu enlace te da una recompensa de invitación.", "share.defaultText": "Juega Flash Cup conmigo ⚽", "share.text.match": "{home} – {away} en Flash Cup ⚽", "share.text.team": "Mira el club {name} en Flash Cup ⚽", "share.text.myTeam": "Únete a mi equipo, {name}, en Flash Cup ⚽", "share.text.player": "Mira la tarjeta de {name} en Flash Cup ⚽", "share.text.me": "Mira mi tarjeta de jugador en Flash Cup ⚽",
     "shell.shopTitle": "Tienda — compra energía con dinero",
     "shell.dailyBonus": "Bono diario para el nivel {lvl}: {cash} de dinero + 1 token",

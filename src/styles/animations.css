@@ -296,3 +296,31 @@
 @media (prefers-reduced-motion: reduce) {
   .fl-live-dot, .fl-goal-flash, .fl-chant-burst, .fl-sticker-peel { animation: none !important; }
 }
+
+/* ---- Nav badges (sidebar counters: uncollected winnings, friend requests) ---- */
+@keyframes fl-badge-in {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.14); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes fl-badge-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(1.85); opacity: 0; }
+}
+@keyframes fl-badge-shine {
+  0%, 65% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+.fl-badge { animation: fl-badge-in 0.45s cubic-bezier(.34,1.56,.64,1) both; }
+.fl-badge-ring { animation: fl-badge-ring 2.4s cubic-bezier(0,0,.2,1) infinite; }
+.fl-badge-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.7) 50%, transparent 70%);
+  animation: fl-badge-shine 3.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-badge, .fl-badge-ring, .fl-badge-shine::after { animation: none !important; }
+  .fl-badge-ring { display: none; }
+}

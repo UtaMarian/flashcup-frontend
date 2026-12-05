@@ -224,6 +224,7 @@ export const api = {
   cancelPrediction: (id) => request(`/predictions/${id}`, { method: "DELETE" }),
   collectPrediction: (id) => request(`/predictions/${id}/collect`, { method: "POST" }),
   collectPredictionReward: (id) => request(`/predictions/rewards/${id}/collect`, { method: "POST" }),
+  predictionsUncollected: () => request("/predictions/uncollected"),
 
   // admin — users
   listUsers: (params = {}) => {
