@@ -1,46 +1,31 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { matchPath, useLocation, useNavigate } from "react-router";
 import { DEFAULT_ADMIN_PAGE, findAdminPage } from "./nav.js";
 
 /*
-  Hash routing for the admin panel: #/admin/<page>. The rest of the game keeps
-  its in-memory page state; only the admin gets deep links, so a refresh or a
-  shared link lands on the same section.
+  Admin panel routing on the app router: /admin/<page>. A refresh or a
+  shared link lands on the same section; unknown sections fall back to the
+  default one. (Old #/admin/<page> links are redirected at boot — see
+  legacyRedirect in src/app/routes.js.)
 */
-export const ADMIN_HASH_PREFIX = "#/admin";
+export const ADMIN_PATH = "/admin";
 
-export function isAdminHash(hash = window.location.hash) {
-  return hash === ADMIN_HASH_PREFIX || hash.startsWith(`${ADMIN_HASH_PREFIX}/`);
-}
-
-function pageFromHash() {
-  const id = window.location.hash.slice(ADMIN_HASH_PREFIX.length + 1).split(/[/?]/)[0];
-  return findAdminPage(id) ? id : DEFAULT_ADMIN_PAGE;
-}
+export const adminHref = (id) => `${ADMIN_PATH}/${id}`;
 
 export function useAdminRoute() {
-  const [page, setPage] = useState(pageFromHash);
+  const location = useLocation();
+  const nav = useNavigate();
+  const id = matchPath(`${ADMIN_PATH}/:section`, location.pathname)?.params.section;
+  const page = findAdminPage(id) ? id : DEFAULT_ADMIN_PAGE;
 
+  // Entering the panel without a (valid) section in the URL: write the default one.
   useEffect(() => {
-    // Entering the panel without a section in the URL: write the default one.
-    if (!isAdminHash() || pageFromHash() !== window.location.hash.slice(ADMIN_HASH_PREFIX.length + 1)) {
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${ADMIN_HASH_PREFIX}/${pageFromHash()}`);
-    }
-    const onHash = () => setPage(pageFromHash());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+    if (id !== page) nav(adminHref(page), { replace: true });
+  }, [id, page, nav]);
 
-  const navigate = useCallback((id) => {
-    if (!findAdminPage(id)) return;
-    window.location.hash = `${ADMIN_HASH_PREFIX}/${id}`;
-  }, []);
+  const navigate = useCallback((next) => {
+    if (findAdminPage(next)) nav(adminHref(next));
+  }, [nav]);
 
   return [page, navigate];
-}
-
-/** Drops the admin hash when leaving the panel, so the game URL stays clean. */
-export function clearAdminHash() {
-  if (isAdminHash()) {
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-  }
 }

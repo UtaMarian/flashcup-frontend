@@ -4,6 +4,7 @@ import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { eventMeta } from "../../../ui.jsx";
 import { Panel, StatusBadge, statusIcon } from "../../ui.jsx";
+import { adminHref } from "../../route.js";
 
 /* "Necesită atenție" + "Starea sistemului" — the right-hand column of the dashboard. */
 
@@ -82,7 +83,7 @@ export function AttentionPanel({ items, loading, onNavigate }) {
               <li key={i}>
                 {it.to ? (
                   <a
-                    href={`#/admin/${it.to}`}
+                    href={adminHref(it.to)}
                     onClick={(e) => { e.preventDefault(); onNavigate(it.to); }}
                     className="flex items-start gap-3 rounded-xl px-3 py-2.5 outline-none hover:bg-background-secondary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                   >

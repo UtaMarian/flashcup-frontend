@@ -7,6 +7,7 @@ import { C, font, mono, PositionBadge, RoleBadge, initials, Badge, EnergyPill, f
 import { useI18n, LANGS } from "../i18n.jsx";
 import { useCountUp, DUR } from "../lib/motion";
 import { EventsBanner } from "../features/events/EventBanners.jsx";
+import { pathFor } from "./routes.js";
 
 /* ---------------------------------------------------------
    SHELL (sidebar + topbar)
@@ -55,11 +56,13 @@ function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, 
   );
 }
 
-export function Shell({ role, page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
+// `page` is the menu entry to highlight; `routeKey` (the URL path) changes on
+// every navigation — also between two clubs — and drives scroll/animation.
+export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
   const { t, lang, setLang } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  useEffect(() => { setUserMenu(false); }, [page]);
+  useEffect(() => { setUserMenu(false); }, [routeKey]);
 
   const dmCount = unreadDM?.count || 0;
   const friendReq = unreadDM?.friendRequests || 0;
@@ -143,10 +146,10 @@ export function Shell({ role, page, setPage, children, team, user, progression, 
   const pageLabel = items.find(i => i.id === page)?.label || PAGE_LABELS[page] || "";
 
   // Close the mobile drawer on navigation, and lock body scroll while it's open.
-  useEffect(() => { setNavOpen(false); }, [page]);
+  useEffect(() => { setNavOpen(false); }, [routeKey]);
   // Land at the top of the new page instead of wherever the previous one left
   // the scroll position (e.g. jumping from a long Competitions table).
-  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  useEffect(() => { window.scrollTo(0, 0); }, [routeKey]);
   useEffect(() => {
     if (!navOpen) return;
     const prev = document.body.style.overflow;
@@ -185,9 +188,16 @@ export function Shell({ role, page, setPage, children, team, user, progression, 
           const Icon = it.icon;
           const active = page === it.id;
           return (
-            <button
+            <a
               key={it.id}
-              onClick={() => setPage(it.id)}
+              href={pathFor(it.id)}
+              aria-current={active ? "page" : undefined}
+              onClick={(e) => {
+                // Keep ctrl/cmd/middle-click "open in new tab"; route in place otherwise.
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                setPage(it.id);
+              }}
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
               style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent", color: active ? C.amber : C.mist, ...font }}
             >
@@ -199,7 +209,7 @@ export function Shell({ role, page, setPage, children, team, user, progression, 
                 </span>
               )}
               {active && <ChevronRight size={14} className={it.id === "friends" && friendReq > 0 ? "" : "ml-auto"} />}
-            </button>
+            </a>
           );
         })}
       </nav>
@@ -446,7 +456,7 @@ export function Shell({ role, page, setPage, children, team, user, progression, 
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-6 md:py-8" >
           <EventsBanner page={page} />
-          <div key={page} className="fl-anim-page">{children}</div>
+          <div key={routeKey} className="fl-anim-page">{children}</div>
         </main>
       </div>
     </div>

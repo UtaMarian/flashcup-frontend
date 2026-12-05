@@ -5,6 +5,7 @@ import { cx } from "@/utils/cx";
 import logoImg from "../img_background/logo.webp";
 import { ADMIN_NAV } from "./nav.js";
 import { useAdminT } from "./i18n.js";
+import { adminHref } from "./route.js";
 
 /*
   Admin sidebar, built on BoardUI's dashboard-sidebar recipe (floating panel,
@@ -135,7 +136,7 @@ export default function AdminSidebar({
                   key={it.id}
                   icon={it.icon}
                   label={at(it.labelKey)}
-                  href={`#/admin/${it.id}`}
+                  href={adminHref(it.id)}
                   selected={page === it.id}
                   collapsed={isCollapsed}
                   onClick={() => { onNavigate(it.id); if (mobile) onClose?.(); }}

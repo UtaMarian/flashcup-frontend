@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { api, getToken, setToken } from "../lib/api";
 import { forgetPushOnLogout } from "../lib/push";
 import { C, Loader } from "../ui.jsx";
-import { captureRefFromUrl, clearPendingRef } from "../features/auth/referral.js";
+import { clearPendingRef } from "../features/auth/referral.js";
 import { AuthScreen } from "../features/auth/AuthScreen.jsx";
 import { VerifyEmail } from "../features/auth/VerifyEmail.jsx";
 import { OnboardingProfile } from "../features/auth/OnboardingProfile.jsx";
@@ -16,7 +16,6 @@ export default function App() {
   const [authDevCode, setAuthDevCode] = useState(null);
 
   useEffect(() => {
-    captureRefFromUrl();
     if (!getToken()) { setLoading(false); return; }
     api.me()
       .then(({ user, progression }) => { setUser(user); setProgression(progression); })

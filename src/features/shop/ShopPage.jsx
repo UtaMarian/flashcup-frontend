@@ -1,5 +1,6 @@
 // Lazy-loaded page, split out of App.jsx so it isn't part of the initial bundle.
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router";
 import { Zap, TrendingUp, Sparkles, Clock, Gift, Ticket } from "lucide-react";
 import { api } from "../../lib/api";
 import { C, font, mono, ErrorNote, SuccessNote, fmtCompact, RESOURCE_ICON, ResourceIcon, IconStat, CoverHeader, COVERS, Loader, useCountdown } from "../../ui.jsx";
@@ -67,6 +68,7 @@ const REAL_MONEY_SHOP_ENABLED = false;
 
 function Shop({ user, onUpdate, onNavigate }) {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState(REAL_MONEY_SHOP_ENABLED ? "money" : "tokens"); // "money" | "tokens"
@@ -106,7 +108,8 @@ function Shop({ user, onUpdate, onNavigate }) {
     const outcome = params.get("shop");
     if (!outcome) return;
     const sessionId = params.get("session_id");
-    window.history.replaceState({}, "", window.location.pathname);
+    // Drop ?shop=…&session_id=… through the router so its history state stays intact.
+    navigate(window.location.pathname, { replace: true });
 
     if (outcome === "cancel") { setError(t("shop.paymentCancelled")); return; }
     if (outcome !== "success" || !sessionId) return;

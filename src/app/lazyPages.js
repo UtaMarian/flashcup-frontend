@@ -27,10 +27,9 @@ export const ChangelogPage = React.lazy(() => import("../features/support/Suppor
 export const Predictions = React.lazy(() => import("../features/predictions/Predictions.jsx"));
 
 // Full-screen admin dashboard (BoardUI). Lazy: its code and stylesheet only
-// load for admins who open it. Deep links use #/admin/<section>.
+// load for admins who open it. Deep links: /admin/<section>.
 export const AdminApp = React.lazy(() => import("../admin/AdminApp.jsx"));
 
-export const isAdminHash = () => window.location.hash === "#/admin" || window.location.hash.startsWith("#/admin/");
 
 export const Lineup = React.lazy(() => import("../features/manager/Lineup.jsx"));
 

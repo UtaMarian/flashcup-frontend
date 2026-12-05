@@ -11,7 +11,7 @@ import { mountAdminStyles } from "./styles.js";
 import { AdminThemeProvider, useAdminTheme } from "./theme.jsx";
 import AdminSidebar from "./AdminSidebar.jsx";
 import { ADMIN_NAV, findAdminPage } from "./nav.js";
-import { useAdminRoute, clearAdminHash } from "./route.js";
+import { useAdminRoute } from "./route.js";
 import { useAdminT, boarduiTranslator } from "./i18n.js";
 
 const COLLAPSE_KEY = "fc.admin.sidebarCollapsed";
@@ -71,7 +71,7 @@ function AdminShell({ user, onExit, onLogout }) {
     });
   }, []);
 
-  const exit = useCallback(() => { clearAdminHash(); onExit(); }, [onExit]);
+  const exit = useCallback(() => { onExit(); }, [onExit]);
 
   // Each section starts at the top.
   useEffect(() => { document.getElementById("admin-scroll")?.scrollTo({ top: 0 }); }, [page]);
@@ -108,7 +108,7 @@ function AdminShell({ user, onExit, onLogout }) {
             <RiMenuLine className="size-5" aria-hidden />
           </button>
           <Breadcrumb className="min-w-0 flex-1">
-            <BreadcrumbItem href="#/admin/stats" onClick={() => navigate("stats")}>{at("shell.brandSub")}</BreadcrumbItem>
+            <BreadcrumbItem onClick={() => navigate("stats")}>{at("shell.brandSub")}</BreadcrumbItem>
             <BreadcrumbItem>{groupLabel}</BreadcrumbItem>
             <BreadcrumbItem current>{title}</BreadcrumbItem>
           </Breadcrumb>

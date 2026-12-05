@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { setVisibleInterval } from "../lib/poll";
 import { api } from "../lib/api";
 import { refreshPushSubscription } from "../lib/push";
 import { normalizeTeam, Loader } from "../ui.jsx";
-import { Stadium, PlayerMatches, ClubPage, PlayerProfilePage, SocialPage, ContactPage, LegalPage, ChangelogPage, Predictions, AdminApp, isAdminHash, Training, Shop, Competitions } from "./lazyPages.js";
+import { Stadium, PlayerMatches, ClubPage, PlayerProfilePage, SocialPage, ContactPage, LegalPage, ChangelogPage, Predictions, AdminApp, Training, Shop, Competitions } from "./lazyPages.js";
 import { Shell } from "./Shell.jsx";
+import { PATHS, pathFor, pageKeyFromPath, useGoPage, useBack } from "./routes.js";
 import { OnboardingTutorial, ManagerElectedModal, PAGE_TIP_STICKER, PageTip } from "../features/onboarding/Onboarding.jsx";
 import { Dashboard } from "../features/dashboard/Dashboard.jsx";
 import { MyTeamView } from "../features/team/MyTeamView.jsx";
@@ -13,40 +15,76 @@ import { ManageTeam } from "../features/manager/ManageTeam.jsx";
 import { EventsPage } from "../features/events/EventsPage.jsx";
 
 /* ---------------------------------------------------------
-   ROOT APP
+   SIGNED-IN APP — shared data (team, unread DMs, onboarding notices) plus
+   the route table. Detail screens (stadium, club, player) remember in
+   their history state which menu entry they were opened from, so the
+   sidebar keeps that entry highlighted — also after a refresh.
 --------------------------------------------------------- */
+
+// Detail pages and the menu entry to highlight when opened from nowhere.
+const DETAIL_HIGHLIGHT = { stadium: "match", club: "dashboard", playerProfile: "dashboard" };
+
+function StadiumRoute({ user, isAdmin, onUserChanged, onUserPatch, onOpenClub }) {
+  const { matchId } = useParams();
+  const back = useBack("match");
+  return <Stadium key={matchId} matchId={matchId} user={user} isAdmin={isAdmin} onBack={back} onUserChanged={onUserChanged} onUserPatch={onUserPatch} onOpenClub={onOpenClub} />;
+}
+
+function ClubRoute({ onOpenPlayer, onOpenCompetitions }) {
+  const { teamId } = useParams();
+  const back = useBack("dashboard");
+  return <ClubPage key={teamId} teamId={teamId} onBack={back} onOpenPlayer={onOpenPlayer} onOpenCompetitions={onOpenCompetitions} />;
+}
+
+function PlayerRoute({ me, onOpenClub, onMessage, onUserChanged }) {
+  const { userId } = useParams();
+  const back = useBack("dashboard");
+  return <PlayerProfilePage key={userId} userId={userId} me={me} onBack={back} onOpenClub={onOpenClub} onMessage={onMessage} onUserChanged={onUserChanged} />;
+}
+
+function CompetitionsRoute(props) {
+  const { leagueId } = useParams();
+  return <Competitions {...props} initialLeagueId={leagueId || null} />;
+}
+
+function SocialRoute({ entry, ...props }) {
+  const { userId } = useParams();
+  const location = useLocation();
+  // `at` makes the same peer re-open the conversation when picked again.
+  const peerId = useMemo(() => (userId ? { id: userId, at: location.key } : null), [userId, location.key]);
+  return <SocialPage {...props} entry={entry} peerId={peerId} />;
+}
+
 export function Main({ user, setUser, progression, setProgression, onLogout }) {
-  // Land straight on the Shop tab when the browser just came back from a
-  // Stripe Checkout redirect (success_url/cancel_url — see Shop's
-  // handleStripeReturn effect for what happens with the `shop=` param once we're there).
-  const [page, setPage] = useState(() => (
-    isAdminHash() && user.role?.toLowerCase() === "admin" ? "admin"
-      : new URLSearchParams(window.location.search).get("shop") ? "shop" : "dashboard"
-  ));
+  const location = useLocation();
+  const navigate = useNavigate();
+  const goPage = useGoPage();
+
+  const routeKey = pageKeyFromPath(location.pathname) || "dashboard";
+  // The menu entry to highlight: detail screens keep the one they came from.
+  const navKey = DETAIL_HIGHLIGHT[routeKey]
+    ? (location.state?.from && !DETAIL_HIGHLIGHT[location.state.from] ? location.state.from : DETAIL_HIGHLIGHT[routeKey])
+    : routeKey;
+
   // Re-register an existing push subscription for this account (no prompt).
   useEffect(() => { refreshPushSubscription(); }, [user.id]);
 
-  // Browser back/forward across the admin's #/admin/<section> links.
+  // A click on a push notification while the app is open: the service worker
+  // asks the page to route in place instead of opening a second tab.
   useEffect(() => {
-    if (user.role?.toLowerCase() !== "admin") return;
-    const onHash = () => setPage((p) => (isAdminHash() ? "admin" : p === "admin" ? "dashboard" : p));
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [user.role]);
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (e) => {
+      if (e.data?.type === "fl:navigate" && typeof e.data.url === "string" && e.data.url.startsWith("/")) navigate(e.data.url);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [navigate]);
+
   const [team, setTeam] = useState(null);
   // Start "loading" when the user has a club, so the first render doesn't
   // treat them as a free agent before the team request has even started.
   const [teamLoading, setTeamLoading] = useState(() => !!user.teamId);
-  const [stadiumMatchId, setStadiumMatchId] = useState(null);
-  const [stadiumReturn, setStadiumReturn] = useState("match");
-  const [clubTeamId, setClubTeamId] = useState(null);
-  const [playerProfileId, setPlayerProfileId] = useState(null);
-  const [returnPage, setReturnPage] = useState("dashboard");
-  const [chatPeerId, setChatPeerId] = useState(null);
   const [unreadDM, setUnreadDM] = useState({ count: 0, friendRequests: 0 });
-  // When the Competitions page is opened from a club header's league link,
-  // this carries which league it should land on.
-  const [compLeagueId, setCompLeagueId] = useState(null);
 
   const role = user.role.toLowerCase();
   const isAdmin = role === "admin";
@@ -61,12 +99,15 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
 
   const refreshMe = () => api.me().then(({ user: u, progression: p }) => { setUser(u); setProgression(p); });
   const applyUpdate = (u, p) => { setUser(u); setProgression(p); };
+  const patchUser = (patch) => setUser(u => (u ? { ...u, ...patch(u) } : u));
 
-  const openStadium = (matchId) => { setStadiumReturn(p => (page === "stadium" ? p : page)); setStadiumMatchId(matchId); setPage("stadium"); };
-  const openClub = (teamId) => { setReturnPage(p => (page === "club" || page === "playerProfile") ? p : page); setClubTeamId(teamId); setPage("club"); };
-  const openPlayer = (userId) => { setReturnPage(p => (page === "club" || page === "playerProfile") ? p : page); setPlayerProfileId(userId); setPage("playerProfile"); };
-  const openChat = (userId) => { setChatPeerId(userId ? { id: userId, at: Date.now() } : null); setPage("chat"); };
-  const openCompetitions = (leagueId) => { setCompLeagueId(leagueId || null); setPage("competitions"); };
+  // Detail screens carry the menu entry they were opened from (history state).
+  const from = DETAIL_HIGHLIGHT[routeKey] ? location.state?.from || null : navKey;
+  const openStadium = (matchId) => navigate(pathFor("stadium", { matchId }), { state: { from } });
+  const openClub = (teamId) => navigate(pathFor("club", { teamId }), { state: { from } });
+  const openPlayer = (userId) => navigate(pathFor("playerProfile", { userId }), { state: { from } });
+  const openChat = (userId) => navigate(userId ? pathFor("chatPeer", { userId }) : pathFor("chat"));
+  const openCompetitions = (leagueId) => navigate(leagueId ? pathFor("competitionsLeague", { leagueId }) : pathFor("competitions"));
 
   // Navbar unread badge (direct messages + pending friend requests).
   const refreshUnread = useCallback(() => {
@@ -77,9 +118,6 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
     const stopPoll = setVisibleInterval(refreshUnread, 25000);
     return stopPoll;
   }, [refreshUnread]);
-  // Opening the chat from the navbar starts on the conversation list, not on
-  // whatever peer a profile "message" button last targeted.
-  useEffect(() => { if (page !== "chat") setChatPeerId(null); }, [page]);
 
   // Keeps the navbar's energy value in sync with the backend's +1/5min
   // regen job even if the player doesn't trigger any action themselves.
@@ -103,7 +141,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
     try { const a = JSON.parse(user.pageTipsSeenJson || "[]"); return new Set(Array.isArray(a) ? a : []); }
     catch { return new Set(); }
   }, [user.pageTipsSeenJson]);
-  const tipPage = PAGE_TIP_STICKER[page] ? page : null;
+  const tipPage = PAGE_TIP_STICKER[routeKey] ? routeKey : null;
   const showPageTip = role !== "admin" && !showTutorial && !showMgrNotice
     && tipPage && !seenPageTips.has(tipPage) && !pageTipsDismissed.has(tipPage);
   const dismissPageTip = () => {
@@ -112,51 +150,43 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
     api.markPageTipSeen(p).then(refreshMe).catch(() => {});
   };
 
-  const shellPage = page === "stadium"
-    ? (["club", "playerProfile", "stadium"].includes(stadiumReturn) ? "match" : stadiumReturn)
-    : (page === "club" || page === "playerProfile") ? (returnPage === "club" || returnPage === "playerProfile" ? "dashboard" : returnPage) : page;
-
   // The admin panel replaces the game shell with its own full-screen layout.
-  if (page === "admin" && role === "admin") {
+  if (routeKey === "admin") {
+    if (!isAdmin) return <Navigate to="/" replace />;
     return (
       <React.Suspense fallback={<Loader />}>
-        <AdminApp user={user} onExit={() => setPage("dashboard")} onLogout={onLogout} />
+        <AdminApp user={user} onExit={() => goPage("dashboard")} onLogout={onLogout} />
       </React.Suspense>
     );
   }
 
   return (
-    <Shell role={role} page={shellPage} setPage={setPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
+    <Shell role={role} page={navKey} routeKey={location.pathname} setPage={goPage} team={team} user={user} progression={progression} onLogout={onLogout} onOpenClub={openClub} unreadDM={unreadDM}>
       <React.Suspense fallback={<Loader />}>
-        {page === "dashboard" && <Dashboard team={team} teamLoading={teamLoading} user={user} progression={progression} setPage={setPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
-        {page === "training" && <Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={setPage} />}
-        {page === "shop" && <Shop user={user} onUpdate={applyUpdate} onNavigate={setPage} />}
-        {page === "team" && <MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
-        {page === "competitions" && <Competitions isAdmin={isAdmin} team={team} initialLeagueId={compLeagueId} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />}
-        {page === "match" && <PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />}
-        {page === "events"  && <EventsPage user={user} onUserChanged={refreshMe} setPage={setPage} />}
-        {page === "predictions"  && <Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />}
-        {page === "stadium" && stadiumMatchId && (
-          <Stadium matchId={stadiumMatchId} user={user} isAdmin={isAdmin} onBack={() => setPage(stadiumReturn || "match")} onUserChanged={refreshMe} onUserPatch={(patch) => setUser(u => (u ? { ...u, ...patch(u) } : u))} onOpenClub={openClub} />
-        )}
-        {page === "club" && clubTeamId && <ClubPage teamId={clubTeamId} onBack={() => setPage(returnPage)} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />}
-        {page === "playerProfile" && playerProfileId && <PlayerProfilePage userId={playerProfileId} me={user} onBack={() => setPage(returnPage)} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />}
-        {(page === "chat" || page === "friends") && (
-          <SocialPage
-            me={user}
-            entry={page}
-            peerId={chatPeerId}
-            onOpenPlayer={openPlayer}
-            onOpenClub={openClub}
-            onActivity={refreshUnread}
-          />
-        )}
-        {page === "manage" && role === "manager" && <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} />}
-        {page === "profile" && <Profile user={user} team={team} teamLoading={teamLoading} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />}
-        {page === "contact" && <ContactPage user={user} onDone={() => setPage("dashboard")} />}
-        {page === "privacy" && <LegalPage kind="privacy" />}
-        {page === "terms" && <LegalPage kind="terms" />}
-        {page === "updates" && <ChangelogPage />}
+        <Routes>
+          <Route path={PATHS.dashboard} element={<Dashboard team={team} teamLoading={teamLoading} user={user} progression={progression} setPage={goPage} onTeamChanged={refreshMe} onUserChanged={refreshMe} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />} />
+          <Route path={PATHS.training} element={<Training user={user} progression={progression} onUpdate={applyUpdate} onNavigate={goPage} />} />
+          <Route path={PATHS.shop} element={<Shop user={user} onUpdate={applyUpdate} onNavigate={goPage} />} />
+          <Route path={PATHS.team} element={<MyTeamView team={team} loading={teamLoading} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
+          <Route path={PATHS.competitions} element={<CompetitionsRoute isAdmin={isAdmin} team={team} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />} />
+          <Route path={PATHS.competitionsLeague} element={<CompetitionsRoute isAdmin={isAdmin} team={team} onOpenClub={openClub} onOpenMatch={openStadium} onOpenPlayer={openPlayer} />} />
+          <Route path={PATHS.match} element={<PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />} />
+          <Route path={PATHS.stadium} element={<StadiumRoute user={user} isAdmin={isAdmin} onUserChanged={refreshMe} onUserPatch={patchUser} onOpenClub={openClub} />} />
+          <Route path={PATHS.events} element={<EventsPage user={user} onUserChanged={refreshMe} setPage={goPage} />} />
+          <Route path={PATHS.predictions} element={<Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />} />
+          <Route path={PATHS.club} element={<ClubRoute onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
+          <Route path={PATHS.playerProfile} element={<PlayerRoute me={user} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />} />
+          <Route path={PATHS.chat} element={<SocialRoute entry="chat" me={user} onOpenPlayer={openPlayer} onOpenClub={openClub} onActivity={refreshUnread} />} />
+          <Route path={PATHS.chatPeer} element={<SocialRoute entry="chat" me={user} onOpenPlayer={openPlayer} onOpenClub={openClub} onActivity={refreshUnread} />} />
+          <Route path={PATHS.friends} element={<SocialRoute entry="friends" me={user} onOpenPlayer={openPlayer} onOpenClub={openClub} onActivity={refreshUnread} />} />
+          <Route path={PATHS.manage} element={role === "manager" ? <ManageTeam team={team} onChanged={loadTeam} onOpenPlayer={openPlayer} onOpenClub={openClub} /> : <Navigate to="/" replace />} />
+          <Route path={PATHS.profile} element={<Profile user={user} team={team} teamLoading={teamLoading} onUpdate={refreshMe} onLogout={onLogout} onOpenProfile={() => openPlayer(user.id)} />} />
+          <Route path={PATHS.contact} element={<ContactPage user={user} onDone={() => goPage("dashboard")} />} />
+          <Route path={PATHS.privacy} element={<LegalPage kind="privacy" />} />
+          <Route path={PATHS.terms} element={<LegalPage kind="terms" />} />
+          <Route path={PATHS.updates} element={<ChangelogPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </React.Suspense>
 
       {showTutorial && <OnboardingTutorial onDone={finishTutorial} />}
@@ -164,7 +194,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
         <ManagerElectedModal
           teamName={team?.name}
           onDismiss={dismissMgrNotice}
-          onGoManage={() => { dismissMgrNotice(); setPage("manage"); }}
+          onGoManage={() => { dismissMgrNotice(); goPage("manage"); }}
         />
       )}
       {showPageTip && <PageTip key={tipPage} page={tipPage} onDismiss={dismissPageTip} />}
