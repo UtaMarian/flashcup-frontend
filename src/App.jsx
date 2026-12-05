@@ -983,7 +983,7 @@ function Shell({ role, page, setPage, children, team, user, progression, onLogou
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <WalletStat cell={RESOURCE_ICON.TOKENS} value={user.tokens} title={`Tokens: ${fmtExact(user.tokens)}`} gain={walletGain.tokens} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
-              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} badge={<LevelBadge level={lvl} size={18} color={C.chalk} title={`Nivel jucător: ${lvl}`} />} />
+              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} badge={<LevelBadge level={lvl} size={28} color={C.chalk} title={`Nivel jucător: ${lvl}`} />} />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <EnergyPill energy={user.energy} lastEnergyRegenAt={user.lastEnergyRegenAt} tone="dark" bare />
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
@@ -1945,7 +1945,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists ?? 0}</td>
       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches ?? 0}</td>
       <td className="px-3 py-2.5 text-center">
-        <LevelBadge level={p.level} size={16} />
+        <LevelBadge level={p.level} size={24} />
       </td>
       <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
     </tr>
@@ -2519,7 +2519,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalGoals}</td>
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
                       <td className="px-3 py-2.5 text-center" style={mono}>{p.totalMatches}</td>
-                      <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={16} /></td>
+                      <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
                       <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
                       <td className="px-3 py-2.5 text-right">
                         <button onClick={() => setToRemove(p)} disabled={kickLocked}

@@ -119,9 +119,9 @@ function Avatar({ user, accent }) {
             : initials(`${user.firstName} ${user.lastName}`)}
         </div>
       </div>
-      <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 inline-flex px-2 pt-1 pb-0.5 rounded-xl whitespace-nowrap"
-        style={{ background: C.amber, boxShadow: "0 2px 8px rgba(0,0,0,0.35)" }}>
-        <LevelBadge level={user.level} size={18} color={C.ink} />
+      <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 inline-flex"
+        style={{ filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.45))" }}>
+        <LevelBadge level={user.level} size={34} color={C.ink} />
       </span>
     </div>
   );

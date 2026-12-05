@@ -31,6 +31,7 @@ import iconCash from "./img_background/cash.webp";
 import iconToken from "./img_background/token.webp";
 import iconLevel from "./img_background/level.webp";
 import iconLevelNew from "./img_background/level_newicon.webp";
+import iconLevelNewBlank from "./img_background/level_newicon_blank.webp";
 
 /** Full-bleed artwork for the level-up celebration card. */
 export const LEVELUP_ART = levelUpArt;
@@ -624,8 +625,15 @@ const SPRITE_ROWS = 2;
  * kept so this can be flipped back in one place.
  */
 export const USE_NEW_LEVEL_ICON = true;
+/**
+ * How LevelBadge places the number on the new icon: "overlay" writes it on
+ * the shield (using level_newicon_blank.webp, the same art with the
+ * silhouette removed); "below" keeps the full icon with the number under it.
+ */
+export const LEVEL_BADGE_STYLE = "overlay";
 const LEVEL_ICON_OLD = { img: iconLevel };
 const LEVEL_ICON_NEW = { img: iconLevelNew, ratio: 256 / 198 };
+const LEVEL_ICON_NEW_BLANK = { img: iconLevelNewBlank, ratio: 256 / 198 };
 
 export const RESOURCE_ICON = {
   CASH: { img: iconCash, wide: true },
@@ -671,15 +679,36 @@ export function ResourceIcon({ cell, size = 16, className = "" }) {
 }
 
 /**
- * A player's level: the level icon with the number written under it.
- * `size` is the icon height; `color` the number's colour. With
- * USE_NEW_LEVEL_ICON off it falls back to the old "number + icon" inline look.
+ * A player's level on the level icon. `size` is the icon height. With
+ * LEVEL_BADGE_STYLE "overlay" the number sits on the shield (white, always
+ * readable on the dark plate); with "below" it is written under the icon in
+ * `color`. With USE_NEW_LEVEL_ICON off it falls back to the old inline look.
  */
 export function LevelBadge({ level, size = 18, color = C.ink, title, className = "" }) {
   if (!USE_NEW_LEVEL_ICON) {
     return (
       <span className={`inline-flex items-center gap-1 ${className}`} style={{ color, ...mono }} title={title}>
         {level}<ResourceIcon cell={LEVEL_ICON_OLD} size={Math.round(size * 0.75)} />
+      </span>
+    );
+  }
+  if (LEVEL_BADGE_STYLE === "overlay") {
+    const digits = String(level ?? "").length;
+    // The shield's inner plate is ~0.57 x size wide: shrink long numbers to fit.
+    const fontSize = Math.max(8, Math.round(size * (digits >= 3 ? 0.4 : 0.5)));
+    return (
+      <span className={`relative inline-flex shrink-0 ${className}`} title={title ?? `Nivel ${level}`}>
+        <ResourceIcon cell={LEVEL_ICON_NEW_BLANK} size={size} />
+        <span
+          className="absolute left-1/2 font-bold tabular-nums leading-none whitespace-nowrap"
+          style={{
+            top: "56%", transform: "translate(-50%, -50%)", fontSize, color: "#FFFFFF",
+            letterSpacing: digits >= 3 ? "-0.03em" : 0,
+            textShadow: "0 1px 1px rgba(0,0,0,0.9)", ...font,
+          }}
+        >
+          {level}
+        </span>
       </span>
     );
   }

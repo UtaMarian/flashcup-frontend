@@ -37,7 +37,7 @@ function SquadRow({ p, onOpenPlayer }) {
       <td className="px-4 py-2.5 w-44">
         <div className="flex items-center gap-2">
           <div className="w-20"><Bar value={p.level} max={150} color={p.level > 75 ? C.turf : p.level > 30 ? C.amber : C.red} height={6} /></div>
-          <LevelBadge level={p.level} size={16} />
+          <LevelBadge level={p.level} size={24} />
         </div>
       </td>
       <td className="px-4 py-2.5">
