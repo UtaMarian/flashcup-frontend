@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, Handshake, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Globe, Gift, Ticket, Coins, GripVertical, UserMinus } from "lucide-react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Zap, Lock, Mail, Eye, EyeOff, Play, Check, X, AlertTriangle, Crown, TrendingUp, ShieldCheck, Swords, Newspaper, MessageCircle, UserX, UserPlus, Target, ArrowRightLeft, Vote, ThumbsUp, ThumbsDown, Trash2, Send, ArrowUpRight, Medal, Megaphone, Sparkles, Clock, Globe, Gift, Ticket, Coins, GripVertical, UserMinus } from "lucide-react";
 import MissionsCard from "./Missions.jsx";
 import { AchievementSpotlight } from "./Achievements.jsx";
 import { AuthorityCard } from "./Authority.jsx";
@@ -10,7 +10,7 @@ import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } fro
 import backgroundLogin from "./img_background/background_login.webp";
 import backgroundApp from "./img_background/background_app.webp";
 import logoImg from "./img_background/logo.webp";
-import { C, font, mono, VALID_POSITIONS, PositionBadge, orderSquad, RoleBadge, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Pill, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, EnergyPill, ModalShell, fmtCompact, fmtExact, postFont, COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, Loader, Skeleton, SkeletonRows, SkeletonPost, TeamLink, useCountdown, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker, Jersey, PitchFormation, dailyGiftFor, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon } from "./ui.jsx";
+import { C, font, mono, VALID_POSITIONS, PositionBadge, orderSquad, RoleBadge, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Pill, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, EnergyPill, ModalShell, fmtCompact, fmtExact, postFont, COUNTRIES, flagEmoji, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, IconStat, TROPHY_META, LEVELUP_ART, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, MvpLigaTrophy, Loader, Skeleton, SkeletonRows, SkeletonPost, TeamLink, useCountdown, eventMeta, eventLabel, eventLinkLabel, EVENTS_PAGE_COVER, TutorialSticker, Jersey, PitchFormation, dailyGiftFor, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon } from "./ui.jsx";
 import { useI18n, LANGS } from "./i18n.jsx";
 import { useCountUp, DUR, useReducedMotion } from "./lib/motion";
 
@@ -1942,7 +1942,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
       </td>
       <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
       <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
-      <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists ?? 0}</td>
+      <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
       <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}><span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence || 0))}<InfluenceIcon size={16} /></span></td>
       <td className="px-3 py-2.5 text-center">
         <LevelBadge level={p.level} size={24} />
@@ -2018,7 +2018,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
                     <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
                     <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
                     {iconTh(BallIcon, t("trf.thGoals"))}
-                    {iconTh(Handshake, t("trf.thAssists"))}
+                    {iconTh(MvpIcon, t("mt.thMvps"))}
                     {iconTh(InfluenceIcon, t("mt.thInfluence"))}
                     <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
                     {iconTh(Clock, t("mt.thActive"))}
@@ -2504,7 +2504,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                         <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
                         <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
                         {iconTh(BallIcon, t("trf.thGoals"))}
-                        {iconTh(Handshake, t("trf.thAssists"))}
+                        {iconTh(MvpIcon, t("mt.thMvps"))}
                         {iconTh(InfluenceIcon, t("mt.thInfluence"))}
                         <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
                         <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("mt.thActive")}</th>
@@ -2535,7 +2535,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                             </td>
                             <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
                             <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
-                            <td className="px-3 py-2.5 text-center" style={mono}>{p.totalAssists}</td>
+                            <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}><span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence || 0))}<InfluenceIcon size={16} /></span></td>
                             <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
                             <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>

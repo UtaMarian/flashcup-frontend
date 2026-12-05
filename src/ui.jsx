@@ -758,26 +758,42 @@ export function BallIcon({ size = 18 }) {
   );
 }
 
-/** Goals as a ball with the count in a small circle on its bottom-right. */
-export function GoalsBadge({ goals = 0, size = 22, title }) {
-  const n = Number(goals) || 0;
+/** An icon with a count in a small circle on its bottom-right (goals, MVPs…). */
+function CountBadge({ icon, n, size, title, color = C.turf, dimWhenZero = true }) {
   const label = n > 999 ? fmtCompact(n) : String(n);
   const dot = Math.max(15, Math.round(size * 0.68));
   return (
-    <span className="relative inline-flex align-middle" title={title} style={{ width: size, height: size, opacity: n ? 1 : 0.45 }}>
-      <BallIcon size={size} />
+    <span className="relative inline-flex align-middle" title={title} style={{ width: size, height: size, opacity: n || !dimWhenZero ? 1 : 0.45 }}>
+      {icon}
       <span
         className="absolute inline-flex items-center justify-center rounded-full font-bold leading-none"
         style={{
           right: -dot * 0.42, bottom: -dot * 0.3, minWidth: dot, height: dot, padding: "0 3px",
           fontSize: label.length > 2 ? dot * 0.5 : dot * 0.62,
-          background: n ? C.turf : C.slate, color: "#fff", border: "1.5px solid #fff", ...mono,
+          background: n ? color : C.slate, color: "#fff", border: "1.5px solid #fff", ...mono,
         }}
       >
         {label}
       </span>
     </span>
   );
+}
+
+/** Goals as a ball with the count in a small circle on its bottom-right. */
+export function GoalsBadge({ goals = 0, size = 22, title }) {
+  return <CountBadge icon={<BallIcon size={size} />} n={Number(goals) || 0} size={size} title={title} />;
+}
+
+/** Match-MVP medal with the count on its bottom-right; renders nothing at 0. */
+export function MvpBadge({ count = 0, size = 22, title }) {
+  const n = Number(count) || 0;
+  if (!n) return null;
+  return <CountBadge icon={<ResourceIcon cell={RESOURCE_ICON.MVP} size={size} />} n={n} size={size} title={title} color={C.amberDeep} />;
+}
+
+/** MVP medal glyph for column headers. Accepts lucide-style props (`size`). */
+export function MvpIcon({ size = 18 }) {
+  return <ResourceIcon cell={RESOURCE_ICON.MVP} size={size} />;
 }
 
 /** Crowd-influence icon — the smoke-flare ("torță") choreography sticker. */
