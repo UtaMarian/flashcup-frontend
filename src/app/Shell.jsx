@@ -83,7 +83,7 @@ function NavBadge({ count, icon, title, pulse = false }) {
 
 // `page` is the menu entry to highlight; `routeKey` (the URL path) changes on
 // every navigation — also between two clubs — and drives scroll/animation.
-export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM, uncollected }) {
+export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
   const { t, lang, setLang } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
@@ -91,7 +91,6 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
 
   const dmCount = unreadDM?.count || 0;
   const friendReq = unreadDM?.friendRequests || 0;
-  const toCollect = uncollected?.count || 0;
 
   // Daily gift is a manual claim from the Shop — show a "ready" cue in the navbar.
   const giftLastAt = user.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
@@ -191,19 +190,9 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
 
   const badgeFor = (id) => {
     if (id === "friends") return <NavBadge count={friendReq} title={t("shell.friendRequestsBadge", { n: friendReq })} />;
-    if (id === "predictions") {
-      return (
-        <NavBadge
-          count={toCollect}
-          pulse
-          icon={<ResourceIcon cell={RESOURCE_ICON.CASH} size={12} />}
-          title={t("shell.uncollectedBadge", { cash: fmtExact(uncollected?.cash || 0), tokens: uncollected?.tokens || 0 })}
-        />
-      );
-    }
     return null;
   };
-  const hasBadge = (id) => (id === "friends" && friendReq > 0) || (id === "predictions" && toCollect > 0);
+  const hasBadge = (id) => (id === "friends" && friendReq > 0);
 
   const sidebarInner = (
     <>
@@ -331,7 +320,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
               style={{ background: "rgba(255,255,255,0.10)", color: C.chalk }}
             >
               <Menu size={20} />
-              {(toCollect > 0 || friendReq > 0) && (
+              {friendReq > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 flex w-2.5 h-2.5">
                   <span className="fl-badge-ring absolute inset-0 rounded-full" style={{ background: C.amber }} />
                   <span className="relative w-2.5 h-2.5 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 2px #0B1420" }} />
