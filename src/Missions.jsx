@@ -31,11 +31,22 @@ function MissionRow({ mission, busy, onClaim }) {
   const { t } = useI18n();
   const pct = Math.min(100, (mission.progress / mission.target) * 100);
   const claimable = mission.done && !mission.claimed;
+  const label = t(`mis.${mission.key}`, { n: mission.target });
+  const [expanded, setExpanded] = useState(false);
   return (
     <div className="flex items-center gap-3" style={{ opacity: mission.claimed ? 0.55 : 1 }}>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold truncate" style={{ color: C.ink, ...font }}>{t(`mis.${mission.key}`, { n: mission.target })}</span>
+          {/* Long mission names are truncated; hover (or tap, on touch screens)
+              wraps them so the full text is readable, and `title` gives a tooltip. */}
+          <span
+            title={label}
+            onClick={() => setExpanded((v) => !v)}
+            className={`text-sm font-semibold min-w-0 cursor-default ${expanded ? "whitespace-normal break-words" : "truncate hover:whitespace-normal hover:break-words"}`}
+            style={{ color: C.ink, ...font }}
+          >
+            {label}
+          </span>
           <span className="text-[11px] shrink-0" style={{ color: C.slate, ...mono }}>{mission.progress}/{mission.target}</span>
         </div>
         <div className="mt-1 h-1.5 rounded-full overflow-hidden" style={{ background: "#E4E7E0" }}>
