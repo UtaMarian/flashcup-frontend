@@ -225,6 +225,8 @@ export const api = {
   collectPrediction: (id) => request(`/predictions/${id}/collect`, { method: "POST" }),
   collectPredictionReward: (id) => request(`/predictions/rewards/${id}/collect`, { method: "POST" }),
   predictionsUncollected: () => request("/predictions/uncollected"),
+  getPredictionsBacklog: () => request("/predictions/backlog"),
+  collectPredictionsBacklog: () => request("/predictions/backlog/collect", { method: "POST" }),
 
   // admin — users
   listUsers: (params = {}) => {

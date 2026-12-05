@@ -7,6 +7,7 @@ import {
   Skeleton, SkeletonMatchRow, TabSwap,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { BacklogCard } from "./BacklogCard.jsx";
 
 function isCupType(type) {
   return type && type !== "LIGA";
@@ -52,6 +53,8 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   const [clearing, setClearing] = useState(null);
   const [receipts, setReceipts] = useState({}); // matchId -> { id, text, tone }
   const [superbet, setSuperbet] = useState(null);
+  // Uncollected winnings from before yesterday — listed on the Ieri tab.
+  const [backlog, setBacklog] = useState(null);
   const loadToken = useRef(0);
 
   const flashReceipt = (matchId, text, tone) => {
@@ -103,6 +106,12 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // On open (for the Ieri tab dot) and every time Ieri is shown.
+  useEffect(() => {
+    if (backlog && day !== "yesterday") return;
+    api.getPredictionsBacklog().then(setBacklog).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day]);
   useEffect(loadSuperbet, [loadSuperbet]);
 
   const updateMatch = (matchId, patch) => {
@@ -258,6 +267,12 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
                 style={{ color: day === tb.id ? C.chalk : C.ink, ...font }}
               >
                 {tb.label}
+                {tb.id === "yesterday" && (backlog?.totals?.count || 0) > 0 && (
+                  <span className="absolute top-1 right-1.5 flex w-2 h-2" title={t("pred.backlogTitle")}>
+                    <span className="fl-badge-ring absolute inset-0 rounded-full" style={{ background: C.amber }} />
+                    <span className="relative w-2 h-2 rounded-full" style={{ background: C.amber }} />
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -293,6 +308,9 @@ export default function Predictions({ onUserChanged, onOpenMatch, onOpenClub }) 
 
       {!loading && data && (
         <TabSwap k={day} className="flex flex-col gap-6">
+          {day === "yesterday" && (
+            <BacklogCard backlog={backlog} onChange={setBacklog} onUserChanged={onUserChanged} onOpenMatch={onOpenMatch} />
+          )}
           {data.groups.length === 0 && (
             <Card><p className="text-sm" style={{ color: C.slate, ...font }}>{t("pred.noMatches")}</p></Card>
           )}
