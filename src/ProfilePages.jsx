@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, Users, Target, Zap, Handshake, TrendingUp, Gauge } from "lucide-react";
+import { ChevronLeft, Users, Gauge, Clock } from "lucide-react";
 import { api } from "./lib/api";
 import {
-  C, font, mono, Badge, Pill, Card, SectionTitle, Bar, normalizeTeam, fmtCompact,
+  C, font, mono, Badge, Pill, Card, SectionTitle, normalizeTeam, fmtCompact,
   positionGroup, PositionBadge, orderSquad, FlagIcon, TROPHY_META,
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
-  trophyScopeLabel, Loader, LevelBadge,
+  trophyScopeLabel, Loader, LevelBadge, LoginSignal,
+  BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon,
 } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
 import { authorityTier } from "./Authority.jsx";
@@ -26,6 +27,8 @@ export function TrophyCase({ trophies }) {
    SQUAD TABLE — shared by the club page + "Echipa mea"
 --------------------------------------------------------- */
 function SquadRow({ p, onOpenPlayer }) {
+  const { t } = useI18n();
+  const influence = Math.round(p.seasonInfluence || 0);
   return (
     <tr style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/1.5">
       <td className="px-4 py-2.5">
@@ -34,20 +37,13 @@ function SquadRow({ p, onOpenPlayer }) {
         </button>
       </td>
       <td className="px-4 py-2.5"><PositionBadge pos={p.position} /></td>
-      <td className="px-4 py-2.5 w-44">
-        <div className="flex items-center gap-2">
-          <div className="w-20"><Bar value={p.level} max={150} color={p.level > 75 ? C.turf : p.level > 30 ? C.amber : C.red} height={6} /></div>
-          <LevelBadge level={p.level} size={24} />
-        </div>
+      <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.seasonGoals} title={t("mt.thGoals")} /></td>
+      <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
+      <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>
+        {influence > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(influence)}<InfluenceIcon size={16} /></span>}
       </td>
-      <td className="px-4 py-2.5">
-        <span className="inline-flex items-center gap-2" style={mono}>
-          <span className="inline-flex items-center gap-1"><Target size={13} color={C.slate} />{p.totalGoals}</span>
-          <span style={{ color: C.line }}>·</span>
-          <span className="inline-flex items-center gap-1"><Handshake size={13} color={C.slate} />{p.totalAssists}</span>
-        </span>
-      </td>
-      <td className="px-4 py-2.5 font-bold" style={{ color: C.turf, ...mono }}>{fmtCompact(p.seasonInfluence ?? 0)}</td>
+      <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
+      <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
     </tr>
   );
 }
@@ -55,7 +51,7 @@ function SquadRow({ p, onOpenPlayer }) {
 function SquadGroupHeader({ label, count }) {
   return (
     <tr style={{ background: "#F7F8F6" }}>
-      <td colSpan={5} className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
+      <td colSpan={7} className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: C.slate, ...font }}>
         {label} <span style={{ color: C.mist }}>· {count}</span>
       </td>
     </tr>
@@ -70,6 +66,11 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
   const vStarters = starters.filter(keep);
   const vBench = bench.filter(keep);
   const groupLabel = (k) => k === "ALL" ? t("pp.posAll") : t(`posgrp.${k}`);
+  const iconTh = (Icon, label) => (
+    <th className="px-3 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }} title={label}>
+      <span className="inline-flex items-center justify-center"><Icon size={14} color={C.amberDeep} /></span>
+    </th>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,19 +91,11 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
             <tr style={{ borderBottom: `1px solid ${C.line}` }}>
               <th className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
               <th className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
-              <th className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>
-                <span className="inline-flex items-center gap-1"><TrendingUp size={13} color={C.amberDeep} /> {t("trf.thLevel")}</span>
-              </th>
-              <th className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>
-                <span className="inline-flex items-center gap-1.5">
-                  <Target size={13} color={C.amberDeep} /> {t("trf.thGoals")}
-                  <span style={{ color: C.line }}>/</span>
-                  <Handshake size={13} color={C.amberDeep} /> {t("pp.pases")}
-                </span>
-              </th>
-              <th className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>
-                <span className="inline-flex items-center gap-1"><Zap size={13} color={C.amberDeep} /> {t("comp.th.influence")}</span>
-              </th>
+              {iconTh(BallIcon, t("mt.thGoals"))}
+              {iconTh(MvpIcon, t("mt.thMvps"))}
+              {iconTh(InfluenceIcon, t("mt.thInfluence"))}
+              <th className="px-3 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
+              {iconTh(Clock, t("mt.thActive"))}
             </tr>
           </thead>
           <tbody>
@@ -111,7 +104,7 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
             {vBench.length > 0 && <SquadGroupHeader label={starters.length ? t("mt.bench") : t("mt.squadNoXI")} count={vBench.length} />}
             {vBench.map(p => <SquadRow key={p.id} p={p} onOpenPlayer={onOpenPlayer} />)}
             {vStarters.length === 0 && vBench.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("pp.noneOnPos")}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: C.slate, ...font }}>{t("pp.noneOnPos")}</td></tr>
             )}
           </tbody>
         </table>
@@ -223,8 +216,6 @@ export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
           </div>
         )}
       </div>
-
-      <div className="text-sm" style={{ color: C.slate, ...font }}>{team.city || "—"} · {team.league?.name || t("dash.noLeague")}</div>
 
       <Tabs
         tabs={[
