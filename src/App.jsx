@@ -1941,7 +1941,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
         </button>
       </td>
       <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
-      <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
+      <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.seasonGoals} title={t("mt.thGoals")} /></td>
       <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
       <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>{Math.round(p.seasonInfluence || 0) > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence))}<InfluenceIcon size={16} /></span>}</td>
       <td className="px-3 py-2.5 text-center">
@@ -2017,7 +2017,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
                   <tr style={{ borderBottom: `1px solid ${C.line}` }}>
                     <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
                     <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
-                    {iconTh(BallIcon, t("trf.thGoals"))}
+                    {iconTh(BallIcon, t("mt.thGoals"))}
                     {iconTh(MvpIcon, t("mt.thMvps"))}
                     {iconTh(InfluenceIcon, t("mt.thInfluence"))}
                     <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
@@ -2503,7 +2503,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                       <tr style={{ borderBottom: `1px solid ${C.line}` }}>
                         <th className="text-left px-4 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPlayer")}</th>
                         <th className="text-left px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thPos")}</th>
-                        {iconTh(BallIcon, t("trf.thGoals"))}
+                        {iconTh(BallIcon, t("mt.thGoals"))}
                         {iconTh(MvpIcon, t("mt.thMvps"))}
                         {iconTh(InfluenceIcon, t("mt.thInfluence"))}
                         <th className="px-3 py-3 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{t("trf.thLevel")}</th>
@@ -2534,7 +2534,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                               </span>
                             </td>
                             <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
-                            <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
+                            <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.seasonGoals} title={t("mt.thGoals")} /></td>
                             <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>{Math.round(p.seasonInfluence || 0) > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence))}<InfluenceIcon size={16} /></span>}</td>
                             <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
