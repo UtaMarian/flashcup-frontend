@@ -1,5 +1,10 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4001/api";
 
+/** Absolute URL of an API path (for fetch-based streams). */
+export function apiUrl(path) {
+  return `${API_BASE}${path}`;
+}
+
 let token = localStorage.getItem("fl_token") || null;
 
 export function getToken() {
@@ -82,6 +87,12 @@ export const api = {
   resetPassword: (payload) => request("/auth/reset-password", { method: "POST", body: payload, auth: false }),
   me: () => request("/auth/me"),
 
+  // web push
+  pushPublicKey: () => request("/push/public-key", { auth: false }),
+  savePushSubscription: (subscription) => request("/push/subscriptions", { method: "POST", body: { subscription } }),
+  deletePushSubscription: (endpoint) => request("/push/subscriptions", { method: "DELETE", body: { endpoint } }),
+  testPush: () => request("/push/test", { method: "POST" }),
+
   // players (self)
   playerMe: () => request("/players/me"),
   economy: () => request("/players/economy"),
@@ -158,6 +169,7 @@ export const api = {
   addChoreography: (id, payload) => request(`/matches/${id}/choreography`, { method: "POST", body: payload }),
   // live broadcast
   getLive: (id, chatAfter) => request(`/matches/${id}/live${chatAfter ? `?chatAfter=${encodeURIComponent(chatAfter)}` : ""}`),
+  liveStreamUrl: (id) => apiUrl(`/matches/${id}/live/stream`),
   chant: (id) => request(`/matches/${id}/chant`, { method: "POST" }),
   sendMatchChat: (id, text) => request(`/matches/${id}/chat`, { method: "POST", body: { text } }),
   // achievements

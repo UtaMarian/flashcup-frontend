@@ -6,6 +6,8 @@ import { AuthorityCard } from "./Authority.jsx";
 
 import { setVisibleInterval } from "./lib/poll";
 import { api, getToken, setToken } from "./lib/api";
+import { forgetPushOnLogout, refreshPushSubscription } from "./lib/push";
+import PushSettingsCard from "./PushSettings.jsx";
 import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "./lib/oauth";
 import backgroundLogin from "./img_background/background_login.webp";
 import backgroundApp from "./img_background/background_app.webp";
@@ -2170,6 +2172,8 @@ function Profile({ user, team, teamLoading, onUpdate, onLogout, onOpenProfile })
         <div className="mt-5"><PrimaryButton onClick={savePassword} disabled={!pwd.currentPassword || pwd.newPassword.length < 8}>{t("prof.updatePassword")}</PrimaryButton></div>
       </Card>
 
+      <PushSettingsCard />
+
       {team ? (
         <Card style={{ borderColor: "#F0D3CF" }}>
           <div className="flex items-center gap-2 mb-2">
@@ -3019,6 +3023,9 @@ function Main({ user, setUser, progression, setProgression, onLogout }) {
     isAdminHash() && user.role?.toLowerCase() === "admin" ? "admin"
       : new URLSearchParams(window.location.search).get("shop") ? "shop" : "dashboard"
   ));
+  // Re-register an existing push subscription for this account (no prompt).
+  useEffect(() => { refreshPushSubscription(); }, [user.id]);
+
   // Browser back/forward across the admin's #/admin/<section> links.
   useEffect(() => {
     if (user.role?.toLowerCase() !== "admin") return;
@@ -3194,7 +3201,11 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    setToken(null);
+    // Unsubscribe this browser while the token is still valid, so the next
+    // account signing in here doesn't get the previous one's notifications.
+    // Only clear the token we logged out with — a quick re-login must survive.
+    const loggedOut = getToken();
+    forgetPushOnLogout().finally(() => { if (getToken() === loggedOut) setToken(null); });
     setUser(null);
     setProgression(null);
     setAuthDevCode(null);

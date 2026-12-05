@@ -1,0 +1,7 @@
+# https://flashcup.live/robots.txt
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://flashcup.live/sitemap.xml

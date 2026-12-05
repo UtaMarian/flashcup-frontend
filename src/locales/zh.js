@@ -177,6 +177,7 @@ export const SCREENS = {
     "poll.tally": "{yes} 赞成 · {no} 反对 · {pct}%（共 {eligible} 名有资格）", "poll.closesIn": "{h}小时 {m}分后关闭", "poll.cancel": "取消投票",
     "tof.newOffer": "新的转会报价", "tof.purchasePre": "{buyer} 想从 {seller} 签下你，转会费为", "tof.purchasePost": "，由俱乐部预算支付。", "tof.currentClub": "当前俱乐部", "tof.join": "{buyer} 邀请你加入阵容。", "tof.fromLabel": "来自", "tof.accept": "接受", "tof.decline": "拒绝",
     "prof.pwdMismatch": "两次密码不一致。", "prof.pwdUpdated": "密码已更新。", "prof.resigned": "你已从球队辞职。",
+    "push.title": "通知", "push.body": "在你球队比赛开始前 10 分钟、你当选主教练以及收到转会报价时通知你。", "push.enable": "开启通知", "push.disable": "关闭", "push.enabled": "此设备已开启通知。", "push.test": "发送测试", "push.testSent": "测试通知已发送。", "push.denied": "浏览器已屏蔽通知。请在网站设置中允许后重试。", "push.unsupported": "你的浏览器不支持推送通知。", "push.unavailable": "推送通知暂不可用。", "push.iosHint": "在 iPhone 上，请先将 Flash Cup 添加到主屏幕（分享 → 添加到主屏幕），再在应用中开启通知。", "push.failed": "无法更改通知设置。",
     "prof.eyebrow": "账户", "prof.title": "个人资料与设置", "prof.viewPublic": "查看公开资料",
     "prof.personalData": "个人信息", "prof.emailLine": "邮箱：{email}", "prof.saveChanges": "保存更改",
     "prof.changePassword": "更改密码", "prof.currentPassword": "当前密码", "prof.newPassword": "新密码", "prof.confirmPassword": "确认密码", "prof.updatePassword": "更新密码",

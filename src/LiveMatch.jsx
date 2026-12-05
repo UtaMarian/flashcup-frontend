@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Megaphone, Send, Zap, MessageCircle, Radio, Volume2, VolumeX } from "lucide-react";
-import { api } from "./lib/api";
+import { api, getToken } from "./lib/api";
 import { setVisibleInterval } from "./lib/poll";
+import { openEventStream } from "./lib/sse";
 import { playSound, useSoundMuted } from "./lib/sound";
 import { C, font, mono, Badge, Card, LivePill, FlagIcon, HOME_BLUE, AWAY_RED, ErrorNote } from "./ui.jsx";
 import { useI18n } from "./i18n.jsx";
@@ -10,9 +11,11 @@ import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
 
 /* ---------------------------------------------------------
    LIVE MATCH — the shared broadcast everyone watches at kickoff.
-   The server reveals events minute by minute (GET /matches/:id/live,
-   polled every few seconds); the clock in between is interpolated
-   locally from the server's time so every viewer sees the same minute.
+   The server reveals events minute by minute and pushes them over
+   Server-Sent Events (GET /matches/:id/live/stream); if streaming isn't
+   available it falls back to polling GET /matches/:id/live. The clock in
+   between is interpolated locally from the server's time so every viewer
+   sees the same minute.
 --------------------------------------------------------- */
 
 const POLL_MS = 4000;
@@ -242,43 +245,74 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
   const lastChatAt = useRef(null);
   const finishedRef = useRef(false);
 
+  const mergeChat = useCallback((messages) => {
+    if (!messages?.length) return;
+    lastChatAt.current = messages[messages.length - 1].createdAt;
+    setChat(list => {
+      const known = new Set(list.filter(m => !m.pending).map(m => m.id));
+      const fresh = messages.filter(m => !known.has(m.id));
+      if (!fresh.length) return list;
+      // Drop optimistic copies of my own messages once the server echoes them.
+      const mineTexts = new Set(fresh.filter(m => m.user?.id === user.id).map(m => m.text));
+      return [...list.filter(m => !(m.pending && mineTexts.has(m.text))), ...fresh].slice(-150);
+    });
+  }, [user.id]);
+
+  // A full payload (poll / stream snapshot) or a shared "state" update; the
+  // latter carries no "me", so the viewer's own chant counters are kept.
+  const applyState = useCallback((data, { partial = false } = {}) => {
+    if (data.serverNow) offsetRef.current = new Date(data.serverNow).getTime() - Date.now();
+    setLive(l => (partial ? { ...(l || {}), ...data, me: l?.me ?? data.me } : data));
+    setError("");
+    if (data.status === "PLAYED" && !finishedRef.current) {
+      finishedRef.current = true;
+      playSound("fulltime");
+      setTimeout(() => onFinished?.(), 2500);
+    }
+    if (data.status === "LIVE" && match.status !== "LIVE" && !finishedRef.current) {
+      // Kickoff happened while we were waiting — reload the stadium into live mode.
+      playSound("kickoff");
+      onFinished?.();
+    }
+  }, [match.status, onFinished]);
+
   const poll = useCallback(async () => {
     try {
       const data = await api.getLive(match.id, lastChatAt.current);
-      offsetRef.current = new Date(data.serverNow).getTime() - Date.now();
-      setLive(data);
-      if (data.chat?.length) {
-        lastChatAt.current = data.chat[data.chat.length - 1].createdAt;
-        setChat(list => {
-          const known = new Set(list.filter(m => !m.pending).map(m => m.id));
-          const fresh = data.chat.filter(m => !known.has(m.id));
-          // Drop optimistic copies of my own messages once the server echoes them.
-          const mineTexts = new Set(fresh.filter(m => m.user?.id === user.id).map(m => m.text));
-          return [...list.filter(m => !(m.pending && mineTexts.has(m.text))), ...fresh].slice(-150);
-        });
-      }
-      setError("");
-      if (data.status === "PLAYED" && !finishedRef.current) {
-        finishedRef.current = true;
-        playSound("fulltime");
-        setTimeout(() => onFinished?.(), 2500);
-      }
-      if (data.status === "LIVE" && match.status !== "LIVE" && !finishedRef.current) {
-        // Kickoff happened while we were waiting — reload the stadium into live mode.
-        playSound("kickoff");
-        onFinished?.();
-      }
+      applyState(data);
+      mergeChat(data.chat);
     } catch (e) {
       setError(e.message);
     }
-  }, [match.id, match.status, user.id, onFinished]);
+  }, [match.id, applyState, mergeChat]);
+
+  // Latest handlers for the stream callbacks, so a parent re-render (new
+  // onFinished identity) doesn't tear down and reopen the connection.
+  const handlers = useRef(null);
+  handlers.current = { applyState, mergeChat, poll };
 
   useEffect(() => {
-    poll();
-    const stop = setVisibleInterval(poll, POLL_MS);
+    let stopPolling = null;
+    const startPolling = () => {
+      if (stopPolling) return;
+      const run = () => handlers.current.poll();
+      run();
+      stopPolling = setVisibleInterval(run, POLL_MS);
+    };
+    const closeStream = openEventStream(api.liveStreamUrl(match.id), {
+      headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
+      onEvent: (event, data) => {
+        const h = handlers.current;
+        if (event === "snapshot") { h.applyState(data); h.mergeChat(data.chat); }
+        else if (event === "state") h.applyState(data, { partial: true });
+        else if (event === "chat") h.mergeChat(data);
+      },
+      onFatal: () => handlers.current.poll(), // surfaces the API's error message
+      onFallback: startPolling,
+    });
     const tick = setInterval(() => setNow(Date.now()), 500);
-    return () => { stop(); clearInterval(tick); };
-  }, [poll]);
+    return () => { closeStream(); stopPolling?.(); clearInterval(tick); };
+  }, [match.id]);
 
   // Local clock between polls, aligned to the server's time.
   const minute = useMemo(() => {

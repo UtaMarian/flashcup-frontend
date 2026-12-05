@@ -177,6 +177,7 @@ export const SCREENS = {
     "poll.tally": "はい {yes} ・ いいえ {no} ・ {pct}%（有権者 {eligible} 名中）", "poll.closesIn": "{h}時間 {m}分後に締切", "poll.cancel": "投票をキャンセル",
     "tof.newOffer": "新しい移籍オファー", "tof.purchasePre": "{buyer} が {seller} からあなたを", "tof.purchasePost": "で獲得しようとしています（クラブ予算から）。", "tof.currentClub": "現所属クラブ", "tof.join": "{buyer} があなたをスカッドに誘っています。", "tof.fromLabel": "送信者", "tof.accept": "承認", "tof.decline": "辞退",
     "prof.pwdMismatch": "パスワードが一致しません。", "prof.pwdUpdated": "パスワードを更新しました。", "prof.resigned": "チームを退団しました。",
+    "push.title": "通知", "push.body": "チームの試合開始10分前、監督に選ばれたとき、移籍オファーが届いたときにお知らせします。", "push.enable": "通知をオンにする", "push.disable": "オフにする", "push.enabled": "このデバイスで通知がオンになっています。", "push.test": "テスト送信", "push.testSent": "テスト通知を送信しました。", "push.denied": "ブラウザで通知がブロックされています。サイト設定で許可してから再度お試しください。", "push.unsupported": "お使いのブラウザはプッシュ通知に対応していません。", "push.unavailable": "現在プッシュ通知はご利用いただけません。", "push.iosHint": "iPhoneでは、Flash Cupをホーム画面に追加（共有 → ホーム画面に追加）してから、アプリ内で通知をオンにしてください。", "push.failed": "通知設定を変更できませんでした。",
     "prof.eyebrow": "アカウント", "prof.title": "プロフィールと設定", "prof.viewPublic": "公開プロフィールを見る",
     "prof.personalData": "個人情報", "prof.emailLine": "メール：{email}", "prof.saveChanges": "変更を保存",
     "prof.changePassword": "パスワードを変更", "prof.currentPassword": "現在のパスワード", "prof.newPassword": "新しいパスワード", "prof.confirmPassword": "パスワードの確認", "prof.updatePassword": "パスワードを更新",
