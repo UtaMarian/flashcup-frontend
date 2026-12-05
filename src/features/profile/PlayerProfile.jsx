@@ -15,6 +15,7 @@ import { PlayerCardView } from "./PlayerCard.jsx";
 import TrophyCabinet, { trophyPiece, mvpMedalPiece, sortPieces } from "./TrophyCabinet.jsx";
 import { ratingColor } from "../../lib/matchRatings";
 import { useI18n } from "../../i18n.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 
 /* =========================================================
    PUBLIC PLAYER PROFILE
@@ -579,7 +580,10 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      {back}
+      <div className="flex items-center justify-between gap-3">
+        {back}
+        <ShareButton type="player" id={userId} text={me?.id === userId ? t("share.text.me") : t("share.text.player", { name: `${user.firstName || ""} ${user.lastName || ""}`.trim() })} />
+      </div>
 
       <Hero
         user={user}

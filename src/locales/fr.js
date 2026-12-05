@@ -49,6 +49,8 @@ export const T = {
     "menu.logout": "Se déconnecter",
     "menu.language": "Langue",
     "shell.account": "Compte",
+    "notif.title": "Notifications", "notif.titleUnread": "Notifications ({n} non lues)", "notif.markAll": "Tout marquer comme lu", "notif.empty": "Aucune notification pour l'instant.", "notif.loading": "Chargement…", "notif.error": "Impossible de charger les notifications.", "notif.more": "Plus anciennes",
+    "share.button": "Partager", "share.title": "Partager", "share.close": "Fermer", "share.copy": "Copier", "share.copied": "Copié", "share.download": "Télécharger l'image", "share.more": "Plus", "share.previewAlt": "Aperçu de la carte", "share.previewLoading": "Génération de la carte…", "share.previewError": "Aperçu indisponible.", "share.refHint": "Chaque inscription via ton lien te rapporte une récompense de parrainage.", "share.defaultText": "Joue à Flash Cup avec moi ⚽", "share.text.match": "{home} – {away} sur Flash Cup ⚽", "share.text.team": "Découvre le club {name} sur Flash Cup ⚽", "share.text.myTeam": "Rejoins mon équipe, {name}, sur Flash Cup ⚽", "share.text.player": "Découvre la carte de {name} sur Flash Cup ⚽", "share.text.me": "Découvre ma carte de joueur sur Flash Cup ⚽",
     "shell.shopTitle": "Boutique — achetez de l'énergie avec de l'argent",
     "shell.dailyBonus": "Bonus quotidien pour le niveau {lvl} : {cash} d'argent + 1 jeton",
     "shell.dailyGiftReady": "Cadeau quotidien disponible — récupère-le dans la Boutique",

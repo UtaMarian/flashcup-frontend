@@ -3,6 +3,7 @@ import { ChevronLeft, Lock, Sparkles, Megaphone, Users } from "lucide-react";
 import { api, newRequestId, withNetworkRetry } from "../../lib/api";
 import { C, font, mono, Badge, Pill, Card, PrimaryButton, ErrorNote, normalizeTeam, fmtDate, fmtDateShort, TabSwap, COVERS, Loader, HOME_BLUE, AWAY_RED } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 import { useReducedMotion } from "../../lib/motion";
 import MatchDayLive from "./MatchDay.jsx";
 import LiveMatch from "./LiveMatch.jsx";
@@ -115,9 +116,12 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
         border: `1px solid ${C.line}`,
       }}
     >
-      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase self-start" style={{ color: C.slate, ...font }}>
-        <ChevronLeft size={16} /> {t("stad.back")}
-      </button>
+      <div className="flex items-center justify-between gap-3">
+        <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase" style={{ color: C.slate, ...font }}>
+          <ChevronLeft size={16} /> {t("stad.back")}
+        </button>
+        <ShareButton type="match" id={match.id} text={t("share.text.match", { home: homeTeam?.name || "?", away: awayTeam?.name || "?" })} />
+      </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
 

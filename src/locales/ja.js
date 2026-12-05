@@ -49,6 +49,8 @@ export const T = {
     "menu.logout": "ログアウト",
     "menu.language": "言語",
     "shell.account": "アカウント",
+    "notif.title": "通知", "notif.titleUnread": "通知（未読 {n} 件）", "notif.markAll": "すべて既読にする", "notif.empty": "まだ通知はありません。", "notif.loading": "読み込み中…", "notif.error": "通知を読み込めませんでした。", "notif.more": "以前の通知",
+    "share.button": "シェア", "share.title": "シェア", "share.close": "閉じる", "share.copy": "コピー", "share.copied": "コピーしました", "share.download": "画像をダウンロード", "share.more": "その他", "share.previewAlt": "カードのプレビュー", "share.previewLoading": "カードを生成中…", "share.previewError": "プレビューを表示できません。", "share.refHint": "あなたのリンクから参加した人がいると招待報酬がもらえます。", "share.defaultText": "一緒にFlash Cupをプレイしよう ⚽", "share.text.match": "{home} – {away}｜Flash Cup ⚽", "share.text.team": "Flash Cupのクラブ「{name}」をチェック ⚽", "share.text.myTeam": "Flash Cupで僕のチーム「{name}」に入ろう ⚽", "share.text.player": "Flash Cupで{name}のカードをチェック ⚽", "share.text.me": "Flash Cupの僕の選手カードを見て ⚽",
     "shell.shopTitle": "ショップ — キャッシュでエナジーを購入",
     "shell.dailyBonus": "レベル {lvl} のデイリーボーナス：{cash} キャッシュ + トークン1個",
     "shell.dailyGiftReady": "デイリーギフトを受け取れます — ショップで受け取ってください",

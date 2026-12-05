@@ -7,6 +7,7 @@ import { C, font, mono, PositionBadge, RoleBadge, initials, Badge, EnergyPill, f
 import { useI18n, LANGS } from "../i18n.jsx";
 import { useCountUp, DUR } from "../lib/motion";
 import { EventsBanner } from "../features/events/EventBanners.jsx";
+import { NotificationBell } from "../features/notifications/NotificationBell.jsx";
 import { pathFor } from "./routes.js";
 
 /* ---------------------------------------------------------
@@ -423,6 +424,8 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
                 </>
               )}
             </div>
+
+            <NotificationBell />
 
             <button
               onClick={() => setPage("chat")}

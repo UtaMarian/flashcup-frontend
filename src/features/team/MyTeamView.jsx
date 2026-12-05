@@ -3,6 +3,7 @@ import { Users, Clock } from "lucide-react";
 import { api } from "../../lib/api";
 import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, Badge, Card, SectionTitle, fmtCompact, FlagIcon, RESOURCE_ICON, IconStat, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, Skeleton, SkeletonRows, PitchFormation, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 import { TrophyCase, SeasonHistoryTable } from "../../app/lazyPages.js";
 
 /* ---------------------------------------------------------
@@ -82,7 +83,12 @@ export function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) 
           image={COVERS.echipa}
           eyebrow={<LeagueLinkEyebrow league={team.league} onOpen={onOpenCompetitions} fallback={t("dash.noLeague")} />}
           title={team.name}
-          right={<Badge team={badgeTeam} size={56} />}
+          right={(
+            <div className="flex flex-col items-end gap-2">
+              <Badge team={badgeTeam} size={56} />
+              <ShareButton type="team" id={team.id} variant="dark" text={t("share.text.myTeam", { name: team.name })} />
+            </div>
+          )}
         >
           <IconStat dark iconCell={RESOURCE_ICON.LEVEL} label={t("vs.totalLevel")} value={totalLevel} />
           <IconStat dark icon={Users} label={t("dash.players")} value={players.length} />

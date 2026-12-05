@@ -30,10 +30,10 @@ function StadiumRoute({ user, isAdmin, onUserChanged, onUserPatch, onOpenClub })
   return <Stadium key={matchId} matchId={matchId} user={user} isAdmin={isAdmin} onBack={back} onUserChanged={onUserChanged} onUserPatch={onUserPatch} onOpenClub={onOpenClub} />;
 }
 
-function ClubRoute({ onOpenPlayer, onOpenCompetitions }) {
+function ClubRoute({ myTeamId, onOpenPlayer, onOpenCompetitions }) {
   const { teamId } = useParams();
   const back = useBack("dashboard");
-  return <ClubPage key={teamId} teamId={teamId} onBack={back} onOpenPlayer={onOpenPlayer} onOpenCompetitions={onOpenCompetitions} />;
+  return <ClubPage key={teamId} teamId={teamId} myTeamId={myTeamId} onBack={back} onOpenPlayer={onOpenPlayer} onOpenCompetitions={onOpenCompetitions} />;
 }
 
 function PlayerRoute({ me, onOpenClub, onMessage, onUserChanged }) {
@@ -174,7 +174,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
           <Route path={PATHS.stadium} element={<StadiumRoute user={user} isAdmin={isAdmin} onUserChanged={refreshMe} onUserPatch={patchUser} onOpenClub={openClub} />} />
           <Route path={PATHS.events} element={<EventsPage user={user} onUserChanged={refreshMe} setPage={goPage} />} />
           <Route path={PATHS.predictions} element={<Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />} />
-          <Route path={PATHS.club} element={<ClubRoute onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
+          <Route path={PATHS.club} element={<ClubRoute myTeamId={user.teamId} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
           <Route path={PATHS.playerProfile} element={<PlayerRoute me={user} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />} />
           <Route path={PATHS.chat} element={<SocialRoute entry="chat" me={user} onOpenPlayer={openPlayer} onOpenClub={openClub} onActivity={refreshUnread} />} />
           <Route path={PATHS.chatPeer} element={<SocialRoute entry="chat" me={user} onOpenPlayer={openPlayer} onOpenClub={openClub} onActivity={refreshUnread} />} />

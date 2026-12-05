@@ -93,6 +93,13 @@ export const api = {
   deletePushSubscription: (endpoint) => request("/push/subscriptions", { method: "DELETE", body: { endpoint } }),
   testPush: () => request("/push/test", { method: "POST" }),
 
+  // in-app notification inbox (navbar bell)
+  notifications: ({ limit = 30, before } = {}) =>
+    request(`/notifications?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+  notificationsUnreadCount: () => request("/notifications/unread-count"),
+  markNotificationRead: (id) => request(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }),
+  markAllNotificationsRead: () => request("/notifications/read-all", { method: "POST" }),
+
   // players (self)
   playerMe: () => request("/players/me"),
   economy: () => request("/players/economy"),

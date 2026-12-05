@@ -9,6 +9,7 @@ import {
   BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 import { authorityTier } from "../manager/Authority.jsx";
 import TrophyCabinet, { trophyPiece } from "./TrophyCabinet.jsx";
 const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
@@ -259,7 +260,7 @@ export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
 /* ---------------------------------------------------------
    CLUB PAGE
 --------------------------------------------------------- */
-export function ClubPage({ teamId, onBack, onOpenPlayer, onOpenCompetitions }) {
+export function ClubPage({ teamId, myTeamId, onBack, onOpenPlayer, onOpenCompetitions }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -275,9 +276,12 @@ export function ClubPage({ teamId, onBack, onOpenPlayer, onOpenCompetitions }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase" style={{ color: C.slate, ...font }}>
-        <ChevronLeft size={16} /> {t("pp.back")}
-      </button>
+      <div className="flex items-center justify-between gap-3">
+        <button onClick={onBack} className="flex items-center gap-1.5 text-sm font-bold uppercase" style={{ color: C.slate, ...font }}>
+          <ChevronLeft size={16} /> {t("pp.back")}
+        </button>
+        <ShareButton type="team" id={teamId} text={t(myTeamId === teamId ? "share.text.myTeam" : "share.text.team", { name: data.team?.name || "" })} />
+      </div>
       <TeamProfileView data={data} onOpenPlayer={onOpenPlayer} onOpenCompetitions={onOpenCompetitions} />
     </div>
   );
