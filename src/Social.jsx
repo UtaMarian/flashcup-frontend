@@ -457,6 +457,7 @@ function InvitePanel({ onOpenPlayer }) {
   }, []);
 
   const link = data ? `${window.location.origin}${data.path}` : "";
+  const fmt = (n) => Number(n || 0).toLocaleString("ro-RO");
 
   const copy = async () => {
     try {
@@ -477,8 +478,8 @@ function InvitePanel({ onOpenPlayer }) {
             <Gift size={20} color={C.turf} />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{t("inv.headline", { n: data.rewardTokens })}</div>
-            <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("inv.explainer", { n: data.rewardTokens })}</p>
+            <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{t("inv.headline", { n: data.rewardTokens, c: fmt(data.rewardCash) })}</div>
+            <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("inv.explainer", { n: data.rewardTokens, c: fmt(data.rewardCash) })}</p>
           </div>
         </div>
 
@@ -501,10 +502,11 @@ function InvitePanel({ onOpenPlayer }) {
         <div className="mt-2 text-[11px]" style={{ color: C.slate, ...font }}>{t("inv.code")}: <span style={mono}>{data.code}</span></div>
       </Card>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatBox label={t("inv.joined")} value={data.totals.joined} />
         <StatBox label={t("inv.confirmed")} value={data.totals.confirmed} />
         <StatBox label={t("inv.tokensEarned")} value={data.totals.tokensEarned} accent />
+        <StatBox label={t("inv.cashEarned")} value={fmt(data.totals.cashEarned)} accent />
       </div>
 
       <Card>
@@ -521,7 +523,7 @@ function InvitePanel({ onOpenPlayer }) {
                   className="ml-auto shrink-0 px-2 py-1 rounded-full text-[10px] font-bold uppercase"
                   style={iv.status === "COMPLETED" ? { background: "#E5F3EC", color: C.turf } : { background: "#FBF1DD", color: C.amberDeep }}
                 >
-                  {iv.status === "COMPLETED" ? t("inv.stConfirmed", { n: iv.rewardTokens }) : t("inv.stPending")}
+                  {iv.status === "COMPLETED" ? t("inv.stConfirmed", { n: iv.rewardTokens, c: fmt(iv.rewardCash) }) : t("inv.stPending")}
                 </span>
               </div>
             ))}
