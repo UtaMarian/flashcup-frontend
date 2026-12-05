@@ -1943,7 +1943,7 @@ function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) {
       <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
       <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
       <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
-      <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}><span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence || 0))}<InfluenceIcon size={16} /></span></td>
+      <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>{Math.round(p.seasonInfluence || 0) > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence))}<InfluenceIcon size={16} /></span>}</td>
       <td className="px-3 py-2.5 text-center">
         <LevelBadge level={p.level} size={24} />
       </td>
@@ -2536,7 +2536,7 @@ function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                             <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
                             <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.totalGoals} title={t("trf.thGoals")} /></td>
                             <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
-                            <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}><span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence || 0))}<InfluenceIcon size={16} /></span></td>
+                            <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>{Math.round(p.seasonInfluence || 0) > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence))}<InfluenceIcon size={16} /></span>}</td>
                             <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
                             <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
                             <td className="px-3 py-2.5 text-right">

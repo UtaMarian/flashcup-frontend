@@ -779,9 +779,11 @@ function CountBadge({ icon, n, size, title, color = C.turf, dimWhenZero = true }
   );
 }
 
-/** Goals as a ball with the count in a small circle on its bottom-right. */
+/** Goals as a ball with the count in a small circle on its bottom-right; renders nothing at 0. */
 export function GoalsBadge({ goals = 0, size = 22, title }) {
-  return <CountBadge icon={<BallIcon size={size} />} n={Number(goals) || 0} size={size} title={title} />;
+  const n = Number(goals) || 0;
+  if (!n) return null; // empty cell for players without goals
+  return <CountBadge icon={<BallIcon size={size} />} n={n} size={size} title={title} />;
 }
 
 /** Match-MVP medal with the count on its bottom-right; renders nothing at 0. */
