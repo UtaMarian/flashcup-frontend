@@ -13,7 +13,7 @@ import { attrTier, attrTierRatio, prestigeTier } from "./xpMath";
 
 /* Drill card photos — dropped into src/img_training/ by the user; the page
    still builds and runs (gradient placeholder) while the folder is empty. */
-const DRILL_IMG_FILES = import.meta.glob("./img_training/*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
+const DRILL_IMG_FILES = import.meta.glob("../../img_training/*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
 
 function drillImg(id) {
   const hit = Object.entries(DRILL_IMG_FILES).find(

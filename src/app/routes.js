@@ -7,31 +7,31 @@ import { matchPath, useLocation, useNavigate } from "react-router";
   existing call site keeps working while the browser gets real URLs, deep
   links and a working Back button.
 
-  Keep in sync with the backend's push-notification links
-  (/meciuri/:id, /manager) and with public/sitemap.xml.
+  Keep in sync with the push-notification links sent by flashcup-workers / the backend
+  (/matches/:id, /manager) and with public/sitemap.xml.
 */
 export const PATHS = {
   dashboard: "/",
-  training: "/antrenament",
-  predictions: "/predictii",
-  match: "/meciuri",
-  stadium: "/meciuri/:matchId",
-  competitions: "/competitii",
-  competitionsLeague: "/competitii/:leagueId",
-  team: "/echipa",
-  events: "/evenimente",
-  profile: "/profil",
-  friends: "/prieteni",
-  chat: "/mesaje",
-  chatPeer: "/mesaje/:userId",
+  training: "/training",
+  predictions: "/predictions",
+  match: "/matches",
+  stadium: "/matches/:matchId",
+  competitions: "/competitions",
+  competitionsLeague: "/competitions/:leagueId",
+  team: "/team",
+  events: "/events",
+  profile: "/profile",
+  friends: "/friends",
+  chat: "/messages",
+  chatPeer: "/messages/:userId",
   manage: "/manager",
-  shop: "/magazin",
+  shop: "/shop",
   club: "/club/:teamId",
-  playerProfile: "/jucator/:userId",
+  playerProfile: "/player/:userId",
   contact: "/contact",
-  privacy: "/confidentialitate",
-  terms: "/termeni",
-  updates: "/noutati",
+  privacy: "/privacy",
+  terms: "/terms",
+  updates: "/updates",
   admin: "/admin",
   adminSection: "/admin/:section",
 };
@@ -42,7 +42,7 @@ export function pathFor(key, params = {}) {
   return pattern.replace(/:(\w+)/g, (_, name) => encodeURIComponent(params[name] ?? ""));
 }
 
-// Most specific first: "/meciuri/:matchId" before "/meciuri".
+// Most specific first: "/matches/:matchId" before "/matches".
 const MATCH_ORDER = Object.entries(PATHS)
   .sort(([, a], [, b]) => b.split("/").length - a.split("/").length || b.length - a.length);
 
@@ -88,7 +88,7 @@ export function useBack(fallbackKey = "dashboard") {
 /**
  * Old URLs → new ones, evaluated once at boot:
  *   #/admin/<section>   (admin hash routing)  → /admin/<section>
- *   /?shop=…            (Stripe Checkout return URLs) → /magazin?shop=…
+ *   /?shop=…            (Stripe Checkout return URLs) → /shop?shop=…
  */
 export function legacyRedirect(loc = window.location) {
   const hash = loc.hash || "";
@@ -97,7 +97,7 @@ export function legacyRedirect(loc = window.location) {
     return section ? `/admin/${section}` : "/admin";
   }
   if (loc.pathname === "/" && new URLSearchParams(loc.search).get("shop")) {
-    return `/magazin${loc.search}`;
+    return `/shop${loc.search}`;
   }
   return null;
 }
