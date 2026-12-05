@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AlertTriangle, UserX, ArrowRightLeft, Vote, GripVertical, UserMinus } from "lucide-react";
-import { AuthorityCard } from "../../Authority.jsx";
+import { AuthorityCard } from "./Authority.jsx";
 import { setVisibleInterval } from "../../lib/poll";
 import { api } from "../../lib/api";
 import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, fmtDate, Badge, Bar, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, fmtCompact, fmtExact, FlagIcon, RESOURCE_ICON, ResourceIcon, Tabs, TabSwap, LoginSignal, Loader, Jersey, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon } from "../../ui.jsx";

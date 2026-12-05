@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { api } from "../../lib/api";
-import PushSettingsCard from "../../PushSettings.jsx";
+import PushSettingsCard from "./PushSettings.jsx";
 import { C, font, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, COUNTRIES, flagEmoji, Loader } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { MyCardEditor } from "../../app/lazyPages.js";

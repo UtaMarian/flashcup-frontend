@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Users, Trophy, Swords, Newspaper, ArrowRightLeft, ArrowUpRight, Megaphone, Clock } from "lucide-react";
-import MissionsCard from "../../Missions.jsx";
-import { AchievementSpotlight } from "../../Achievements.jsx";
+import MissionsCard from "./Missions.jsx";
+import { AchievementSpotlight } from "./Achievements.jsx";
 import { api } from "../../lib/api";
 import { C, font, mono, initials, normalizeTeam, fmtDate, fmtDateShort, Badge, Bar, Card, SectionTitle, PrimaryButton, ErrorNote, fmtCompact, postFont, RESOURCE_ICON, IconStat, CoverHeader, COVERS, Loader, SkeletonPost } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";

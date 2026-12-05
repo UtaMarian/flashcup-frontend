@@ -4,8 +4,8 @@ import { api, newRequestId, withNetworkRetry } from "../../lib/api";
 import { C, font, mono, Badge, Pill, Card, PrimaryButton, ErrorNote, normalizeTeam, fmtDate, fmtDateShort, TabSwap, COVERS, Loader, HOME_BLUE, AWAY_RED } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { useReducedMotion } from "../../lib/motion";
-import MatchDayLive from "../../MatchDay.jsx";
-import LiveMatch from "../../LiveMatch.jsx";
+import MatchDayLive from "./MatchDay.jsx";
+import LiveMatch from "./LiveMatch.jsx";
 import { TeamChoreographyColumn } from "./choreography/ChoreographyEditor.jsx";
 import { VersusPanel, StadiumTabs, InfluenceAuthorsTab, LineupsTab } from "./StadiumPanels.jsx";
 
