@@ -1,0 +1,454 @@
+import { useState, useEffect, useRef } from "react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Mail, Play, X, Crown, TrendingUp, ShieldCheck, MessageCircle, UserPlus, Target, Sparkles, Globe, Gift } from "lucide-react";
+import { api } from "../lib/api";
+import backgroundApp from "../img_background/background_app.webp";
+import logoImg from "../img_background/logo.webp";
+import { C, font, mono, PositionBadge, RoleBadge, initials, Badge, EnergyPill, fmtCompact, fmtExact, FlagIcon, FlagPill, RESOURCE_ICON, ResourceIcon, useCountdown, dailyGiftFor, LevelBadge } from "../ui.jsx";
+import { useI18n, LANGS } from "../i18n.jsx";
+import { useCountUp, DUR } from "../lib/motion";
+import { EventsBanner } from "../features/events/EventBanners.jsx";
+
+/* ---------------------------------------------------------
+   SHELL (sidebar + topbar)
+--------------------------------------------------------- */
+/** One resource readout inside the topbar wallet cluster. `value` is the raw
+ *  number — it rolls up/down with a count animation on change. `gain` (a
+ *  { amount, key } object) briefly floats a "+N" (or red "−N" for a spend)
+ *  above the readout and pops the icon whenever the resource changes
+ *  (predictions, rewards, gift, shop purchases, level-up…). The "+N" is
+ *  rendered fixed-position (anchored to the icon's rect) so the wallet
+ *  cluster's `overflow-hidden` can't clip it. */
+function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, gain, badge }) {
+  const Tag = onClick ? "button" : "div";
+  const iconRef = useRef(null);
+  const [pos, setPos] = useState(null);
+  const animatedValue = useCountUp(value, { duration: DUR.slow });
+  useEffect(() => {
+    if (!gain || !iconRef.current) { setPos(null); return; }
+    const r = iconRef.current.getBoundingClientRect();
+    setPos({ left: r.left + r.width / 2, top: r.top });
+    const t = setTimeout(() => setPos(null), 1500);
+    return () => clearTimeout(t);
+  }, [gain?.key]);
+  const isLoss = gain && gain.amount < 0;
+  return (
+    <Tag
+      onClick={onClick}
+      title={title}
+      className={`relative flex items-center gap-1.5 px-2.5 md:px-3 ${badge ? "py-1" : "py-2"} transition-colors`}
+      style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent" }}
+    >
+      <span ref={iconRef} className={`inline-flex ${gain && !isLoss ? "fl-anim-coin" : ""}`}>
+        {badge || <ResourceIcon cell={cell} size={cell.wide ? 17 : 19} />}
+      </span>
+      {!badge && <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>{format(Math.round(animatedValue))}</span>}
+      {gain && pos && (
+        <span
+          key={gain.key}
+          className="fl-anim-rise pointer-events-none fixed text-xs font-bold tabular-nums whitespace-nowrap"
+          style={{ left: pos.left, top: pos.top, transform: "translate(-50%,-100%)", zIndex: 60, color: isLoss ? "#E88B7D" : C.amber, textShadow: "0 1px 4px rgba(0,0,0,0.6)", ...mono }}
+        >
+          {isLoss ? "−" : "+"}{fmtCompact(Math.abs(gain.amount))}
+        </span>
+      )}
+    </Tag>
+  );
+}
+
+export function Shell({ role, page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
+  const { t, lang, setLang } = useI18n();
+  const [navOpen, setNavOpen] = useState(false);
+  const [userMenu, setUserMenu] = useState(false);
+  useEffect(() => { setUserMenu(false); }, [page]);
+
+  const dmCount = unreadDM?.count || 0;
+  const friendReq = unreadDM?.friendRequests || 0;
+
+  // Daily gift is a manual claim from the Shop — show a "ready" cue in the navbar.
+  const giftLastAt = user.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
+  const giftAvailableAt = giftLastAt ? giftLastAt + 86400000 : 0;
+  const giftReady = Date.now() >= giftAvailableAt;
+  const giftCd = useCountdown(giftReady ? null : new Date(giftAvailableAt).toISOString());
+
+  const lvl = progression?.level ?? user.level;
+  // Admin-editable level economy, for the daily-gift preview below.
+  const [economy, setEconomy] = useState(null);
+  useEffect(() => { api.economy().then(setEconomy).catch(() => {}); }, []);
+
+  // Flash a "+N"/"−N" over the cash / tokens / level readouts whenever they
+  // change (predictions, rewards, daily gift, shop purchases & refunds,
+  // level-up…). Both increases and decreases trigger it, so spending is as
+  // visible as collecting.
+  const prevWallet = useRef({ cash: user.cash, tokens: user.tokens, level: lvl });
+  const [walletGain, setWalletGain] = useState({ cash: null, tokens: null, level: null });
+  useEffect(() => {
+    const prev = prevWallet.current;
+    const next = {};
+    if (user.cash !== prev.cash) next.cash = { amount: user.cash - prev.cash, key: Date.now() };
+    if (user.tokens !== prev.tokens) next.tokens = { amount: user.tokens - prev.tokens, key: Date.now() + 1 };
+    if (lvl !== prev.level) next.level = { amount: lvl - prev.level, key: Date.now() + 2 };
+    prevWallet.current = { cash: user.cash, tokens: user.tokens, level: lvl };
+    if (!next.cash && !next.tokens && !next.level) return;
+    setWalletGain(g => ({ ...g, ...next }));
+    const timers = [];
+    if (next.cash) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, cash: null })), 1600));
+    if (next.tokens) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, tokens: null })), 1600));
+    if (next.level) timers.push(setTimeout(() => setWalletGain(g => ({ ...g, level: null })), 1600));
+    return () => timers.forEach(clearTimeout);
+  }, [user.cash, user.tokens, lvl]);
+
+  const navByRole = {
+    player: [
+      { id: "dashboard", label: t("nav.dashboard"), icon: TrendingUp },
+      { id: "training", label: t("nav.training"), icon: Dumbbell },
+      { id: "predictions", label: t("nav.predictions"), icon: Target },
+      { id: "match", label: t("nav.match"), icon: Play },
+      { id: "competitions", label: t("nav.competitions"), icon: Trophy },
+      { id: "team", label: t("nav.team"), icon: Users },
+      { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "profile", label: t("nav.profile"), icon: User },
+      { id: "friends", label: t("nav.friends"), icon: UserPlus },
+    ],
+    manager: [
+      { id: "dashboard", label: t("nav.dashboard"), icon: TrendingUp },
+      { id: "training", label: t("nav.training"), icon: Dumbbell },
+      { id: "predictions", label: t("nav.predictions"), icon: Target },
+      { id: "match", label: t("nav.match"), icon: Play },
+      { id: "competitions", label: t("nav.competitions"), icon: Trophy },
+      { id: "team", label: t("nav.team"), icon: Users },
+      { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "profile", label: t("nav.profile"), icon: User },
+      { id: "friends", label: t("nav.friends"), icon: UserPlus },
+      { id: "manage", label: t("nav.manage"), icon: ShieldCheck },
+    ],
+    admin: [
+      { id: "dashboard", label: t("nav.dashboard"), icon: TrendingUp },
+      { id: "training", label: t("nav.training"), icon: Dumbbell },
+      { id: "predictions", label: t("nav.predictions"), icon: Target },
+      { id: "match", label: t("nav.match"), icon: Play },
+      { id: "competitions", label: t("nav.competitions"), icon: Trophy },
+      { id: "team", label: t("nav.team"), icon: Users },
+      { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "profile", label: t("nav.profile"), icon: User },
+      { id: "friends", label: t("nav.friends"), icon: UserPlus },
+      { id: "admin", label: t("nav.admin"), icon: Crown },
+    ],
+  };
+  const items = navByRole[role] || navByRole.player;
+  const PAGE_LABELS = {
+    shop: t("page.shop"), stadium: t("page.stadium"), club: t("page.club"), playerProfile: t("page.playerProfile"),
+    contact: t("page.contact"), privacy: t("page.privacy"), terms: t("page.terms"), updates: t("page.updates"),
+    chat: t("page.chat"),
+  };
+  const pageLabel = items.find(i => i.id === page)?.label || PAGE_LABELS[page] || "";
+
+  // Close the mobile drawer on navigation, and lock body scroll while it's open.
+  useEffect(() => { setNavOpen(false); }, [page]);
+  // Land at the top of the new page instead of wherever the previous one left
+  // the scroll position (e.g. jumping from a long Competitions table).
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [navOpen]);
+
+  const sidebarBg = {
+    backgroundImage: `linear-gradient(180deg, rgba(11,20,32,0.9), rgba(11,20,32,0.96)), url(${backgroundApp})`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
+
+  const sidebarInner = (
+    <>
+      <div className="flex items-center gap-2.5 px-6 py-6">
+        <img src={logoImg} alt="Flash Cup" className="w-9 h-9 rounded-lg object-contain shrink-0" style={{ boxShadow: "0 2px 8px rgba(0,0,0,0.3)" }} />
+        <span className="text-sm font-bold uppercase tracking-widest" style={{ color: C.chalk, ...font }}>Flash Cup</span>
+      </div>
+
+      <button
+        onClick={() => team && onOpenClub(team.id)}
+        disabled={!team}
+        className="mx-4 mb-4 p-3 rounded-lg flex items-center gap-3 text-left disabled:cursor-default"
+        style={{ background: "rgba(255,255,255,0.05)" }}
+      >
+        <Badge team={team} size={36} />
+        <div className="min-w-0">
+          <div className="text-sm font-bold truncate" style={{ color: C.chalk, ...font }}>{team ? team.name : t("sidebar.noTeam")}</div>
+          <div className="text-[11px] truncate" style={{ color: C.mist, ...font }}>{team?.league?.name || "—"}</div>
+        </div>
+      </button>
+
+      <nav className="flex-1 px-3 flex flex-col gap-1">
+        {items.map(it => {
+          const Icon = it.icon;
+          const active = page === it.id;
+          return (
+            <button
+              key={it.id}
+              onClick={() => setPage(it.id)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
+              style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent", color: active ? C.amber : C.mist, ...font }}
+            >
+              <Icon size={17} />
+              {it.label}
+              {it.id === "friends" && friendReq > 0 && (
+                <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold" style={{ background: C.amber, color: C.ink, ...mono }}>
+                  {friendReq > 9 ? "9+" : friendReq}
+                </span>
+              )}
+              {active && <ChevronRight size={14} className={it.id === "friends" && friendReq > 0 ? "" : "ml-auto"} />}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="px-4 pb-4 pt-2" style={{ borderTop: `1px solid ${C.lineDark}` }}>
+        <div className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: C.chalk, ...font }}>{user.firstName} {user.lastName}</div>
+        <button
+          onClick={() => setPage("contact")}
+          className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-semibold w-full transition-colors"
+          style={{ background: page === "contact" ? "rgba(242,169,59,0.14)" : "rgba(255,255,255,0.05)", color: page === "contact" ? C.amber : C.mist, ...font }}
+        >
+          <Mail size={16} /> {t("sidebar.contact")}
+        </button>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 px-1">
+          <button
+            onClick={() => setPage("updates")}
+            className="text-[11px] font-semibold transition-colors"
+            style={{ color: page === "updates" ? C.amber : C.slate, ...font }}
+          >
+            {t("sidebar.updates")}
+          </button>
+          <span className="w-1 h-1 rounded-full" style={{ background: C.slate }} />
+          <button
+            onClick={() => setPage("privacy")}
+            className="text-[11px] font-semibold transition-colors"
+            style={{ color: page === "privacy" ? C.amber : C.slate, ...font }}
+          >
+            {t("sidebar.privacy")}
+          </button>
+          <span className="w-1 h-1 rounded-full" style={{ background: C.slate }} />
+          <button
+            onClick={() => setPage("terms")}
+            className="text-[11px] font-semibold transition-colors"
+            style={{ color: page === "terms" ? C.amber : C.slate, ...font }}
+          >
+            {t("sidebar.terms")}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen flex" style={{ background: C.chalk }}>
+      {/* Desktop sidebar — static, ≥ md */}
+      <aside className="w-64 shrink-0 hidden md:flex flex-col" style={sidebarBg}>
+        {sidebarInner}
+      </aside>
+
+      {/* Mobile slide-in drawer — < md */}
+      {navOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0" style={{ background: "rgba(11,20,32,0.55)" }} onClick={() => setNavOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col overflow-y-auto" style={sidebarBg}>
+            <button
+              onClick={() => setNavOpen(false)}
+              aria-label="Închide meniul"
+              className="absolute top-4 right-4 z-10 p-1.5 rounded-md"
+              style={{ background: "rgba(255,255,255,0.10)", color: C.chalk }}
+            >
+              <X size={18} />
+            </button>
+            {sidebarInner}
+          </aside>
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header
+          className="sticky top-0 z-30 flex items-center gap-3 px-4 md:px-8 py-2.5 md:py-3"
+          style={{
+            background: "linear-gradient(90deg, #0B1420 0%, #10241A 52%, #0B1420 100%)",
+            borderBottom: "1px solid rgba(255,255,255,0.07)",
+          }}
+        >
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              onClick={() => setNavOpen(true)}
+              aria-label="Deschide meniul"
+              className="md:hidden shrink-0 p-1.5 rounded-md"
+              style={{ background: "rgba(255,255,255,0.10)", color: C.chalk }}
+            >
+              <Menu size={20} />
+            </button>
+            <div className="md:hidden flex items-center gap-2">
+              <img src={logoImg} alt="Flash Cup" className="w-6 h-6 rounded-sm object-contain" />
+              <span className="text-sm font-bold" style={{ color: C.chalk, ...font }}>Flash Cup</span>
+            </div>
+            <div className="hidden md:flex items-center gap-2.5">
+              <RoleBadge role={user.role} />
+              {pageLabel && (
+                <>
+                  <span className="w-1 h-1 rounded-full" style={{ background: C.mist }} />
+                  <span className="text-sm font-bold" style={{ color: C.chalk, ...font }}>{pageLabel}</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* LEFT — resources: cash / tokens / level / energy / daily bonus, one grouped control */}
+          <div className="flex items-center min-w-0 -mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible scrollbar-none [&::-webkit-scrollbar]:hidden">
+            <div
+              className="flex items-center rounded-xl overflow-hidden shrink-0"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
+            >
+              <WalletStat cell={RESOURCE_ICON.CASH} value={user.cash} title={`Bani: ${fmtExact(user.cash)} — apasă pentru Magazin`} onClick={() => setPage("shop")} active={page === "shop"} gain={walletGain.cash} />
+              <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
+              <WalletStat cell={RESOURCE_ICON.TOKENS} value={user.tokens} title={`Tokens: ${fmtExact(user.tokens)}`} gain={walletGain.tokens} />
+              <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
+              <WalletStat cell={RESOURCE_ICON.LEVEL} value={lvl} format={(n) => n} title={`Nivel jucător: ${lvl}`} gain={walletGain.level} badge={<LevelBadge level={lvl} size={28} color={C.chalk} title={`Nivel jucător: ${lvl}`} />} />
+              <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
+              <EnergyPill energy={user.energy} lastEnergyRegenAt={user.lastEnergyRegenAt} tone="dark" bare />
+              <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
+              <button
+                onClick={() => setPage("shop")}
+                className="relative flex items-center gap-1 px-2.5 md:px-3 py-2 transition-colors"
+                style={{ background: giftReady ? "rgba(242,169,59,0.16)" : "transparent" }}
+                title={giftReady ? t("shell.dailyGiftReady") : t("shop.dailyGiftNext", { time: giftCd.label })}
+              >
+                <Gift size={14} color={C.amber} />
+                {giftReady ? (
+                  <>
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl, economy).cash)}</span>
+                    <ResourceIcon cell={RESOURCE_ICON.CASH} size={13} />
+                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl, economy).tokens}</span>
+                    <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} />
+                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 3px rgba(242,169,59,0.30)" }} />
+                  </>
+                ) : (
+                  <span className="text-xs font-bold tabular-nums" style={{ color: C.mist, ...mono }}>{giftCd.label}</span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT — identity + shop: position · nationality · account · shop */}
+          <div className="flex items-center gap-2 md:gap-2.5 ml-auto shrink-0">
+            {user.position && (
+              <div className="hidden sm:flex items-center rounded-full px-2 py-1.5" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}>
+                <PositionBadge pos={user.position} size="md" />
+              </div>
+            )}
+            {user.nationality && <div className="hidden sm:block"><FlagPill nationality={user.nationality} tone="dark" /></div>}
+
+            <div className="relative shrink-0">
+              <button
+                onClick={() => setUserMenu(v => !v)}
+                aria-label={t("shell.account")}
+                aria-haspopup="menu"
+                aria-expanded={userMenu}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-transform hover:scale-105"
+                style={{ background: C.amber, color: C.ink, ...font, boxShadow: userMenu ? `0 0 0 2px ${C.amber}55` : "none" }}
+              >
+                {initials(`${user.firstName} ${user.lastName}`)}
+              </button>
+              {userMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 w-64 rounded-xl overflow-hidden z-50 max-h-[80vh] overflow-y-auto"
+                    style={{ background: C.ink, border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 14px 30px rgba(0,0,0,0.45)" }}
+                  >
+                    <div className="px-3.5 py-2.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                      <div className="text-sm font-bold truncate" style={{ color: C.chalk, ...font }}>{user.firstName} {user.lastName}</div>
+                      <div className="text-[11px] truncate" style={{ color: C.mist, ...font }}>{user.email}</div>
+                    </div>
+                    <button
+                      role="menuitem"
+                      onClick={() => { setUserMenu(false); setPage("profile"); }}
+                      className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/5"
+                      style={{ color: C.chalk, ...font }}
+                    >
+                      <User size={16} /> {t("menu.myProfile")}
+                    </button>
+
+                    <div className="px-3 py-2.5" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider mb-2 px-0.5" style={{ color: C.mist, ...font }}>
+                        <Globe size={12} /> {t("menu.language")}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {LANGS.map(l => {
+                          const on = l.code === lang;
+                          return (
+                            <button
+                              key={l.code}
+                              role="menuitemradio"
+                              aria-checked={on}
+                              onClick={() => setLang(l.code)}
+                              title={l.label}
+                              className="flex items-center gap-1.5 px-1.5 py-1.5 rounded-md text-[11px] font-semibold transition-colors"
+                              style={{ background: on ? "rgba(242,169,59,0.18)" : "rgba(255,255,255,0.04)", color: on ? C.amber : C.chalk, ...font }}
+                            >
+                              <FlagIcon nationality={l.flag.toUpperCase()} size={13} />
+                              <span className="truncate">{l.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button
+                      role="menuitem"
+                      onClick={() => { setUserMenu(false); onLogout(); }}
+                      className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/5"
+                      style={{ color: "#E88B7D", ...font, borderTop: "1px solid rgba(255,255,255,0.08)" }}
+                    >
+                      <LogOut size={16} /> {t("menu.logout")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              onClick={() => setPage("chat")}
+              aria-label={t("page.chat")}
+              title={t("chat.navTitle")}
+              className="relative w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors"
+              style={{ background: page === "chat" ? C.amber : "rgba(255,255,255,0.10)", color: page === "chat" ? C.ink : C.chalk }}
+            >
+              <MessageCircle size={16} />
+              {dmCount > 0 && (
+                <span
+                  className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold"
+                  style={{ background: C.red, color: "#fff", border: `2px solid #0B1420`, ...mono }}
+                >
+                  {dmCount > 9 ? "9+" : dmCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setPage("shop")}
+              aria-label={t("page.shop")}
+              title={t("shell.shopTitle")}
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors"
+              style={{ background: page === "shop" ? C.amber : "rgba(255,255,255,0.10)", color: page === "shop" ? C.ink : C.chalk }}
+            >
+              <ShoppingCart size={16} />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-6 md:py-8" >
+          <EventsBanner page={page} />
+          <div key={page} className="fl-anim-page">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}

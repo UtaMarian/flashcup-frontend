@@ -6,7 +6,7 @@ import "./styles/trophyCabinet.css";
 import "./styles/playerCard.css";
 // Last, so utilities win ties exactly as with the old runtime CDN (which appended its <style> at the end of <head>).
 import "./styles/tailwind.css";
-import App from "./App.jsx";
+import App from "./app/App.jsx";
 import { I18nProvider } from "./i18n.jsx";
 
 // Bundle is in: nudge the cold-start loader (index.html) forward.
