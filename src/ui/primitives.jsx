@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Shield, ChevronDown, AlertTriangle, Check, Info, ArrowUpRight } from "lucide-react";
+import { Shield, ChevronDown, AlertTriangle, Check, Info, ArrowUpRight, Bot } from "lucide-react";
 import { useI18n } from "../i18n.jsx";
 import { C, font, mono } from "./theme.js";
 import { normalizeTeam } from "./football.jsx";
@@ -770,6 +770,33 @@ export function TeamLink({ team, size = 22, onClick, className = "", nameStyle =
   return (
     <button onClick={(e) => { e.stopPropagation(); onClick(t.id); }} className={`inline-flex items-center gap-2 min-w-0 hover:underline ${className}`}>
       {inner}
+    </button>
+  );
+}
+
+/** Marks a squad-filler bot (User.isBot) wherever a real player would show status/activity. */
+export function BotBadge({ size = "sm" }) {
+  const { t } = useI18n();
+  const small = size === "sm";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full font-bold uppercase tracking-wider ${small ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]"}`}
+      style={{ background: "#E8EEF7", color: "#3B5B8C", border: "1px solid #C9D6EA", ...font }}
+      title={t("bot.tooltip")}
+    >
+      <Bot size={small ? 10 : 12} strokeWidth={2.5} />{t("bot.badge")}
+    </span>
+  );
+}
+
+/** A player's name: a profile link for real players, plain text for bots (no public profile). */
+export function PlayerNameLink({ player, onOpen, className = "", style, children }) {
+  if (player.isBot || !onOpen) {
+    return <span className={`flex items-center gap-1.5 ${className}`} style={style}>{children}</span>;
+  }
+  return (
+    <button onClick={() => onOpen(player.id)} className={`hover:underline flex items-center gap-1.5 ${className}`} style={style}>
+      {children}
     </button>
   );
 }

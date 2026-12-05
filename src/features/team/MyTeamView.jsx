@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Users, Clock } from "lucide-react";
 import { api } from "../../lib/api";
-import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, Badge, Card, SectionTitle, fmtCompact, FlagIcon, RESOURCE_ICON, IconStat, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, Skeleton, SkeletonRows, PitchFormation, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon } from "../../ui.jsx";
+import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, Badge, Card, SectionTitle, fmtCompact, FlagIcon, RESOURCE_ICON, IconStat, CoverHeader, LeagueLinkEyebrow, Tabs, TabSwap, COVERS, LoginSignal, Skeleton, SkeletonRows, PitchFormation, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon, BotBadge, PlayerNameLink } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { ShareButton } from "../share/ShareButton.jsx";
 import { TrophyCase, SeasonHistoryTable } from "../../app/lazyPages.js";
@@ -59,9 +59,9 @@ export function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) 
   const row = (p, idx) => (
     <tr key={p.id} style={{ borderBottom: `1px solid ${C.line}`, background: idx % 2 ? "#FAF9F4" : C.paper }} className="hover:bg-black/1.5">
       <td className="px-4 py-2.5 font-semibold">
-        <button onClick={() => onOpenPlayer?.(p.id)} className="hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
+        <PlayerNameLink player={p} onOpen={onOpenPlayer} style={{ color: p.isBot ? C.ink : C.turf, ...font }}>
           <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
-        </button>
+        </PlayerNameLink>
       </td>
       <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
       <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.seasonGoals} title={t("mt.thGoals")} /></td>
@@ -70,7 +70,7 @@ export function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) 
       <td className="px-3 py-2.5 text-center">
         <LevelBadge level={p.level} size={24} />
       </td>
-      <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
+      <td className="px-3 py-2.5 text-center">{p.isBot ? <BotBadge /> : <LoginSignal lastLoginAt={p.lastLoginAt} />}</td>
     </tr>
   );
 

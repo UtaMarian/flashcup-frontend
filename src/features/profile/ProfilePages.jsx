@@ -6,7 +6,7 @@ import {
   positionGroup, PositionBadge, orderSquad, FlagIcon, TROPHY_META,
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
   trophyScopeLabel, Loader, LevelBadge, LoginSignal,
-  BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon,
+  BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon, BotBadge, PlayerNameLink,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { ShareButton } from "../share/ShareButton.jsx";
@@ -33,9 +33,9 @@ function SquadRow({ p, onOpenPlayer }) {
   return (
     <tr style={{ borderBottom: `1px solid ${C.line}` }} className="hover:bg-black/1.5">
       <td className="px-4 py-2.5">
-        <button onClick={() => onOpenPlayer(p.id)} className="font-semibold hover:underline flex items-center gap-1.5" style={{ color: C.turf, ...font }}>
+        <PlayerNameLink player={p} onOpen={onOpenPlayer} className="font-semibold" style={{ color: p.isBot ? C.ink : C.turf, ...font }}>
           <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
-        </button>
+        </PlayerNameLink>
       </td>
       <td className="px-4 py-2.5"><PositionBadge pos={p.position} /></td>
       <td className="px-3 py-2.5 text-center"><GoalsBadge goals={p.seasonGoals} title={t("mt.thGoals")} /></td>
@@ -44,7 +44,7 @@ function SquadRow({ p, onOpenPlayer }) {
         {influence > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(influence)}<InfluenceIcon size={16} /></span>}
       </td>
       <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
-      <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
+      <td className="px-3 py-2.5 text-center">{p.isBot ? <BotBadge /> : <LoginSignal lastLoginAt={p.lastLoginAt} />}</td>
     </tr>
   );
 }

@@ -178,6 +178,7 @@ const PAGES = {
   calendar: React.lazy(() => import("./pages/EventCalendar.jsx")),
   events: React.lazy(() => import("./pages/Events.jsx")),
   users: React.lazy(() => import("./pages/Users.jsx")),
+  bots: React.lazy(() => import("./pages/Bots.jsx")),
   forms: React.lazy(() => import("./pages/Forms.jsx")),
   announcements: React.lazy(() => import("./pages/Announcements.jsx")),
   changelog: React.lazy(() => import("./pages/Changelog.jsx")),

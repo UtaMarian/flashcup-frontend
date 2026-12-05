@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { ChevronDown, ArrowUpRight, Megaphone } from "lucide-react";
 import { api } from "../../lib/api";
 import { useCached, prefetch, invalidate } from "../../lib/cache";
-import { C, font, mono, FormStrip, normalizeTeam, fmtDate, fmtDateShort, Badge, Pill, Dropdown, Card, ErrorNote, PrizeInfoHover, fmtCompact, FlagIcon, TROPHY_META, CoverHeader, Tabs, TabSwap, COVERS, LeagueFlag, Loader, Skeleton, TeamLink, LivePill } from "../../ui.jsx";
+import { C, font, mono, FormStrip, normalizeTeam, fmtDate, fmtDateShort, Badge, Pill, Dropdown, Card, ErrorNote, PrizeInfoHover, fmtCompact, FlagIcon, TROPHY_META, CoverHeader, Tabs, TabSwap, COVERS, LeagueFlag, Loader, Skeleton, TeamLink, LivePill, BotBadge } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 
 /* ---------------------------------------------------------
@@ -665,7 +665,13 @@ function LeagueTopScorers({ leagueId, onOpenClub, onOpenPlayer }) {
               <tr key={row.user?.id || row.rank} style={{ borderTop: `1px solid ${C.line}`, background: PODIUM_TINT[row.rank] || "transparent" }}>
                 <td className="px-4 py-2.5 font-bold" style={{ ...mono, color: PODIUM_INK[row.rank] || C.ink }}>{row.rank}</td>
                 <td className="px-4 py-2.5">
-                  {row.user ? (
+                  {row.user?.isBot ? (
+                    <span className="font-semibold inline-flex items-center gap-1.5" style={{ color: C.ink, ...font }}>
+                      {row.user.nationality && <FlagIcon nationality={row.user.nationality} size={13} />}
+                      {row.user.firstName} {row.user.lastName}
+                      <BotBadge />
+                    </span>
+                  ) : row.user ? (
                     <button onClick={() => onOpenPlayer?.(row.user.id)} className="font-semibold inline-flex items-center gap-1.5 hover:underline" style={{ color: C.ink, ...font }}>
                       {row.user.nationality && <FlagIcon nationality={row.user.nationality} size={13} />}
                       {row.user.firstName} {row.user.lastName}

@@ -252,6 +252,12 @@ export const api = {
   getSystemStatus: () => request("/admin/system-status"),
   getAdminFixtures: (from, to) => request(`/admin/fixtures?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   testEmail: (to) => request("/admin/email-test", { method: "POST", body: to ? { to } : {} }),
+  // Squad-filler bots (Admin → Boți).
+  listBots: (teamId) => request(`/admin/bots${teamId ? `?teamId=${encodeURIComponent(teamId)}` : ""}`),
+  createBots: (payload) => request("/admin/bots", { method: "POST", body: payload }),
+  fillTeamsWithBots: () => request("/admin/bots/fill-teams", { method: "POST" }),
+  assignBotTeam: (id, teamId) => request(`/admin/bots/${id}/team`, { method: "PATCH", body: { teamId } }),
+  deleteUnassignedBots: () => request("/admin/bots/unassigned", { method: "DELETE" }),
 
   // events (Evenimente)
   getActiveEvents: () => request("/events/active"),

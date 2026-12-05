@@ -3,7 +3,7 @@ import { AlertTriangle, UserX, ArrowRightLeft, Vote, GripVertical, UserMinus } f
 import { AuthorityCard } from "./Authority.jsx";
 import { setVisibleInterval } from "../../lib/poll";
 import { api } from "../../lib/api";
-import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, fmtDate, Badge, Bar, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, fmtCompact, fmtExact, FlagIcon, RESOURCE_ICON, ResourceIcon, Tabs, TabSwap, LoginSignal, Loader, Jersey, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon } from "../../ui.jsx";
+import { C, font, mono, PositionBadge, orderSquad, normalizeTeam, fmtDate, Badge, Bar, Card, SectionTitle, PrimaryButton, GhostButton, ErrorNote, SuccessNote, fmtCompact, fmtExact, FlagIcon, RESOURCE_ICON, ResourceIcon, Tabs, TabSwap, LoginSignal, Loader, Jersey, LevelBadge, BallIcon, GoalsBadge, InfluenceIcon, MvpBadge, MvpIcon, BotBadge, PlayerNameLink } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { Lineup, TransferHub } from "../../app/lazyPages.js";
 
@@ -337,9 +337,9 @@ export function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                             <td className="px-4 py-2.5 font-semibold">
                               <span className="flex items-center gap-1.5">
                                 {dnd.canDrag(p.id) && <GripVertical size={13} color={C.mist} className="shrink-0" />}
-                                <button onClick={() => onOpenPlayer(p.id)} className="hover:underline flex items-center gap-1.5 whitespace-nowrap" style={{ color: C.turf, ...font }}>
+                                <PlayerNameLink player={p} onOpen={onOpenPlayer} className="whitespace-nowrap" style={{ color: p.isBot ? C.ink : C.turf, ...font }}>
                                   <FlagIcon nationality={p.nationality} />{p.firstName} {p.lastName}
-                                </button>
+                                </PlayerNameLink>
                               </span>
                             </td>
                             <td className="px-3 py-2.5"><PositionBadge pos={p.position} /></td>
@@ -347,7 +347,7 @@ export function ManageTeam({ team, onChanged, onOpenPlayer, onOpenClub }) {
                             <td className="px-3 py-2.5 text-center"><MvpBadge count={p.seasonMvps} title={t("mt.thMvps")} /></td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap" title={t("mt.thInfluence")}>{Math.round(p.seasonInfluence || 0) > 0 && <span className="inline-flex items-center gap-1" style={mono}>{fmtCompact(Math.round(p.seasonInfluence))}<InfluenceIcon size={16} /></span>}</td>
                             <td className="px-3 py-2.5 text-center"><LevelBadge level={p.level} size={24} /></td>
-                            <td className="px-3 py-2.5 text-center"><LoginSignal lastLoginAt={p.lastLoginAt} /></td>
+                            <td className="px-3 py-2.5 text-center">{p.isBot ? <BotBadge /> : <LoginSignal lastLoginAt={p.lastLoginAt} />}</td>
                             <td className="px-3 py-2.5 text-right">
                               <button onClick={() => setToRemove(p)} disabled={kickLocked}
                                 title={kickLocked ? t("auth.kickLocked") : t("mt.kick")} className="inline-flex disabled:opacity-30 disabled:cursor-not-allowed" style={{ color: C.red }}>

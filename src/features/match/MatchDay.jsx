@@ -363,7 +363,7 @@ function FullTimeCard({ match, homeTeam, awayTeam, goalEvents, ratings, reducedM
           <div key={e.id} className="flex items-center gap-2 text-xs" style={{ color: C.chalk, ...font }}>
             <span className="w-8 shrink-0" style={mono}>{e.minute}'</span>
             <span className="w-2 h-2 rounded-full shrink-0" style={{ background: e.teamId === match.homeTeamId ? HOME_BLUE : AWAY_RED }} />
-            <span>{e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "?"}{e.detail === "PENALTY" ? " (pen.)" : ""}</span>
+            <span>{e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : e.detail === "CROWD" ? "?" : t("bot.badge")}{e.detail === "PENALTY" ? " (pen.)" : ""}</span>
             {e.assistBy && <span style={{ color: "rgba(245,247,242,0.55)" }}>({t("md.assistShort", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })})</span>}
           </div>
         ))}
