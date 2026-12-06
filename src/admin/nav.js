@@ -1,6 +1,6 @@
 import {
   RiDashboardLine, RiTrophyLine, RiShieldLine, RiFootballLine, RiCalendarLine, RiSparklingLine,
-  RiGroupLine, RiInboxLine, RiMegaphoneLine, RiFileList3Line, RiSettings4Line, RiArchiveLine, RiRobot2Line,
+  RiGroupLine, RiInboxLine, RiMegaphoneLine, RiFileList3Line, RiSettings4Line, RiArchiveLine, RiRobot2Line, RiStackLine,
 } from "@remixicon/react";
 
 /*
@@ -17,6 +17,7 @@ export const ADMIN_NAV = [
     group: "competitions",
     items: [
       { id: "leagues", icon: RiTrophyLine, labelKey: "adm.tab.leagues" },
+      { id: "pyramid", icon: RiStackLine, labelKey: "adm.page.pyramid" },
       { id: "teams", icon: RiShieldLine, labelKey: "adm.tab.teams" },
       { id: "fixtures", icon: RiFootballLine, labelKey: "adm.tab.fixtures" },
       { id: "calendar", icon: RiCalendarLine, labelKey: "adm.tab.calendar" },

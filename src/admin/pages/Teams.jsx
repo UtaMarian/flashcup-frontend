@@ -14,8 +14,9 @@ import { AdminDataTable } from "../DataTable.jsx";
 import { useLeagueData } from "../useLeagueData.js";
 
 /* ---------------------------------------------------------
-   ADMIN · ECHIPE — table of clubs; the league is reassigned in the row,
-   a drawer creates or edits a club (logo, kit, rival), delete confirms.
+   ADMIN · ECHIPE — table of clubs (league shown read-only: clubs change
+   division in the off-season from Admin → Piramidă), a drawer creates or
+   edits a club (logo, kit, rival), delete confirms.
 --------------------------------------------------------- */
 
 const NONE = "none";
@@ -37,14 +38,6 @@ export default function TeamsPage() {
       && (leagueFilter === ALL || (leagueFilter === NONE ? !t.leagueId : t.leagueId === leagueFilter)));
   }, [teams, query, leagueFilter]);
 
-  const reassign = async (t, leagueId) => {
-    try {
-      await api.assignTeamLeague(t.id, leagueId === NONE ? null : leagueId);
-      ok("Echipă reasignată", `${t.name} → ${championships.find((l) => l.id === leagueId)?.name || "fără ligă"}`);
-      load();
-    } catch (e) { fail(e); }
-  };
-
   const columns = useMemo(() => [
     {
       id: "name", header: "Echipă", accessorKey: "name", enableSorting: true, meta: { className: "min-w-52" },
@@ -61,10 +54,9 @@ export default function TeamsPage() {
     {
       id: "league", header: "Ligă", accessorFn: (t) => t.league?.name || "", enableSorting: true, meta: { className: "min-w-48" },
       cell: ({ row: { original: t } }) => (
-        <Select aria-label={`Liga echipei ${t.name}`} size="sm" selectedKey={t.leagueId || NONE} onSelectionChange={(k) => { if (k !== (t.leagueId || NONE)) reassign(t, String(k)); }}>
-          <SelectItem id={NONE}>Fără ligă</SelectItem>
-          {championships.map((l) => <SelectItem key={l.id} id={l.id}>{l.name}</SelectItem>)}
-        </Select>
+        t.league?.name
+          ? <span className="text-body-2-regular text-text-primary">{t.league.name}</span>
+          : <span className="text-text-tertiary">Fără ligă</span>
       ),
     },
     {
@@ -124,7 +116,6 @@ export default function TeamsPage() {
           <TeamForm
             team={editing === "new" ? null : editing}
             teams={teams}
-            leagues={championships}
             onSaved={() => { setEditing(null); load(); }}
             onCancel={() => setEditing(null)}
           />
@@ -153,7 +144,7 @@ function ColorInput({ label, value, onChange }) {
   );
 }
 
-function TeamForm({ team, teams, leagues, onSaved, onCancel }) {
+function TeamForm({ team, teams, onSaved, onCancel }) {
   const isNew = !team;
   const [f, setF] = useState(() => ({
     name: team?.name || "",
@@ -162,7 +153,6 @@ function TeamForm({ team, teams, leagues, onSaved, onCancel }) {
     colorHex: team?.colorHex || "#1F6F4A",
     colorHex2: team?.colorHex2 || "#FFFFFF",
     rivalTeamId: team?.rivalTeamId || NONE,
-    leagueId: NONE,
   }));
   const [busy, setBusy] = useState(false);
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -173,7 +163,7 @@ function TeamForm({ team, teams, leagues, onSaved, onCancel }) {
       if (isNew) {
         await api.createTeam({
           name: f.name.trim(), city: f.city.trim(), colorHex: f.colorHex, colorHex2: f.colorHex2,
-          logoUrl: f.logoUrl || undefined, leagueId: f.leagueId === NONE ? undefined : f.leagueId,
+          logoUrl: f.logoUrl || undefined,
         });
         ok("Echipă creată", f.name.trim());
       } else {
@@ -219,10 +209,9 @@ function TeamForm({ team, teams, leagues, onSaved, onCancel }) {
           {isNew ? (
             <section className="flex flex-col gap-3">
               <SubHeading>Ligă</SubHeading>
-              <Select aria-label="Ligă" selectedKey={f.leagueId} onSelectionChange={(k) => set({ leagueId: String(k) })}>
-                <SelectItem id={NONE}>Fără ligă</SelectItem>
-                {leagues.map((l) => <SelectItem key={l.id} id={l.id}>{l.name}</SelectItem>)}
-              </Select>
+              <p className="text-body-2-regular text-text-secondary">
+                Echipa se creează fără ligă. O plasezi într-o divizie din <b>Piramidă</b>, în intersezon, și joacă din sezonul următor.
+              </p>
             </section>
           ) : (
             <section className="flex flex-col gap-3">

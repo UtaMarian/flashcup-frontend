@@ -123,6 +123,7 @@ export function Pill({ children, tone = "green" }) {
     amber: { bg: "#FCEED2", color: C.amberDeep },
     red: { bg: "#F6E1DF", color: C.red },
     slate: { bg: "#EEF0ED", color: C.slate },
+    blue: { bg: "#E3ECF8", color: "#2B5C9E" },
   };
   const t = tones[tone];
   return (

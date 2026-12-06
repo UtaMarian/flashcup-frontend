@@ -164,6 +164,15 @@ export const api = {
   getSeasonReadiness: () => request("/seasons/current/readiness"),
   closeGlobalSeason: () => request("/seasons/current/close", { method: "POST" }),
   listSeasons: () => request("/seasons", { auth: false }),
+
+  // league pyramid (admin) — writes only in the off-season
+  getPyramid: () => request("/pyramid"),
+  createDivision: (payload) => request("/pyramid/divisions", { method: "POST", body: payload }),
+  updateDivision: (id, patch) => request(`/pyramid/divisions/${id}`, { method: "PATCH", body: patch }),
+  deleteDivision: (id) => request(`/pyramid/divisions/${id}`, { method: "DELETE" }),
+  createDivisionTeams: (id, teams) => request(`/pyramid/divisions/${id}/teams`, { method: "POST", body: { teams } }),
+  moveTeamDivision: (teamId, divisionId) => request(`/pyramid/teams/${teamId}`, { method: "PATCH", body: { divisionId } }),
+  startNewSeason: () => request("/pyramid/start-season", { method: "POST" }),
   getSeasonArchive: (number) => request(`/seasons/${number}/archive`, { auth: false }),
 
   // records (all-time leaderboards)

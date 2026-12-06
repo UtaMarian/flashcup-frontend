@@ -33,6 +33,30 @@ const GLOBAL_COMP_STYLE = {
 };
 
 const LIST_TTL = 15000;
+
+// League pyramid: championships grouped by country (in the order the
+// countries first appear), top flight first.
+const leagueTier = (l) => l.tier ?? l.division?.tier ?? 1;
+const leagueCountry = (l) => l.countryCode || l.flag || l.id;
+function sortPyramid(ligas) {
+  const order = new Map();
+  for (const l of ligas) if (!order.has(leagueCountry(l))) order.set(leagueCountry(l), order.size);
+  return [...ligas].sort((a, b) => order.get(leagueCountry(a)) - order.get(leagueCountry(b)) || leagueTier(a) - leagueTier(b));
+}
+
+// Standings row zones, by priority: promotion / relegation (pyramid), then
+// the continental places counted from 1st.
+const ZONE_BG = { up: "#E3ECF8", down: "#F6E1DF", cl: "#F3FAF6", ic: "#FCEED2" };
+const ZONE_BAR = { up: "#2B5C9E", down: C.red, cl: C.turf, ic: C.amberDeep };
+function standingsZone(i, n, league) {
+  const up = league.promotionSlots || 0, down = league.relegationSlots || 0;
+  const cl = league.qualifyChampionsSlots || 0, ic = league.qualifyInternationalSlots || 0;
+  if (i < up) return "up";
+  if (down && i >= n - down) return "down";
+  if (i < cl) return "cl";
+  if (i < cl + ic) return "ic";
+  return null;
+}
 const fetchLeagueMatches = (id) => () => api.getLeagueMatches(id).then(r => r.matches);
 const fetchStandings = (id) => () => api.getStandings(id).then(r => r.standings);
 
@@ -199,7 +223,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
   // seasons' leagues live on in the DB (for TeamSeasonRecord/archive), but
   // stay out of this dropdown once a new season starts.
   const inCurrentSeason = l => !currentSeason || l.seasonNumber === currentSeason.number;
-  const ligaLeagues = leagues.filter(l => l.type === "LIGA" && inCurrentSeason(l));
+  const ligaLeagues = sortPyramid(leagues.filter(l => l.type === "LIGA" && inCurrentSeason(l)));
   const globalComps = leagues
     .filter(l => GLOBAL_COMP_TYPES.includes(l.type) && inCurrentSeason(l))
     .sort((a, b) => GLOBAL_COMP_TYPES.indexOf(a.type) - GLOBAL_COMP_TYPES.indexOf(b.type));
@@ -227,7 +251,11 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
   const activeLeague = selected && selected.type === "LIGA" ? selected : null;
   const leagueId = activeLeague?.id || ""; // LIGA-scoped children read this
 
-  const cupFor = (type) => leagues.find(l => l.type === type && l.parentLeagueId === leagueId);
+  // National cup / supercup belong to the league's country (league pyramid:
+  // one cup for every division of a country); older ones to the league itself.
+  const cupFor = (type) => activeLeague && leagues.find(l => l.type === type && (
+    (activeLeague.countryCode && l.countryCode === activeLeague.countryCode && l.seasonNumber === activeLeague.seasonNumber)
+    || l.parentLeagueId === leagueId));
   const cupLeague = isGlobalComp ? selected : PER_LEAGUE_CUP_TABS.has(tab) ? cupFor(TAB_CUP_TYPE[tab]) : null;
 
   const showLeague = tab === "liga" && !isGlobalComp && !!leagueId;
@@ -281,6 +309,21 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
     return s ? { background: s.bg, color: s.ink, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.12)" } : null;
   };
   const lastGlobal = globalComps.length ? [globalComps[globalComps.length - 1].id] : [];
+  // A separator after the continental cups and after each country's divisions.
+  const dividers = [...lastGlobal, ...ligaLeagues
+    .filter((l, i) => i < ligaLeagues.length - 1 && leagueCountry(ligaLeagues[i + 1]) !== leagueCountry(l))
+    .map(l => l.id)];
+  const cl = activeLeague?.qualifyChampionsSlots || 0;
+  const ic = activeLeague?.qualifyInternationalSlots || 0;
+  const places = (a, b) => a === b ? t("comp.pz.place", { n: a }) : t("comp.pz.places", { a, b });
+  const leaguePrizeRows = !activeLeague ? [] : [
+    [t("comp.pz.champion"), t("comp.pz.championV")],
+    ...(cl >= 2 ? [[t("comp.pz.cl", { p: places(2, cl) }), t("comp.pz.clV")]] : []),
+    // The champion always takes the winner prize, even when it qualifies.
+    ...(cl + ic >= Math.max(cl + 1, 2) ? [[t("comp.pz.ic", { p: places(Math.max(cl + 1, 2), cl + ic) }), t("comp.pz.icV")]] : []),
+    [t("comp.pz.rest"), t("comp.pz.restV")],
+    ...((activeLeague.prizePercent ?? 100) !== 100 ? [[t("comp.pz.share"), t("comp.pz.shareV", { p: activeLeague.prizePercent })]] : []),
+  ];
 
   const cupRounds = BRACKET_ROUND_ORDER
     .map(name => ({ name, matches: cupMatches.filter(m => m.bracketRound === name) }))
@@ -307,7 +350,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
         title={t("nav.competitions")}
         right={dropdownOptions.length > 0
           ? <Dropdown value={selectedId} options={dropdownOptions.map(l => l.id)} onChange={setSelectedId} labels={labels}
-              renderOption={renderCompOption} optionStyle={globalStyle} buttonStyle={globalStyle} dividerAfter={lastGlobal} />
+              renderOption={renderCompOption} optionStyle={globalStyle} buttonStyle={globalStyle} dividerAfter={dividers} />
           : null}
       />
 
@@ -324,6 +367,7 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h3 className="font-bold uppercase inline-flex items-center gap-2" style={{ color: C.ink, ...font }}>
               <LeagueFlag flag={activeLeague.flag} size={18} /> {activeLeague.name}
+              {leagueTier(activeLeague) > 1 && <Pill tone="slate">{t("comp.tierN", { n: leagueTier(activeLeague) })}</Pill>}
             </h3>
             <ViewSwitch value={leagueView} onChange={setLeagueView}
               options={[{ id: "table", label: t("comp.view.table") }, { id: "matches", label: t("comp.view.matches") }]} />
@@ -334,19 +378,13 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
             <div className="px-5 py-4 flex items-center justify-between flex-wrap gap-2" style={{ borderBottom: `1px solid ${C.line}` }}>
               <h3 className="font-bold uppercase text-sm" style={{ color: C.ink, ...font }}>{t("comp.standings")}</h3>
               <div className="flex items-center gap-3">
-                <span className="hidden sm:flex items-center gap-3">
-                  <Pill tone="green">{t("comp.qualChampions", { n: activeLeague.qualifyChampionsSlots })}</Pill>
-                  <Pill tone="amber">{t("comp.qualInternational", { n: activeLeague.qualifyInternationalSlots })}</Pill>
+                <span className="hidden sm:flex items-center gap-2 flex-wrap">
+                  {activeLeague.promotionSlots > 0 && <Pill tone="blue">{t("comp.promotion", { n: activeLeague.promotionSlots })}</Pill>}
+                  {cl > 0 && <Pill tone="green">{t("comp.qualChampions", { n: cl })}</Pill>}
+                  {ic > 0 && <Pill tone="amber">{t("comp.qualInternational", { n: ic })}</Pill>}
+                  {activeLeague.relegationSlots > 0 && <Pill tone="red">{t("comp.relegation", { n: activeLeague.relegationSlots })}</Pill>}
                 </span>
-                <PrizeInfoHover
-                  title={t("comp.prizesLeague")}
-                  rows={[
-                    [t("comp.pz.champion"), t("comp.pz.championV")],
-                    [t("comp.pz.cl", { x: 1 + activeLeague.qualifyChampionsSlots }), t("comp.pz.clV")],
-                    [t("comp.pz.ic", { a: 2 + activeLeague.qualifyChampionsSlots, b: 1 + activeLeague.qualifyChampionsSlots + activeLeague.qualifyInternationalSlots }), t("comp.pz.icV")],
-                    [t("comp.pz.rest"), t("comp.pz.restV")],
-                  ]}
-                />
+                <PrizeInfoHover title={t("comp.prizesLeague")} rows={leaguePrizeRows} />
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -378,12 +416,10 @@ function Competitions({ isAdmin, team, initialLeagueId, onOpenClub, onOpenMatch,
                   </tr>
                 ))}
                 {standings !== null && standings.map((row, i) => {
-                  const championsEnd = activeLeague.qualifyChampionsSlots;
-                  const internationalEnd = championsEnd + activeLeague.qualifyInternationalSlots;
-                  const rowBg = i < championsEnd ? "#F3FAF6" : i < internationalEnd ? "#FCEED2" : "transparent";
+                  const zone = standingsZone(i, standings.length, activeLeague);
                   return (
-                  <tr key={row.team.id} style={{ borderTop: `1px solid ${C.line}`, background: rowBg }}>
-                    <td className="px-4 py-2.5" style={mono}>{i + 1}</td>
+                  <tr key={row.team.id} style={{ borderTop: `1px solid ${C.line}`, background: zone ? ZONE_BG[zone] : "transparent" }}>
+                    <td className="px-4 py-2.5" style={{ ...mono, boxShadow: zone ? `inset 3px 0 0 ${ZONE_BAR[zone]}` : "none" }}>{i + 1}</td>
                     <td className="px-4 py-2.5">
                       <button onClick={() => onOpenClub(row.team.id)} className="font-semibold flex items-center gap-2 hover:underline" style={{ color: C.ink, ...font }}>
                         <Badge team={normalizeTeam(row.team)} size={22} />{row.team.name}

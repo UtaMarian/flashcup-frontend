@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft, ChevronDown, MessageCircle, Target, Handshake, Swords, Trophy, BarChart3, Medal, Award,
-  ArrowRightLeft, History, ArrowRight, Star,
+  ArrowRightLeft, History, ArrowRight, Star, CalendarRange,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import { FriendActionButton } from "../social/Social.jsx";
@@ -13,6 +13,7 @@ import AchievementGrid, { PrestigeCrest } from "../dashboard/Achievements.jsx";
 import { TraitPill, parseTraits } from "../training/TraitsPanel.jsx";
 import { PlayerCardView } from "./PlayerCard.jsx";
 import TrophyCabinet, { trophyPiece, mvpMedalPiece, sortPieces } from "./TrophyCabinet.jsx";
+import { PlayerSeasonHistory } from "./SeasonHistory.jsx";
 import { ratingColor } from "../../lib/matchRatings";
 import { useI18n } from "../../i18n.jsx";
 import { ShareButton } from "../share/ShareButton.jsx";
@@ -564,7 +565,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
   }
   if (!data) return <Loader full />;
 
-  const { user, teamHistory = [], transfers = [], seasonStats, achievements = [], card } = data;
+  const { user, teamHistory = [], transfers = [], seasonStats, achievements = [], card, seasonHistory = [] } = data;
   const { distinctions, teamTrophies } = split;
   const traits = Object.values(parseTraits(user.traitsJson));
   const hasAwards = (user.mvpCount ?? 0) > 0 || distinctions.length > 0;
@@ -573,6 +574,7 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
     { id: "pp-stats", icon: BarChart3, label: t("pp.statistics") },
     ...(hasAwards ? [{ id: "pp-awards", icon: Medal, label: t("pp.distinctions") }] : []),
     { id: "pp-trophies", icon: Trophy, label: t("pp.tabTrophies") },
+    { id: "pp-seasons", icon: CalendarRange, label: t("pp.seasonHistory") },
     { id: "pp-achievements", icon: Award, label: t("ach.title") },
     { id: "pp-transfers", icon: ArrowRightLeft, label: t("mt.tabTransfers") },
     { id: "pp-history", icon: History, label: t("pp.teamHistory") },
@@ -622,6 +624,10 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
       <Section id="pp-trophies" icon={Trophy} eyebrow={t("pp.trophyEyebrow")} title={t("pp.tabTrophies")} count={teamTrophies.length}>
         <TrophyCabinet pieces={teamTrophies.map(tr => trophyPiece(tr, t))} emptyText={t("pp.trophyCaseEmpty")} />
+      </Section>
+
+      <Section id="pp-seasons" icon={CalendarRange} eyebrow={t("sh.eyebrowPlayer")} title={t("pp.seasonHistory")} count={seasonHistory.length}>
+        <PlayerSeasonHistory seasons={seasonHistory} trophies={data.trophies || []} onOpenClub={onOpenClub} />
       </Section>
 
       <Section id="pp-achievements" icon={Award} title={t("ach.title")}>

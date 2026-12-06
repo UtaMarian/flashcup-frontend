@@ -45,7 +45,9 @@ export function buildAttention({ system, contact, events, readiness, live }) {
       out.push({ tone: "info", title: "Niciun eveniment activ sau programat", text: "Jucătorii nu au niciun bonus în desfășurare.", to: "events" });
     }
   }
-  if (readiness?.season) {
+  if (readiness?.offSeason) {
+    out.push({ tone: "warning", title: `Intersezon · Sezonul ${readiness.season.number} încheiat`, text: `Ajustează piramida și pornește Sezonul ${readiness.season.number + 1}.`, to: "pyramid" });
+  } else if (readiness?.season) {
     const total = readiness.leagues.length;
     const ready = readiness.leagues.filter((l) => l.ready).length;
     if (readiness.ready) out.push({ tone: "warning", title: `Sezonul ${readiness.season.number} poate fi încheiat`, text: "Toate campionatele s-au terminat.", to: "leagues" });

@@ -35,7 +35,7 @@ const PRESTIGE = {
 };
 const prestige = type => PRESTIGE[type] || PRESTIGE.LIGA;
 
-function TrophyArt({ type, tier, h }) {
+export function TrophyArt({ type, tier, h }) {
   if (type === "MVP_LIGA") return <MvpLigaTrophy tier={tier || 1} width={Math.round(h / 2)} />;
   const meta = TROPHY_META[type] || TROPHY_META.LIGA;
   return <img src={meta.image} alt="" draggable={false} style={{ height: h, width: "auto", maxWidth: "100%", objectFit: "contain" }} />;

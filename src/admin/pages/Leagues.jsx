@@ -1,23 +1,26 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { parseDate } from "@internationalized/date";
-import { RiAddLine, RiDeleteBinLine, RiPlayLine, RiFlagLine, RiTrophyLine, RiFlag2Line } from "@remixicon/react";
+import { RiDeleteBinLine, RiPlayLine, RiFlagLine, RiTrophyLine, RiFlag2Line } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { NumberField } from "@/components/base/number-field/number-field";
 import { DatePicker } from "@/components/base/date-picker/date-picker";
 import { SwitchCard } from "@/components/base/switch/switch-card";
 import { Drawer, DrawerHeader, DrawerBody, DrawerFooter } from "@/components/base/drawer/drawer";
-import { Modal, ModalHeader, ModalBody, ModalFooter, AlertDialog } from "@/components/base/modal/modal";
+import { AlertDialog } from "@/components/base/modal/modal";
 import { Meter } from "@/components/base/meter/meter";
 import { toast } from "@/components/base/toast/toast";
 import { api } from "../../lib/api";
 import { LeagueFlag, countryName, PrizeInfoHover, STATUS_LABEL, fmtDate } from "../../ui.jsx";
 import { Panel, StatusBadge, EmptyState, ErrorBanner, SubHeading } from "../ui.jsx";
 import { useLeagueData } from "../useLeagueData.js";
+import { useNavigate } from "react-router";
+import { adminHref } from "../route.js";
 
 /* ---------------------------------------------------------
-   ADMIN · LIGI & SEZON — global season (readiness + close), the
-   championships as cards, a drawer to configure / start / delete one.
+   ADMIN · LIGI & SEZON — global season (readiness + close into the
+   off-season), the current season's championships as cards, a drawer with
+   their settings. New championships are pyramid divisions (Admin → Piramidă).
 --------------------------------------------------------- */
 
 const LEAGUE_TONE = { DRAFT: "unknown", SCHEDULED: "info", ACTIVE: "ok", FINISHED: "unknown" };
@@ -27,18 +30,17 @@ const fail = (e) => toast("Acțiunea a eșuat", { status: "error", description: 
 
 export default function LeaguesPage() {
   const { leagues, readiness, loading, error, load } = useLeagueData({ withReadiness: true });
-  const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState(null);
-  const championships = leagues.filter((l) => l.type === "LIGA");
+  const seasonNumber = readiness?.season?.number;
+  const championships = leagues.filter((l) => l.type === "LIGA" && (!seasonNumber || l.seasonNumber === seasonNumber));
   const open = leagues.find((l) => l.id === openId) || null;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-body-2-regular text-text-tertiary">
-          Ligile noi se alătură automat sezonului global curent{readiness ? ` (Sezonul ${readiness.season.number})` : ""}.
+          Campionatele sezonului{readiness ? ` ${readiness.season.number}` : ""}. Campionatele noi se creează ca divizii în Piramidă, în intersezon.
         </p>
-        <Button variant="primary" size="small" leadingIcon={RiAddLine} onClick={() => setCreating(true)}>Ligă nouă</Button>
       </div>
 
       <ErrorBanner>{error}</ErrorBanner>
@@ -74,7 +76,6 @@ export default function LeaguesPage() {
           )}
       </Panel>
 
-      <CreateLeagueModal isOpen={creating} onClose={() => setCreating(false)} onCreated={load} />
 
       <Drawer isOpen={!!open} onOpenChange={(o) => { if (!o) setOpenId(null); }} placement="end" size="lg" aria-label="Configurare ligă">
         {open && <LeagueConfig league={open} onChanged={load} onDeleted={() => { setOpenId(null); load(); }} />}
@@ -85,21 +86,23 @@ export default function LeaguesPage() {
 
 function SeasonPanel({ readiness, onClosed }) {
   const [confirm, setConfirm] = useState(false);
+  const navigate = useNavigate();
+  const offSeason = !!readiness?.offSeason;
   const total = readiness?.leagues.length || 0;
   const ready = readiness?.leagues.filter((l) => l.ready).length || 0;
 
   const close = async () => {
     try {
       const res = await api.closeGlobalSeason();
-      const cups = [res.championsCup?.name, res.internationalCup?.name].filter(Boolean);
       toast(`Sezonul ${res.closedSeason} a fost încheiat`, {
         status: "success",
         duration: 12000,
         description: [
-          `${res.leaguesClosed} campionate închise, trofee și premii acordate. A început Sezonul ${res.nextSeason}.`,
-          res.leaguesContinued?.length ? "Ligile au fost reluate cu aceleași echipe." : "",
-          cups.length ? `Generat: ${cups.join(", ")}.` : "",
-        ].filter(Boolean).join(" "),
+          `${res.leaguesClosed} campionate închise, trofee și premii acordate.`,
+          `${res.promoted?.length || 0} promovări, ${res.relegated?.length || 0} retrogradări.`,
+          `${res.championsQualified} echipe calificate în Cupa Campionilor, ${res.internationalQualified} în Cupa Internațională.`,
+          "Intersezon: ajustează piramida și pornește sezonul nou din Piramidă.",
+        ].join(" "),
       });
       onClosed();
     } catch (e) { fail(e); throw e; }
@@ -108,7 +111,7 @@ function SeasonPanel({ readiness, onClosed }) {
   return (
     <Panel
       title={`Sezon global${readiness ? ` · Sezonul ${readiness.season.number}` : ""}`}
-      description="Cupa Campionilor și Cupa Internațională ale sezonului se generează automat la închidere, din echipele calificate în toate campionatele."
+      description="Închiderea sezonului acordă premiile, aplică promovările / retrogradările și salvează calificările europene. Sezonul următor (cu cupele lui) se pornește din Piramidă."
       actions={
         <PrizeInfoHover
           title="Premii campionat"
@@ -122,6 +125,12 @@ function SeasonPanel({ readiness, onClosed }) {
       }
     >
       {!readiness ? <p className="text-body-2-regular text-text-tertiary">Se verifică…</p>
+        : offSeason ? (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-body-2-regular text-text-secondary">Sezonul {readiness.season.number} este încheiat — intersezon. Modifică piramida (divizii, echipe, promovări) și pornește sezonul următor.</p>
+            <Button variant="primary" onClick={() => navigate(adminHref("pyramid"))}>Deschide Piramida</Button>
+          </div>
+        )
         : total === 0 ? <EmptyState>Niciun campionat activ în sezonul curent încă.</EmptyState> : (
           <div className="flex flex-col gap-4">
             <Meter label="Campionate gata de încheiere" value={ready} maxValue={total} valueLabel={`${ready} din ${total}`} />
@@ -135,16 +144,18 @@ function SeasonPanel({ readiness, onClosed }) {
             </ul>
           </div>
         )}
-      <div className="mt-4">
-        <Button variant="primary" leadingIcon={RiFlag2Line} onClick={() => setConfirm(true)} disabled={!readiness?.ready}>Încheie sezonul global</Button>
-      </div>
+      {!offSeason && (
+        <div className="mt-4">
+          <Button variant="primary" leadingIcon={RiFlag2Line} onClick={() => setConfirm(true)} disabled={!readiness?.ready}>Încheie sezonul global</Button>
+        </div>
+      )}
 
       <AlertDialog
         isOpen={confirm}
         onOpenChange={setConfirm}
         variant="default"
         title="Închei sezonul global?"
-        description={`Toate campionatele active${total > 1 ? ` (${total})` : ""} se încheie, trofeele de campionat și de Cupă Națională se acordă, premiile în cash se distribuie, iar Cupa Campionilor și Cupa Internațională se generează din echipele calificate. Acțiunea nu poate fi anulată.`}
+        description={`Toate campionatele active${total > 1 ? ` (${total})` : ""} se încheie: trofee, premii în cash, promovări și retrogradări, calificări în Cupa Campionilor și Cupa Internațională. Urmează intersezonul, în care poți modifica piramida; sezonul nou îl pornești apoi din Piramidă. Acțiunea nu poate fi anulată.`}
         confirmLabel="Încheie sezonul"
         cancelLabel="Renunță"
         pendingLabel="Se încheie…"
@@ -161,38 +172,6 @@ function FlagHint({ flag }) {
       {f && <LeagueFlag flag={f} size={14} />}
       {f ? countryName(f) : "Cod de țară din 2 litere (ex. ES), INT pentru internațional sau gol."}
     </span>
-  );
-}
-
-function CreateLeagueModal({ isOpen, onClose, onCreated }) {
-  const [name, setName] = useState("");
-  const [flag, setFlag] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (isOpen) { setName(""); setFlag(""); } }, [isOpen]);
-
-  const create = async () => {
-    setBusy(true);
-    try {
-      await api.createLeague({ name: name.trim(), flag: normFlag(flag) || undefined });
-      ok("Ligă creată", name.trim());
-      onCreated(); onClose();
-    } catch (e) { fail(e); } finally { setBusy(false); }
-  };
-
-  return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => { if (!o) onClose(); }} size="sm" aria-label="Ligă nouă">
-      <ModalHeader title="Ligă nouă" icon={RiTrophyLine} />
-      <ModalBody>
-        <div className="flex flex-col gap-4">
-          <Input label="Nume" placeholder="ex. Liga 2" value={name} onChange={setName} autoFocus />
-          <Input label="Steag" placeholder="ES · INT · (gol)" value={flag} onChange={setFlag} maxLength={3} hint={<FlagHint flag={flag} />} />
-        </div>
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>Renunță</Button>
-        <Button variant="primary" onClick={create} disabled={busy || !name.trim()}>Creează liga</Button>
-      </ModalFooter>
-    </Modal>
   );
 }
 

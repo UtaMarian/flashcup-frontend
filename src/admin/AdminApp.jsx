@@ -173,6 +173,7 @@ function AdminShell({ user, onExit, onLogout }) {
 const PAGES = {
   stats: React.lazy(() => import("./pages/Dashboard.jsx")),
   leagues: React.lazy(() => import("./pages/Leagues.jsx")),
+  pyramid: React.lazy(() => import("./pages/Pyramid.jsx")),
   teams: React.lazy(() => import("./pages/Teams.jsx")),
   fixtures: React.lazy(() => import("./pages/Fixtures.jsx")),
   calendar: React.lazy(() => import("./pages/EventCalendar.jsx")),

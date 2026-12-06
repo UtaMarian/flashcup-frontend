@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { ChevronLeft, Users, Gauge, Clock } from "lucide-react";
 import { api } from "../../lib/api";
 import {
-  C, font, mono, Badge, Pill, Card, SectionTitle, normalizeTeam, fmtCompact,
+  C, font, mono, Badge, Card, SectionTitle, normalizeTeam, fmtCompact,
   positionGroup, PositionBadge, orderSquad, FlagIcon, TROPHY_META,
   CoverHeader, LeagueLinkEyebrow, IconStat, Tabs, TabSwap, COVERS, RESOURCE_ICON, ResourceIcon,
   trophyScopeLabel, Loader, LevelBadge, LoginSignal,
@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n.jsx";
 import { ShareButton } from "../share/ShareButton.jsx";
 import { authorityTier } from "../manager/Authority.jsx";
 import TrophyCabinet, { trophyPiece } from "./TrophyCabinet.jsx";
+import { TeamSeasonHistory } from "./SeasonHistory.jsx";
 const POS_GROUP_KEYS = ["ALL", "GK", "DEF", "MID", "FWD"];
 
 /**
@@ -114,41 +115,9 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
   );
 }
 
-export function SeasonHistoryTable({ seasonRecords }) {
-  const { t } = useI18n();
-  if (seasonRecords.length === 0) return <span className="text-sm" style={{ color: C.slate, ...font }}>{t("pp.noSeasons")}</span>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr style={{ borderBottom: `1px solid ${C.line}` }}>
-            {[t("pp.sh.season"), t("pp.sh.league"), t("pp.sh.place"), t("pp.sh.mp"), t("pp.sh.w"), t("pp.sh.d"), t("pp.sh.l"), t("pp.sh.gf"), t("pp.sh.ga"), t("pp.sh.pts"), t("pp.sh.natCup"), t("pp.sh.totalInf"), t("pp.sh.star")].map((h, hi) => (
-              <th key={hi} className="text-left px-4 py-2.5 text-xs uppercase tracking-widest" style={{ color: C.slate, ...font }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {seasonRecords.map(r => (
-            <tr key={r.id} style={{ borderBottom: `1px solid ${C.line}` }}>
-              <td className="px-4 py-2.5 font-bold" style={mono}>#{r.seasonNumber}</td>
-              <td className="px-4 py-2.5" style={{ color: C.ink, ...font }}>{r.leagueName}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.finalPosition ?? "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.wins != null ? r.wins + r.draws + r.losses : "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.wins ?? "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.draws ?? "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.losses ?? "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.goalsFor ?? "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{r.goalsAgainst ?? "—"}</td>
-              <td className="px-4 py-2.5 font-bold" style={mono}>{r.points ?? "—"}</td>
-              <td className="px-4 py-2.5">{r.cupResult ? <Pill tone={r.cupResult === "WINNER" ? "green" : "amber"}>{t(`cup.${r.cupResult}`)}</Pill> : "—"}</td>
-              <td className="px-4 py-2.5" style={mono}>{fmtCompact(r.totalInfluence)}</td>
-              <td className="px-4 py-2.5" style={{ color: C.ink, ...font }}>{r.starPlayerName || "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+/** Club season history (cards + trophies won each season) — see SeasonHistory.jsx. */
+export function SeasonHistoryTable({ seasonRecords, trophies }) {
+  return <TeamSeasonHistory seasonRecords={seasonRecords} trophies={trophies} />;
 }
 
 /* ---------------------------------------------------------
@@ -249,7 +218,7 @@ export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
       {tab === "istoric" && (
         <Card>
           <SectionTitle title={t("pp.seasonHistory")} />
-          <SeasonHistoryTable seasonRecords={seasonRecords} />
+          <SeasonHistoryTable seasonRecords={seasonRecords} trophies={trophies} />
         </Card>
       )}
       </TabSwap>
