@@ -9,7 +9,7 @@ import { useReducedMotion } from "../../lib/motion";
 import { matchCommentary } from "../../lib/matchCommentary";
 import { computeRatings, fieldedPlayers, ratingColor, applyStoredRatings } from "../../lib/matchRatings";
 import { playSound, startAmbience, stopAmbience, useSoundMuted } from "../../lib/sound";
-import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
+import { EVENT_EMOJI } from "./live/commentary.js";
 import PenaltyShootout, { kicksFromScore } from "./matchday/PenaltyShootout.jsx";
 
 const LIVE_WINDOW_MS = 3 * 60 * 1000; // confirmed with the user: ~2-3 minutes
@@ -700,16 +700,6 @@ export default function MatchDayLive({ match, homeTeam, awayTeam }) {
             <span className="text-xs font-bold text-center" style={{ color: C.chalk, ...font }}>{awayTeam ? awayTeam.name : "TBD"}</span>
           </div>
         </div>
-
-        <PitchReplay
-          match={match}
-          minute={virtualMinute}
-          timeline={timeline}
-          celebration={celebration}
-          homeChoreo={homeChoreo}
-          awayChoreo={awayChoreo}
-          reducedMotion={reducedMotion}
-        />
 
         <MomentumBar pct={momentumPct} />
 
