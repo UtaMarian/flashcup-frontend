@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Megaphone, Send, Zap, MessageCircle, Radio, Volume2, VolumeX } from "lucide-react";
+import { Megaphone, Send, Zap, MessageCircle, Volume2, VolumeX } from "lucide-react";
 import { api, getToken } from "../../lib/api";
 import { setVisibleInterval } from "../../lib/poll";
 import { openEventStream } from "../../lib/sse";
 import { playSound, useSoundMuted } from "../../lib/sound";
 import { C, font, mono, Badge, Card, LivePill, FlagIcon, HOME_BLUE, AWAY_RED, ErrorNote } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
-import { useReducedMotion } from "../../lib/motion";
-import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
+import { buildStories } from "./live/commentary.js";
+import LiveCommentary, { useNarration } from "./live/LiveCommentary.jsx";
 
 /* ---------------------------------------------------------
    LIVE MATCH — the shared broadcast everyone watches at kickoff.
@@ -15,7 +15,9 @@ import PitchReplay, { EVENT_EMOJI } from "./matchday/PitchReplay.jsx";
    Server-Sent Events (GET /matches/:id/live/stream); if streaming isn't
    available it falls back to polling GET /matches/:id/live. The clock in
    between is interpolated locally from the server's time so every viewer
-   sees the same minute.
+   sees the same minute. The match is told as text commentary (see
+   live/commentary.js): each event plays out line by line, and the score
+   only moves when the commentary reaches the goal.
 --------------------------------------------------------- */
 
 const POLL_MS = 4000;
@@ -27,7 +29,18 @@ function clockLabel(minute) {
 }
 
 /** Scoreboard + segment bar. */
-function LiveScoreboard({ homeTeam, awayTeam, score, minute, segment, crowdHistory, t }) {
+function Scorers({ goals, align }) {
+  if (!goals.length) return null;
+  return (
+    <div className={`flex flex-col gap-0.5 text-[10px] sm:text-[11px] leading-tight max-w-full ${align === "right" ? "items-end sm:items-center" : "items-start sm:items-center"}`} style={{ color: "rgba(245,247,242,0.7)", ...font }}>
+      {goals.map(g => (
+        <span key={g.id} className="truncate max-w-full">⚽ {g.scorer ? g.scorer.lastName : "—"} {Math.floor(g.minute)}'</span>
+      ))}
+    </div>
+  );
+}
+
+function LiveScoreboard({ homeTeam, awayTeam, score, minute, segment, crowdHistory, goals, t }) {
   return (
     <div className="relative rounded-2xl overflow-hidden" style={{ background: C.ink, boxShadow: "0 10px 30px rgba(11,20,32,0.3)" }}>
       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(90% 120% at 0% 0%, ${HOME_BLUE}33, transparent 55%), radial-gradient(90% 120% at 100% 0%, ${AWAY_RED}33, transparent 55%)` }} />
@@ -40,6 +53,7 @@ function LiveScoreboard({ homeTeam, awayTeam, score, minute, segment, crowdHisto
           <div className="flex flex-col items-center gap-1.5 min-w-0">
             <Badge team={homeTeam} size={44} />
             <span className="text-xs sm:text-sm font-bold text-center truncate max-w-full" style={{ color: C.chalk, ...font }}>{homeTeam?.name}</span>
+            <Scorers goals={goals.home} />
           </div>
           <div className="flex flex-col items-center">
             <div className="text-4xl sm:text-5xl font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>
@@ -50,6 +64,7 @@ function LiveScoreboard({ homeTeam, awayTeam, score, minute, segment, crowdHisto
           <div className="flex flex-col items-center gap-1.5 min-w-0">
             <Badge team={awayTeam} size={44} />
             <span className="text-xs sm:text-sm font-bold text-center truncate max-w-full" style={{ color: C.chalk, ...font }}>{awayTeam?.name}</span>
+            <Scorers goals={goals.away} align="right" />
           </div>
         </div>
         {/* Three broadcast phases; the crowd decides goals in phases 2-3. */}
@@ -73,40 +88,6 @@ function LiveScoreboard({ homeTeam, awayTeam, score, minute, segment, crowdHisto
         </div>
       </div>
     </div>
-  );
-}
-
-/** Newest-first event feed. */
-function EventFeed({ events, match, t }) {
-  const shown = [...events].reverse();
-  return (
-    <Card>
-      <h4 className="font-bold uppercase text-xs mb-3 flex items-center gap-1.5" style={{ color: C.ink, ...font }}>
-        <Radio size={13} color="#E5484D" /> {t("live.events")}
-      </h4>
-      {shown.length === 0 && <p className="text-sm" style={{ color: C.slate, ...font }}>{t("live.noEvents")}</p>}
-      <ul className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1">
-        {shown.map(e => {
-          const home = e.teamId === match.homeTeamId;
-          const goal = e.type === "GOAL";
-          const who = e.scorer ? `${e.scorer.firstName} ${e.scorer.lastName}` : "";
-          return (
-            <li key={eventKey(e)} className="flex items-start gap-2.5 fl-anim-msg-in">
-              <span className="text-[11px] font-bold w-8 shrink-0 text-right pt-0.5" style={{ color: C.slate, ...mono }}>{clockLabel(e.minute)}</span>
-              <span className="shrink-0 w-5 text-center">{EVENT_EMOJI[e.type] || "⚽"}</span>
-              <div className="min-w-0 flex-1 text-sm" style={{ color: C.ink, ...font }}>
-                <span className="font-bold" style={{ color: home ? HOME_BLUE : AWAY_RED }}>{home ? match.homeTeam?.name : match.awayTeam?.name}</span>
-                {" · "}
-                <span className={goal ? "font-bold" : ""}>{t(`live.ev.${e.type}`)}{who && ` — ${who}`}</span>
-                {e.detail === "CROWD" && <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm" style={{ background: "#FCEED2", color: C.amberDeep }}>📣 {t("live.crowdGoalTag")}</span>}
-                {e.detail === "PENALTY" && goal && <span className="ml-1.5 text-[10px]" style={{ color: C.slate }}>({t("live.penalty")})</span>}
-                {goal && e.assistBy && <div className="text-[11px]" style={{ color: C.slate }}>{t("live.assist", { name: `${e.assistBy.firstName} ${e.assistBy.lastName}` })}</div>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
   );
 }
 
@@ -228,9 +209,8 @@ function LiveChat({ match, chat, side, open, onSend, t }) {
   );
 }
 
-export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished, onUserPatch, homeChoreo = [], awayChoreo = [] }) {
-  const { t } = useI18n();
-  const reducedMotion = useReducedMotion();
+export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished, onUserPatch }) {
+  const { t, lang } = useI18n();
   const [muted, toggleMuted] = useSoundMuted();
   const [live, setLive] = useState(null);
   const [chat, setChat] = useState([]);
@@ -239,9 +219,9 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
   const [chantBusy, setChantBusy] = useState(false);
   const [burst, setBurst] = useState(false);
   const [goalFlash, setGoalFlash] = useState(null);
-  const [celebration, setCelebration] = useState(null);
+  const [fulltime, setFulltime] = useState(false);
   const offsetRef = useRef(0); // serverNow - clientNow
-  const seenGoals = useRef(null);
+  const lastEvents = useRef([]);
   const lastChatAt = useRef(null);
   const finishedRef = useRef(false);
 
@@ -265,9 +245,9 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
     setLive(l => (partial ? { ...(l || {}), ...data, me: l?.me ?? data.me } : data));
     setError("");
     if (data.status === "PLAYED" && !finishedRef.current) {
+      // The whistle waits for the commentary to finish its last story (below).
       finishedRef.current = true;
-      playSound("fulltime");
-      setTimeout(() => onFinished?.(), 2500);
+      setFulltime(true);
     }
     if (data.status === "LIVE" && match.status !== "LIVE" && !finishedRef.current) {
       // Kickoff happened while we were waiting — reload the stadium into live mode.
@@ -323,23 +303,49 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
     return Math.max(0, Math.min(90, ((serverNow - start) / (end - start)) * 90));
   }, [live, now]);
 
-  const events = useMemo(() => (live?.events || []).map(e => ({ ...e, id: eventKey(e) })), [live]);
-  const score = live?.score || { home: 0, away: 0 };
+  // A full-time payload carries only the score — keep the events we had.
+  if (live?.events?.length) lastEvents.current = live.events;
+  const rawEvents = live?.events?.length ? live.events : lastEvents.current;
+  const events = useMemo(() => rawEvents.map(e => ({ ...e, id: eventKey(e) })), [rawEvents]);
+  const serverScore = live?.score || { home: 0, away: 0 };
+  const played = live?.status === "PLAYED";
+  const clock = played ? 90 : minute;
 
-  // Goal celebration — only for goals revealed after we started watching.
-  useEffect(() => {
-    const goals = events.filter(e => e.type === "GOAL");
-    if (seenGoals.current === null) { seenGoals.current = new Set(goals.map(g => g.id)); return; }
-    const fresh = goals.filter(g => !seenGoals.current.has(g.id));
-    if (!fresh.length) return;
-    fresh.forEach(g => seenGoals.current.add(g.id));
-    const g = fresh[fresh.length - 1];
-    setCelebration(g);
-    setGoalFlash(g);
+  const storyCtx = useMemo(() => ({
+    lang, matchId: match.id, homeTeamId: match.homeTeamId,
+    homeName: homeTeam?.name || "", awayName: awayTeam?.name || "",
+    squads: live?.squads, score: serverScore, played,
+  }), [lang, match.id, match.homeTeamId, homeTeam?.name, awayTeam?.name, live?.squads, serverScore.home, serverScore.away, played]); // eslint-disable-line react-hooks/exhaustive-deps
+  const halfMinute = Math.floor(clock * 2) / 2;
+  const stories = useMemo(() => buildStories(events, halfMinute, storyCtx), [events, halfMinute, storyCtx]);
+
+  const celebrate = useCallback((story) => {
+    setGoalFlash(story.event);
     playSound("goal");
-    const tm = setTimeout(() => { setGoalFlash(null); setCelebration(null); }, 3200);
+    setTimeout(() => setGoalFlash(null), 3200);
+  }, []);
+  const narration = useNarration(stories, !!live && live.status !== "SCHEDULED", { onClimax: celebrate });
+
+  // Only goals the commentary has already told count on the scoreboard.
+  const allGoals = events.filter(e => e.type === "GOAL");
+  const toldGoals = allGoals.filter(e => narration.done(`ev-${e.id}`));
+  const caughtUp = played && narration.idle && toldGoals.length === allGoals.length;
+  const score = caughtUp ? serverScore : {
+    home: toldGoals.filter(g => g.teamId === match.homeTeamId).length,
+    away: toldGoals.filter(g => g.teamId !== match.homeTeamId).length,
+  };
+  const goals = {
+    home: toldGoals.filter(g => g.teamId === match.homeTeamId),
+    away: toldGoals.filter(g => g.teamId !== match.homeTeamId),
+  };
+
+  // Final whistle: once the last story has been told.
+  useEffect(() => {
+    if (!fulltime || !narration.idle) return;
+    playSound("fulltime");
+    const tm = setTimeout(() => onFinished?.(), 3500);
     return () => clearTimeout(tm);
-  }, [events]);
+  }, [fulltime, narration.idle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const doChant = async () => {
     setChantBusy(true);
@@ -396,7 +402,7 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
   return (
     <div className="flex flex-col gap-4">
       <div className="relative">
-        <LiveScoreboard homeTeam={homeTeam} awayTeam={awayTeam} score={score} minute={live.status === "PLAYED" ? 90 : minute} segment={live.segment} crowdHistory={live.crowd?.history || []} t={t} />
+        <LiveScoreboard homeTeam={homeTeam} awayTeam={awayTeam} score={score} minute={clock} segment={live.segment} crowdHistory={live.crowd?.history || []} goals={goals} t={t} />
         <button onClick={toggleMuted} className="absolute top-3 right-3 p-1.5 rounded-full" style={{ background: "rgba(255,255,255,0.12)", color: C.chalk }} aria-label="sound">
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
         </button>
@@ -410,25 +416,20 @@ export default function LiveMatch({ match, homeTeam, awayTeam, user, onFinished,
         )}
       </div>
 
-      {live.status === "PLAYED" && (
+      {played && narration.idle && (
         <Card><div className="text-sm font-bold" style={{ color: C.ink, ...font }}>🏁 {t("live.fulltime")}</div></Card>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4">
         <div className="flex flex-col gap-4 min-w-0">
-          <div className="rounded-2xl overflow-hidden">
-            <PitchReplay
-              match={match}
-              minute={minute}
-              timeline={events}
-              celebration={celebration}
-              homeChoreo={homeChoreo}
-              awayChoreo={awayChoreo}
-              reducedMotion={reducedMotion}
-            />
-          </div>
-          <EventFeed events={events} match={{ ...match, homeTeam, awayTeam }} t={t} />
+          <LiveCommentary
+            stories={stories}
+            narration={narration}
+            names={{ home: homeTeam?.name, away: awayTeam?.name }}
+            live={!played}
+            t={t}
+          />
         </div>
         <div className="flex flex-col gap-4 min-w-0">
           <CrowdPanel crowd={live.crowd} me={live.me} energy={user.energy} onChant={doChant} chantBusy={chantBusy} burst={burst} t={t} />

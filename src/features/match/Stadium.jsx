@@ -133,7 +133,6 @@ export default function Stadium({ matchId, user, isAdmin, onBack, onUserChanged,
         <div className="flex flex-col gap-3">
           <LiveMatch
             match={match} homeTeam={homeTeam} awayTeam={awayTeam} user={user}
-            homeChoreo={homeChoreo} awayChoreo={awayChoreo}
             onFinished={load} onUserPatch={onUserPatch}
           />
           {isAdmin && match.status === "LIVE" && (
