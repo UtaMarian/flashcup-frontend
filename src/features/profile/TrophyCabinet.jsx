@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   TROPHY_META, MvpLigaTrophy, MvpMedal, LeagueFlag, fmtDateShort,
-  trophyScopeLabel, trophyPlaceLabel,
+  trophyScopeLabel, trophyPlaceLabel, Badge, normalizeTeam,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import SeasonPassBadge, { SEASON_PASS_RATIO } from "../seasonPass/SeasonPassBadge.jsx";
@@ -36,6 +36,9 @@ const PRESTIGE = {
 };
 const prestige = type => PRESTIGE[type] || PRESTIGE.LIGA;
 
+/** Personal awards whose plate also shows the club the player won it with. */
+const WITH_CLUB = new Set(["GHETA_AUR"]);
+
 export function TrophyArt({ type, tier, h }) {
   if (type === "MVP_LIGA") return <MvpLigaTrophy tier={tier || 1} width={Math.round(h / 2)} />;
   const meta = TROPHY_META[type] || TROPHY_META.LIGA;
@@ -46,6 +49,7 @@ export function TrophyArt({ type, tier, h }) {
 export function trophyPiece(tr, t) {
   const place = trophyPlaceLabel(tr, t);
   const p = prestige(tr.competitionType);
+  const club = WITH_CLUB.has(tr.competitionType) && tr.team ? normalizeTeam(tr.team) : null;
   return {
     key: tr.id,
     type: tr.competitionType,
@@ -56,7 +60,8 @@ export function trophyPiece(tr, t) {
     label: trophyScopeLabel(tr, t),
     sub: tr.seasonNumber != null ? `S${tr.seasonNumber}` : null,
     flag: tr.countryCode && FLAGGED.has(tr.competitionType) ? tr.countryCode : null,
-    title: `${trophyScopeLabel(tr, t)} — ${t("pp.trophyHover", { n: tr.seasonNumber, date: fmtDateShort(tr.awardedAt) })}${place ? ` · ${place}` : ""}`,
+    club,
+    title: `${trophyScopeLabel(tr, t)}${club ? ` (${club.name})` : ""} — ${t("pp.trophyHover", { n: tr.seasonNumber, date: fmtDateShort(tr.awardedAt) })}${place ? ` · ${place}` : ""}`,
   };
 }
 
@@ -131,8 +136,9 @@ function Plate({ piece, width }) {
     <div className="tc-plate-cell" style={{ width }}>
       <div className="tc-plate" title={piece.title}>
         <span className="tc-plate-label">{piece.label}</span>
-        {(piece.flag || piece.sub) && (
+        {(piece.flag || piece.sub || piece.club) && (
           <span className="tc-plate-sub">
+            {piece.club && <Badge team={piece.club} size={14} />}
             {piece.flag && <LeagueFlag flag={piece.flag} size={10} />}
             {piece.sub}
           </span>
