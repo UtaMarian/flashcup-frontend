@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import {
   Check, Lock, Gift, Zap, Clock, LogIn, ListChecks, CalendarCheck, Shirt, Trophy, Goal, Footprints, Medal, Target, ChevronsUp, History,
 } from "lucide-react";
+import { Navigate } from "react-router";
 import { api } from "../../lib/api";
 import { playSound } from "../../lib/sound";
 import { C, ResourceIcon, RESOURCE_ICON, fmtCompact, fmtDateShort, Skeleton, ModalShell, ErrorNote } from "../../ui.jsx";
@@ -479,6 +480,9 @@ export default function SeasonPassPage({ onUserChanged, onOpenProfile }) {
   }
 
   const pass = data?.pass;
+  // No pass launched yet (it starts with a new season): nothing to show, so a
+  // direct link to /season-pass goes home instead of revealing the feature.
+  if (!pass && !error) return <Navigate to="/" replace />;
   if (!pass) {
     return (
       <div className="rounded-xl bg-white p-6" style={{ border: `1px solid ${C.line}` }}>

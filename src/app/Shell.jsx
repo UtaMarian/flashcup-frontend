@@ -96,6 +96,10 @@ function NavBadge({ count, icon, title, pulse = false }) {
 export function Shell({ role, page, routeKey = page, setPage, children, team, user, progression, onLogout, onOpenClub, unreadDM }) {
   const { t, lang, setLang } = useI18n();
   const [navOpen, setNavOpen] = useState(false);
+  const [hasSeasonPass, setHasSeasonPass] = useState(false);
+  useEffect(() => {
+    api.getSeasonPass().then(d => setHasSeasonPass(!!d?.pass)).catch(() => setHasSeasonPass(false));
+  }, [user.id]);
   const [userMenu, setUserMenu] = useState(false);
   useEffect(() => { setUserMenu(false); }, [routeKey]);
 
@@ -175,7 +179,9 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
       { id: "admin", label: t("nav.admin"), icon: Crown },
     ],
   };
-  const items = navByRole[role] || navByRole.player;
+  // The Season Pass tab exists only once a pass has been launched (it starts
+  // with a new season): before that, players see nothing of it.
+  const items = (navByRole[role] || navByRole.player).filter(i => i.id !== "seasonPass" || hasSeasonPass);
   const PAGE_LABELS = {
     shop: t("page.shop"), stadium: t("page.stadium"), club: t("page.club"), playerProfile: t("page.playerProfile"),
     contact: t("page.contact"), privacy: t("page.privacy"), terms: t("page.terms"), updates: t("page.updates"),
