@@ -20,6 +20,9 @@ const HOME_BG = {
   backgroundPosition: "top center",
 };
 
+// Pages that get their own tab in the phone bottom bar; the rest sit behind "More".
+const MOBILE_TABS = ["dashboard", "training", "match", "predictions"];
+
 /* ---------------------------------------------------------
    SHELL (sidebar + topbar)
 --------------------------------------------------------- */
@@ -47,7 +50,7 @@ function WalletStat({ cell, value, format = fmtCompact, title, onClick, active, 
     <Tag
       onClick={onClick}
       title={title}
-      className={`relative flex items-center gap-1.5 px-2.5 md:px-3 ${badge ? "py-1" : "py-2"} transition-colors`}
+      className={`relative flex items-center gap-1.5 px-2 md:px-3 ${badge ? "py-1" : "py-2"} transition-colors`}
       style={{ background: active ? "rgba(242,169,59,0.14)" : "transparent" }}
     >
       <span ref={iconRef} className={`inline-flex ${gain && !isLoss ? "fl-anim-coin" : ""}`}>
@@ -324,32 +327,30 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
       )}
 
       <div className="flex-1 min-w-0 flex flex-col" style={page === "dashboard" ? HOME_BG : undefined}>
+        {/* Phones: two rows — logo + action buttons on top, then the wallet
+            strip across the full width so every resource stays readable.
+            Desktop: a single row, as before. Page navigation on phones lives
+            in the bottom tab bar. */}
         <header
-          className="sticky top-0 z-30 flex items-center gap-3 px-4 md:px-8 py-2.5 md:py-3"
+          className="sticky top-0 z-30 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2 px-3 md:px-8 pt-2.5 pb-2 md:py-3"
           style={{
             background: "linear-gradient(90deg, #0B1420 0%, #10241A 52%, #0B1420 100%)",
             borderBottom: "1px solid rgba(255,255,255,0.07)",
           }}
         >
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0 min-w-0">
             <button
-              onClick={() => setNavOpen(true)}
-              aria-label="Deschide meniul"
-              className="md:hidden relative shrink-0 p-1.5 rounded-md"
-              style={{ background: "rgba(255,255,255,0.10)", color: C.chalk }}
+              onClick={() => team && onOpenClub(team.id)}
+              disabled={!team}
+              className="md:hidden flex items-center gap-2 min-w-0 disabled:cursor-default"
+              aria-label={team ? team.name : "Flash Cup"}
             >
-              <Menu size={20} />
-              {friendReq > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex w-2.5 h-2.5">
-                  <span className="fl-badge-ring absolute inset-0 rounded-full" style={{ background: C.amber }} />
-                  <span className="relative w-2.5 h-2.5 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 2px #0B1420" }} />
-                </span>
-              )}
+              {team ? <Badge team={team} size={30} /> : <img src={logoImg} alt="" className="w-7 h-7 rounded-md object-contain" />}
+              <span className="flex flex-col items-start min-w-0 leading-tight">
+                <span className="text-sm font-bold truncate max-w-[34vw]" style={{ color: C.chalk, ...font }}>{pageLabel || "Flash Cup"}</span>
+                {team && <span className="text-[10.5px] truncate max-w-[34vw]" style={{ color: C.mist, ...font }}>{team.name}</span>}
+              </span>
             </button>
-            <div className="md:hidden flex items-center gap-2">
-              <img src={logoImg} alt="Flash Cup" className="w-6 h-6 rounded-sm object-contain" />
-              <span className="text-sm font-bold" style={{ color: C.chalk, ...font }}>Flash Cup</span>
-            </div>
             <div className="hidden md:flex items-center gap-2.5">
               <RoleBadge role={user.role} />
               {pageLabel && (
@@ -362,9 +363,9 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
           </div>
 
           {/* LEFT — resources: cash / tokens / level / energy / daily bonus, one grouped control */}
-          <div className="flex items-center min-w-0 -mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible scrollbar-none [&::-webkit-scrollbar]:hidden">
+          <div className="order-last md:order-none basis-full md:basis-auto flex items-center min-w-0 overflow-x-auto md:overflow-visible scrollbar-none [&::-webkit-scrollbar]:hidden">
             <div
-              className="flex items-center rounded-xl overflow-hidden shrink-0"
+              className="fl-wallet flex items-center justify-between md:justify-start w-full md:w-auto rounded-xl overflow-hidden shrink-0"
               style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
             >
               <WalletStat cell={RESOURCE_ICON.CASH} value={user.cash} title={`Bani: ${fmtExact(user.cash)} — apasă pentru Magazin`} onClick={() => setPage("shop")} active={page === "shop"} gain={walletGain.cash} />
@@ -377,21 +378,24 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
               <div className="w-px self-stretch my-2" style={{ background: "rgba(255,255,255,0.12)" }} />
               <button
                 onClick={() => setPage("shop")}
-                className="relative flex items-center gap-1 px-2.5 md:px-3 py-2 transition-colors"
+                className="relative flex items-center gap-1 px-2 md:px-3 py-2 transition-colors"
                 style={{ background: giftReady ? "rgba(242,169,59,0.16)" : "transparent" }}
                 title={giftReady ? t("shell.dailyGiftReady") : t("shop.dailyGiftNext", { time: giftCd.label })}
               >
-                <Gift size={14} color={C.amber} />
+                <Gift size={giftReady ? 17 : 14} color={C.amber} />
                 {giftReady ? (
                   <>
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl, economy).cash)}</span>
-                    <ResourceIcon cell={RESOURCE_ICON.CASH} size={13} />
-                    <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl, economy).tokens}</span>
-                    <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} />
+                    {/* Phones show just the lit gift; the amounts need room. */}
+                    <span className="hidden sm:contents">
+                      <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{fmtCompact(dailyGiftFor(user, lvl, economy).cash)}</span>
+                      <ResourceIcon cell={RESOURCE_ICON.CASH} size={13} />
+                      <span className="text-sm font-bold tabular-nums" style={{ color: C.chalk, ...mono }}>+{dailyGiftFor(user, lvl, economy).tokens}</span>
+                      <ResourceIcon cell={RESOURCE_ICON.TOKENS} size={13} />
+                    </span>
                     <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 3px rgba(242,169,59,0.30)" }} />
                   </>
                 ) : (
-                  <span className="text-xs font-bold tabular-nums" style={{ color: C.mist, ...mono }}>{giftCd.label}</span>
+                  <span className="hidden sm:inline text-xs font-bold tabular-nums" style={{ color: C.mist, ...mono }}>{giftCd.label}</span>
                 )}
               </button>
             </div>
@@ -508,10 +512,65 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-6 md:py-8" >
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 lg:px-12 pt-5 pb-28 md:py-8" style={{ overflowX: "clip" }}>
           <EventsBanner page={page} />
           <div key={routeKey} className="fl-anim-page">{children}</div>
         </main>
+
+        {/* Phones: bottom tab bar — the four most used pages in thumb reach,
+            plus "More", which opens the full menu drawer. */}
+        <nav
+          className="md:hidden fixed inset-x-0 bottom-0 z-40"
+          style={{
+            background: "linear-gradient(180deg, rgba(16,36,26,0.97), rgba(11,20,32,0.99))",
+            borderTop: "1px solid rgba(255,255,255,0.09)",
+            boxShadow: "0 -8px 24px rgba(0,0,0,0.28)",
+            paddingBottom: "env(safe-area-inset-bottom)",
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          <div className="grid grid-cols-5">
+            {[...MOBILE_TABS.map(id => items.find(i => i.id === id)).filter(Boolean), { id: "__more", label: t("nav.more"), icon: Menu }].map(it => {
+              const Icon = it.icon;
+              const isMore = it.id === "__more";
+              const active = isMore ? (navOpen || (!MOBILE_TABS.includes(page) && items.some(i => i.id === page))) : page === it.id;
+              const content = (
+                <>
+                  <span
+                    className="relative flex items-center justify-center w-12 h-7 rounded-full transition-colors"
+                    style={{ background: active ? "rgba(242,169,59,0.18)" : "transparent" }}
+                  >
+                    <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+                    {isMore && friendReq > 0 && (
+                      <span className="absolute top-0 right-2.5 w-2.5 h-2.5 rounded-full" style={{ background: C.amber, boxShadow: "0 0 0 2px #0B1420" }} />
+                    )}
+                  </span>
+                  <span className="text-[10.5px] font-semibold leading-none truncate max-w-full px-0.5">{it.label}</span>
+                </>
+              );
+              const cls = "flex flex-col items-center justify-center gap-1 pt-2 pb-2 min-h-[58px] transition-colors";
+              const style = { color: active ? C.amber : C.mist, ...font };
+              return isMore ? (
+                <button key={it.id} onClick={() => setNavOpen(true)} aria-label={it.label} aria-expanded={navOpen} className={cls} style={style}>{content}</button>
+              ) : (
+                <a
+                  key={it.id}
+                  href={pathFor(it.id)}
+                  aria-current={active ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    setPage(it.id);
+                  }}
+                  className={cls}
+                  style={style}
+                >
+                  {content}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </div>
   );

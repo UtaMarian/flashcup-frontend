@@ -352,9 +352,9 @@ function Training({ user, progression, onUpdate, onNavigate }) {
         </div>
 
         {/* drills */}
-        <div className="mb-4 mt-7 flex items-end justify-between">
+        <div className="mb-4 mt-7 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <h3 className="text-xl font-bold uppercase" style={{ color: C.chalk, ...font, letterSpacing: 0.5 }}>{t("train.drillsTitle")}</h3>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="text-[11px] uppercase tracking-widest" style={{ color: C.mist, ...font }}>{t("train.avgOverall")} {avg}</span>
             <button
               onClick={toggleQuick}

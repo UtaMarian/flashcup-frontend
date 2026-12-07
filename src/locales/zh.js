@@ -56,6 +56,7 @@ export const T = {
     "nav.predictions": "预测",
     "nav.events": "活动",
     "nav.profile": "个人资料",
+    "nav.more": "更多",
     "nav.manage": "球队管理",
     "nav.users": "用户",
     "nav.forms": "表单",

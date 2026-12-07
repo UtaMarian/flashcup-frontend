@@ -214,7 +214,7 @@ export default function SeasonPassAdmin() {
       )}
 
       {dirty && (
-        <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+        <div className="fixed inset-x-0 bottom-24 md:bottom-4 z-30 flex justify-center px-4">
           <div className="flex items-center gap-3 rounded-xl border border-border-table bg-background-primary-default px-4 py-2.5 shadow-lg">
             <span className="text-body-2-medium text-text-secondary">{at("sp.unsaved")}</span>
             <Button variant="secondary" size="small" leadingIcon={RiArrowGoBackLine} onClick={() => setDraft(data.template.levels)}>{at("sp.discard")}</Button>

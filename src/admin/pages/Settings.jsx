@@ -181,7 +181,7 @@ export default function SettingsPage() {
 
       {/* Unsaved-changes bar */}
       {changed.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 md:bottom-4 z-30 flex justify-center px-4">
           <div role="region" aria-label="Modificări nesalvate"
             className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border border-border-table bg-background-primary-default px-4 py-2.5 shadow-xl">
             <span className="text-body-2-medium text-text-primary">

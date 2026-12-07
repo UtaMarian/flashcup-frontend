@@ -633,14 +633,14 @@ export function EnergyPill({ energy, lastEnergyRegenAt, tone = "light", bare = f
   return (
     <div
       ref={rootRef}
-      className={`relative flex items-center gap-2 ${bare ? "px-2.5 md:px-3 py-2" : "px-3 py-1.5 rounded-full"}`}
+      className={`relative flex items-center gap-2 ${bare ? "px-2 md:px-3 py-2" : "px-3 py-1.5 rounded-full"}`}
       style={{ background: bare ? "transparent" : (light ? "#EEF6F1" : "rgba(255,255,255,0.08)") }}
       onMouseEnter={openTip}
       onMouseMove={openTip}
       onMouseLeave={closeTip}
     >
       <ResourceIcon cell={RESOURCE_ICON.ENERGY} size={16} className={charging ? "fl-anim-glow" : ""} />
-      <div className="w-14 relative overflow-hidden rounded-full" style={{ height: 6 }}>
+      <div className={`${bare ? "w-9 sm:w-14" : "w-14"} relative overflow-hidden rounded-full`} style={{ height: 6 }}>
         <Bar value={energy} height={6} color={energy < 20 ? C.red : C.turf} track={light ? "#DCE6E0" : "rgba(255,255,255,0.15)"} />
         {charging && (
           <span

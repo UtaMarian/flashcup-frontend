@@ -56,6 +56,7 @@ export const T = {
     "nav.predictions": "Прогнозы",
     "nav.events": "События",
     "nav.profile": "Профиль",
+    "nav.more": "Ещё",
     "nav.manage": "Управление командой",
     "nav.users": "Пользователи",
     "nav.forms": "Формы",

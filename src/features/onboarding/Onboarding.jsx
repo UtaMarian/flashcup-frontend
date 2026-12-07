@@ -84,7 +84,7 @@ export const PAGE_TIP_STICKER = {
 export function PageTip({ page, onDismiss }) {
   const { t } = useI18n();
   return (
-    <div className="fixed bottom-4 right-4 z-60 w-[min(92vw,380px)] fl-anim-pop" role="status" aria-live="polite">
+    <div className="fixed bottom-24 md:bottom-4 right-4 z-60 w-[min(92vw,380px)] fl-anim-pop" role="status" aria-live="polite">
       <div
         className="rounded-2xl p-3 flex gap-3 items-start"
         style={{ background: C.ink, border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 16px 40px rgba(0,0,0,0.45)" }}

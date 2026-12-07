@@ -56,6 +56,7 @@ export const T = {
     "nav.predictions": "予想",
     "nav.events": "イベント",
     "nav.profile": "プロフィール",
+    "nav.more": "その他",
     "nav.manage": "チーム管理",
     "nav.users": "ユーザー",
     "nav.forms": "フォーム",
