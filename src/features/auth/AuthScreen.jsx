@@ -7,6 +7,7 @@ import logoImg from "../../img_background/logo.webp";
 import { C, font, mono, VALID_POSITIONS, normalizeTeam, Badge, PrimaryButton, ErrorNote, SuccessNote, COUNTRIES, flagEmoji } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { pendingRef } from "./referral.js";
+import { useShowcase, TopInfluence, TodayMatches, TrophyShelf, LockedModal, LoginAmbience } from "./LoginShowcase.jsx";
 
 export function AuthScreen({ onAuthed }) {
   const { t } = useI18n();
@@ -19,6 +20,25 @@ export function AuthScreen({ onAuthed }) {
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [regForm, setRegForm] = useState({ firstName: "", lastName: "", email: "", password: "", teamId: "", position: "", nationality: "" });
   const [currentSeason, setCurrentSeason] = useState(null);
+
+  // Login-page showcase (top influence, today's matches, trophies). Every item
+  // opens a "sign in to see this" dialog; its buttons jump to the form.
+  const showcase = useShowcase();
+  const [locked, setLocked] = useState(null);
+  const formRef = useRef(null);
+  const chooseFromLocked = (next) => {
+    setLocked(null);
+    setMode(next);
+    setError("");
+    requestAnimationFrame(() => {
+      const el = formRef.current;
+      if (!el) return;
+      if (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().top > window.innerHeight * 0.5) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      el.querySelector("input")?.focus({ preventScroll: true });
+    });
+  };
 
   // Social sign-in. New accounts are created immediately with no team/position;
   // the app then routes them to the OnboardingProfile page (see App()).
@@ -109,33 +129,52 @@ export function AuthScreen({ onAuthed }) {
   };
 
   return (
-    <div className="min-h-screen w-full flex" style={{
-        backgroundImage: `linear-gradient(160deg, rgba(10,42,28,0.55), rgba(11,20,32,0.85)), url(${backgroundLogin})`,
+    <div className="min-h-screen w-full" style={{
+        backgroundImage: `linear-gradient(180deg, rgba(6,10,16,0.55) 0%, rgba(8,24,18,0.62) 45%, rgba(6,10,16,0.92) 100%), url(${backgroundLogin})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
+        backgroundAttachment: "fixed",
       }}>
-      <div className="hidden lg:flex lg:w-[42%] flex-col justify-between p-12 relative overflow-hidden" >
-        <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 38px, #FFFFFF 38px, #FFFFFF 39px)" }} />
-        <div className="relative z-10 flex items-center gap-3">
+      <LoginAmbience />
+      <div className="relative z-10 min-h-screen w-full max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-10 px-4 sm:px-6 lg:px-10 py-5 lg:py-10">
+
+      {/* DESKTOP showcase: brand, top 5 influence, today's matches, trophies */}
+      <div className="hidden lg:flex flex-1 min-w-0 flex-col gap-5">
+        <div className="fl-ls-rise flex items-center gap-3">
           <img src={logoImg} alt="Flash Cup" className="w-11 h-11 rounded-lg object-contain" style={{ boxShadow: "0 2px 10px rgba(0,0,0,0.35)" }} />
           <span className="text-lg font-bold uppercase tracking-widest" style={{ color: C.chalk, ...font }}>Flash Cup</span>
         </div>
-        <div className="relative z-10">
-          <div className="text-xs uppercase tracking-[0.3em] mb-3" style={{ color: C.amber, ...font, fontWeight: 700 }}>{currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : " "}</div>
-          <h1 className="text-5xl font-bold leading-[1.05] mb-6" style={{ color: C.chalk, ...font }}>
-            {t("auth.h1a")}<br />{t("auth.h1b")}<br />{t("auth.h1c")}
+        <div className="fl-ls-rise" style={{ animationDelay: "60ms" }}>
+          <div className="text-xs uppercase tracking-[0.3em] mb-2" style={{ color: C.amber, ...font, fontWeight: 700 }}>
+            {currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : "\u00a0"}
+            {currentSeason && <span style={{ color: C.mist }}> · {t("ls.now")}</span>}
+          </div>
+          <h1 className="text-4xl xl:text-5xl font-bold leading-[1.05] mb-3" style={{ color: C.chalk, ...font, textShadow: "0 2px 18px rgba(0,0,0,0.55)" }}>
+            {t("auth.h1a")} {t("auth.h1b")} <span className="ls-gold-text">{t("auth.h1c")}</span>
           </h1>
-          <p className="text-sm max-w-sm" style={{ color: C.mist, ...font }}>
-            {t("auth.tagline")}
-          </p>
+          <p className="text-sm max-w-lg" style={{ color: C.mist, ...font }}>{t("auth.tagline")}</p>
         </div>
-        <div className="relative z-10 flex gap-8" style={mono}>
-          <div><div className="text-2xl font-bold" style={{ color: C.chalk }}>{teams.length}</div><div className="text-xs" style={{ color: C.mist }}>{t("auth.teams")}</div></div>
+        <div className="grid xl:grid-cols-2 gap-5 items-stretch">
+          <div className="fl-ls-rise h-full" style={{ animationDelay: "120ms" }}><TopInfluence rows={showcase.influence} onLocked={setLocked} /></div>
+          <div className="fl-ls-rise h-full" style={{ animationDelay: "180ms" }}><TodayMatches matches={showcase.matches} onLocked={setLocked} /></div>
         </div>
+        <div className="fl-ls-rise" style={{ animationDelay: "240ms" }}><TrophyShelf onLocked={setLocked} /></div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md" style={{ background: C.ink, padding:10, borderRadius:10 }}>
+      {/* MOBILE, above the form: headline + a compact trophy strip only */}
+      <div className="lg:hidden w-full max-w-md mx-auto flex flex-col gap-3">
+        <div className="text-center">
+          <div className="text-[11px] uppercase tracking-[0.3em]" style={{ color: C.amber, ...font, fontWeight: 700 }}>{currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : "\u00a0"}</div>
+          <h1 className="text-2xl font-bold leading-tight" style={{ color: C.chalk, ...font }}>
+            {t("auth.h1a")} {t("auth.h1b")} <span className="ls-gold-text">{t("auth.h1c")}</span>
+          </h1>
+        </div>
+        <TrophyShelf onLocked={setLocked} size={46} compact />
+      </div>
+
+      <div ref={formRef} className="w-full max-w-md mx-auto lg:mx-0 lg:w-[430px] shrink-0 lg:sticky lg:top-10 scroll-mt-4">
+        <div className="ls-form-frame">
+        <div className="w-full" style={{ background: `linear-gradient(180deg, #111C2B, ${C.ink} 40%)`, padding: 18, borderRadius: 15, boxShadow: "0 24px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)" }}>
           <div className="flex flex-col items-center gap-2 mb-6 mt-1">
             <img src={logoImg} alt="Flash Cup" className="w-16 h-16 rounded-xl object-contain" style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.45)" }} />
             <span className="text-base font-bold uppercase tracking-[0.2em]" style={{ color: C.chalk, ...font }}>Flash Cup</span>
@@ -156,27 +195,27 @@ export function AuthScreen({ onAuthed }) {
           {mode === "forgot" ? (
             <ForgotPassword onAuthed={onAuthed} onBack={() => { setMode("login"); setError(""); }} />
           ) : mode === "login" ? (
-            <div className="flex flex-col gap-4">
+            <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); if (!busy && loginForm.email && loginForm.password) doLogin(); }}>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.email")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Mail size={16} color={C.mist} />
-                  <input value={loginForm.email} onChange={e => setLoginForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <input type="email" autoComplete="email" value={loginForm.email} onChange={e => setLoginForm(f => ({ ...f, email: e.target.value }))} placeholder={t("auth.emailPlaceholder")} className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
                 </div>
               </div>
               <div>
                 <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.password")}</label>
                 <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
                   <Lock size={16} color={C.mist} />
-                  <input value={loginForm.password} onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))} type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
-                  <button onClick={() => setShowPass(s => !s)}>{showPass ? <EyeOff size={16} color={C.mist} /> : <Eye size={16} color={C.mist} />}</button>
+                  <input value={loginForm.password} onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))} autoComplete="current-password" type={showPass ? "text" : "password"} placeholder="••••••••" className="bg-transparent outline-hidden w-full text-sm" style={{ color: C.chalk, ...font }} />
+                  <button type="button" onClick={() => setShowPass(s => !s)}>{showPass ? <EyeOff size={16} color={C.mist} /> : <Eye size={16} color={C.mist} />}</button>
                 </div>
               </div>
-              <PrimaryButton full disabled={busy || !loginForm.email || !loginForm.password} onClick={doLogin}>{busy ? t("auth.loginBusy") : t("auth.loginBtn")}</PrimaryButton>
-              <button onClick={() => { setMode("forgot"); setError(""); }} className="text-xs text-center" style={{ color: C.amber, ...font }}>
+              <PrimaryButton full type="submit" disabled={busy || !loginForm.email || !loginForm.password}>{busy ? t("auth.loginBusy") : t("auth.loginBtn")}</PrimaryButton>
+              <button type="button" onClick={() => { setMode("forgot"); setError(""); }} className="text-xs text-center" style={{ color: C.amber, ...font }}>
                 {t("auth.forgotLink")}
               </button>
-            </div>
+            </form>
           ) : (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-3">
@@ -282,7 +321,16 @@ export function AuthScreen({ onAuthed }) {
             </div>
           )}
         </div>
+        </div>
       </div>
+
+      {/* MOBILE, below the form: today's matches (2 at most) */}
+      <div className="lg:hidden w-full max-w-md mx-auto">
+        <TodayMatches matches={showcase.matches} onLocked={setLocked} limit={2} compact />
+      </div>
+      </div>
+
+      <LockedModal item={locked} onClose={() => setLocked(null)} onChoose={chooseFromLocked} />
     </div>
   );
 }

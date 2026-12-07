@@ -1,0 +1,174 @@
+/* ==========================================================================
+   LOGIN AMBIENCE: night-match lighting for the login page.
+   Layers (back → front): darkened photo · pitch glow · floodlight cones ·
+   slow light sweep · dust in the beams · vignette. Then glass cards with a
+   top-edge highlight, trophy spotlights, a glowing form frame.
+   Everything animated is switched off under prefers-reduced-motion.
+   ========================================================================== */
+
+.ls-ambience { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+
+/* green glow from the pitch, bottom centre */
+.ls-pitch-glow {
+  position: absolute; left: 50%; bottom: -30vh; width: 140vw; height: 70vh; transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(31,111,74,0.35), rgba(15,61,42,0.12) 45%, transparent 70%);
+}
+
+/* floodlight cones from the two top corners */
+.ls-flood {
+  position: absolute; top: -20vh; width: 75vw; height: 130vh;
+  background: conic-gradient(from 180deg at 50% 0%, transparent 0deg, rgba(255,236,190,0.14) 14deg, rgba(255,244,214,0.22) 20deg, rgba(255,236,190,0.14) 26deg, transparent 40deg);
+  filter: blur(18px); mix-blend-mode: screen;
+  animation: ls-breathe 7s ease-in-out infinite;
+}
+.ls-flood.left  { left: -22vw; transform: rotate(-28deg); transform-origin: 50% 0%; }
+.ls-flood.right { right: -22vw; transform: rotate(28deg); transform-origin: 50% 0%; animation-delay: -3.5s; }
+
+/* the lamp itself: a hot spot with a soft halo */
+.ls-lamp {
+  position: absolute; top: -40px; width: 260px; height: 260px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,250,232,0.75) 0%, rgba(255,214,140,0.28) 22%, transparent 62%);
+  mix-blend-mode: screen; animation: ls-flicker 5.5s ease-in-out infinite;
+}
+.ls-lamp.left { left: 4vw; }
+.ls-lamp.right { right: 4vw; animation-delay: -2.2s; }
+
+/* a wide diagonal beam that sweeps across now and then */
+.ls-sweep {
+  position: absolute; top: -50%; left: -60%; width: 40%; height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255,226,160,0.07), transparent);
+  transform: rotate(18deg); mix-blend-mode: screen;
+  animation: ls-sweep 14s ease-in-out infinite;
+}
+
+/* dust floating in the light */
+.ls-dust {
+  position: absolute; bottom: -10px; width: 3px; height: 3px; border-radius: 50%;
+  background: rgba(255,230,170,0.75); box-shadow: 0 0 6px rgba(255,210,120,0.8);
+  animation: ls-dust linear infinite; opacity: 0;
+}
+
+/* darker edges keep the eye on the content */
+.ls-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(3,6,10,0.55) 100%);
+}
+
+@keyframes ls-breathe { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes ls-flicker { 0%, 100% { opacity: .85; } 47% { opacity: 1; } 50% { opacity: .7; } 53% { opacity: 1; } }
+@keyframes ls-sweep { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+@keyframes ls-dust {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  10%  { opacity: .9; }
+  90%  { opacity: .6; }
+  100% { transform: translate(var(--dx, 30px), -105vh); opacity: 0; }
+}
+
+/* ---------- glass cards ---------- */
+.ls-glass {
+  position: relative;
+  background: linear-gradient(180deg, rgba(14,22,34,0.72), rgba(7,12,20,0.66));
+  border: 1px solid rgba(242,169,59,0.20);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07);
+  transition: border-color .3s ease, box-shadow .3s ease;
+}
+/* light catching the top edge */
+.ls-glass::before {
+  content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,214,140,0.65), transparent);
+}
+.ls-glass:hover {
+  border-color: rgba(242,169,59,0.38);
+  box-shadow: 0 22px 50px rgba(0,0,0,0.4), 0 0 28px rgba(242,169,59,0.10), inset 0 1px 0 rgba(255,255,255,0.09);
+}
+
+/* ---------- headline ---------- */
+.ls-gold-text {
+  background: linear-gradient(100deg, #F2A93B 0%, #FFC861 30%, #FFF0C4 45%, #FFC861 60%, #F2A93B 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 0 18px rgba(242,169,59,0.35));
+  animation: ls-gold 6s ease-in-out infinite;
+}
+@keyframes ls-gold { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
+
+/* ---------- top influence: leader row ---------- */
+.ls-leader {
+  background: linear-gradient(90deg, rgba(242,201,76,0.14), rgba(242,201,76,0.03) 60%, transparent);
+  box-shadow: inset 2px 0 0 #F2C94C;
+}
+.ls-bar { position: relative; overflow: hidden; }
+.ls-bar::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+  animation: ls-bar-shine 3.2s ease-in-out infinite;
+}
+@keyframes ls-bar-shine { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(300%); } }
+
+/* ---------- live match row ---------- */
+.ls-live-row { animation: ls-live 2.2s ease-in-out infinite; }
+@keyframes ls-live {
+  0%, 100% { box-shadow: 0 0 0 rgba(229,72,77,0); }
+  50%      { box-shadow: 0 0 16px rgba(229,72,77,0.28), inset 0 0 12px rgba(229,72,77,0.08); }
+}
+
+/* ---------- trophy shelf ---------- */
+.ls-trophy { position: relative; }
+/* spotlight cone from above */
+.ls-trophy::before {
+  content: ""; position: absolute; left: 50%; top: -10px; width: 140%; height: calc(100% + 10px);
+  transform: translateX(-50%); pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse 42% 55% at 50% 45%, rgba(255,226,160,0.16), rgba(255,226,160,0.05) 55%, transparent 75%);
+  opacity: .7; transition: opacity .35s ease;
+}
+/* light pool under the trophy */
+.ls-trophy-stage { position: relative; display: inline-block; isolation: isolate; }
+.ls-trophy-stage::after {
+  content: ""; position: absolute; left: 50%; bottom: -5px; width: 80%; height: 14px; transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(242,169,59,0.45), transparent 70%);
+  filter: blur(3px); opacity: .55; transition: opacity .35s ease, width .35s ease; pointer-events: none; z-index: -1;
+}
+.ls-trophy:hover::before { opacity: 1; }
+.ls-trophy:hover .ls-trophy-stage::after { opacity: 1; width: 110%; }
+.ls-trophy > * { position: relative; z-index: 1; }
+
+.ls-trophy-art { position: relative; display: inline-block; animation: ls-float 5s ease-in-out infinite; }
+.ls-trophy-art img { transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .35s ease; }
+.ls-trophy:hover .ls-trophy-art img {
+  transform: translateY(-6px) scale(1.07);
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,0.6)) drop-shadow(0 0 16px rgba(242,169,59,0.45)) brightness(1.08) !important;
+}
+/* glint across the trophy, masked to its silhouette */
+.ls-glint {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,0.75) 50%, transparent 65%);
+  background-size: 300% 100%; background-position: 150% 0;
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center bottom; mask-position: center bottom;
+  mix-blend-mode: overlay; animation: ls-glint 7s ease-in-out infinite;
+}
+@keyframes ls-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes ls-glint { 0%, 70% { background-position: 150% 0; } 85%, 100% { background-position: -50% 0; } }
+
+/* ---------- login form frame ---------- */
+.ls-form-frame { position: relative; border-radius: 16px; padding: 1px; }
+.ls-form-frame::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--ls-angle, 0deg), rgba(242,169,59,0.08), rgba(242,169,59,0.75), rgba(255,236,190,0.25), rgba(242,169,59,0.08) 40%, rgba(242,169,59,0.08));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: ls-spin 9s linear infinite;
+}
+.ls-form-frame::after {
+  content: ""; position: absolute; inset: -30px; z-index: -1; pointer-events: none; border-radius: 40px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(242,169,59,0.16), transparent 65%);
+}
+@property --ls-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes ls-spin { to { --ls-angle: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-flood, .ls-lamp, .ls-sweep, .ls-dust, .ls-gold-text, .ls-bar::after, .ls-live-row,
+  .ls-trophy-art, .ls-glint, .ls-form-frame::before { animation: none !important; }
+  .ls-dust, .ls-sweep { display: none; }
+}

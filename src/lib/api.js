@@ -181,6 +181,7 @@ export const api = {
 
   // matches
   getMatch: (id) => request(`/matches/${id}`, { auth: false }),
+  getTodayMatches: () => request("/matches/today", { auth: false }),
   simulateMatch: (id) => request(`/matches/${id}/simulate`, { method: "POST" }),
   addChoreography: (id, payload) => request(`/matches/${id}/choreography`, { method: "POST", body: payload }),
   // live broadcast
