@@ -12,7 +12,7 @@ import {
 import AchievementGrid, { PrestigeCrest } from "../dashboard/Achievements.jsx";
 import { TraitPill, parseTraits } from "../training/TraitsPanel.jsx";
 import { PlayerCardView } from "./PlayerCard.jsx";
-import TrophyCabinet, { trophyPiece, mvpMedalPiece, sortPieces } from "./TrophyCabinet.jsx";
+import TrophyCabinet, { trophyPiece, mvpMedalPiece, seasonPassPiece, sortPieces } from "./TrophyCabinet.jsx";
 import { PlayerSeasonHistory } from "./SeasonHistory.jsx";
 import { ratingColor } from "../../lib/matchRatings";
 import { useI18n } from "../../i18n.jsx";
@@ -565,10 +565,10 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
   }
   if (!data) return <Loader full />;
 
-  const { user, teamHistory = [], transfers = [], seasonStats, achievements = [], card, seasonHistory = [] } = data;
+  const { user, teamHistory = [], transfers = [], seasonStats, achievements = [], card, seasonHistory = [], seasonPasses = [] } = data;
   const { distinctions, teamTrophies } = split;
   const traits = Object.values(parseTraits(user.traitsJson));
-  const hasAwards = (user.mvpCount ?? 0) > 0 || distinctions.length > 0;
+  const hasAwards = (user.mvpCount ?? 0) > 0 || distinctions.length > 0 || seasonPasses.length > 0;
 
   const nav = [
     { id: "pp-stats", icon: BarChart3, label: t("pp.statistics") },
@@ -610,13 +610,14 @@ export function PlayerProfilePage({ userId, me, onBack, onOpenClub, onMessage, o
 
       {hasAwards && (
         <Section id="pp-awards" icon={Medal} eyebrow={t("pp.distEyebrow")} title={t("pp.distinctions")}
-          count={distinctions.length + ((user.mvpCount ?? 0) > 0 ? 1 : 0)}>
+          count={distinctions.length + seasonPasses.length + ((user.mvpCount ?? 0) > 0 ? 1 : 0)}>
           <TrophyCabinet
             compact
             sort={false}
             pieces={[
               ...sortPieces(distinctions.map(d => trophyPiece(d, t))),
               ...((user.mvpCount ?? 0) > 0 ? [mvpMedalPiece(user.mvpCount, t)] : []),
+              ...seasonPasses.map(sp => seasonPassPiece(sp, t)),
             ]}
           />
         </Section>

@@ -254,6 +254,15 @@ export const api = {
   collectLevelUpReward: (id) => request(`/rewards/levelup/${id}/collect`, { method: "POST" }),
   collectSeasonReward: (id) => request(`/rewards/season/${id}/collect`, { method: "POST" }),
 
+  // Season Pass — the current pass + collecting its levels (one, or all).
+  getSeasonPass: () => request("/season-pass/me"),
+  claimSeasonPass: (passId, levels) => request(`/season-pass/${passId}/claim`, { method: "POST", body: levels === "all" ? { all: true } : { levels } }),
+  // admin — Season Pass reward template + launch
+  adminSeasonPass: () => request("/admin/season-pass"),
+  saveSeasonPassTemplate: (levels) => request("/admin/season-pass/template", { method: "PUT", body: { levels } }),
+  resetSeasonPassTemplate: () => request("/admin/season-pass/template", { method: "DELETE" }),
+  launchSeasonPass: () => request("/admin/season-pass/launch", { method: "POST" }),
+
   // admin — game settings
   getGameSettings: () => request("/admin/settings"),
   updateGameSettings: (payload) => request("/admin/settings", { method: "PATCH", body: payload }),

@@ -4,6 +4,7 @@ import {
   trophyScopeLabel, trophyPlaceLabel,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import SeasonPassBadge, { SEASON_PASS_RATIO } from "../seasonPass/SeasonPassBadge.jsx";
 
 /*
  * TROPHY CABINET — a real display case instead of a grid of cards.
@@ -56,6 +57,21 @@ export function trophyPiece(tr, t) {
     sub: tr.seasonNumber != null ? `S${tr.seasonNumber}` : null,
     flag: tr.countryCode && FLAGGED.has(tr.competitionType) ? tr.countryCode : null,
     title: `${trophyScopeLabel(tr, t)} — ${t("pp.trophyHover", { n: tr.seasonNumber, date: fmtDateShort(tr.awardedAt) })}${place ? ` · ${place}` : ""}`,
+  };
+}
+
+/** A completed Season Pass as a cabinet piece: the trophy with the season number in its centre. */
+export function seasonPassPiece(sp, t) {
+  return {
+    key: `season-pass-${sp.seasonNumber}`,
+    type: "SEASON_PASS",
+    rank: 98,
+    season: sp.seasonNumber,
+    scale: 0.8,
+    art: h => <SeasonPassBadge season={sp.seasonNumber} width={Math.round(h / SEASON_PASS_RATIO)} />,
+    label: t("pp.seasonPass"),
+    sub: `S${sp.seasonNumber}`,
+    title: t("pp.seasonPassHover", { n: sp.seasonNumber, date: fmtDateShort(sp.completedAt) }),
   };
 }
 

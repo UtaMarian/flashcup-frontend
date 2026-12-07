@@ -178,6 +178,7 @@ const PAGES = {
   fixtures: React.lazy(() => import("./pages/Fixtures.jsx")),
   calendar: React.lazy(() => import("./pages/EventCalendar.jsx")),
   events: React.lazy(() => import("./pages/Events.jsx")),
+  seasonPass: React.lazy(() => import("./pages/SeasonPass.jsx")),
   users: React.lazy(() => import("./pages/Users.jsx")),
   bots: React.lazy(() => import("./pages/Bots.jsx")),
   forms: React.lazy(() => import("./pages/Forms.jsx")),

@@ -4,7 +4,7 @@ import { setVisibleInterval } from "../lib/poll";
 import { api } from "../lib/api";
 import { refreshPushSubscription } from "../lib/push";
 import { normalizeTeam, Loader } from "../ui.jsx";
-import { Stadium, PlayerMatches, ClubPage, PlayerProfilePage, SocialPage, ContactPage, LegalPage, ChangelogPage, Predictions, AdminApp, Training, Shop, Competitions } from "./lazyPages.js";
+import { Stadium, PlayerMatches, ClubPage, PlayerProfilePage, SocialPage, ContactPage, LegalPage, ChangelogPage, Predictions, AdminApp, Training, Shop, Competitions, SeasonPass } from "./lazyPages.js";
 import { Shell } from "./Shell.jsx";
 import { PATHS, pathFor, pageKeyFromPath, useGoPage, useBack } from "./routes.js";
 import { OnboardingTutorial, ManagerElectedModal, PAGE_TIP_STICKER, PageTip } from "../features/onboarding/Onboarding.jsx";
@@ -173,6 +173,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
           <Route path={PATHS.match} element={<PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />} />
           <Route path={PATHS.stadium} element={<StadiumRoute user={user} isAdmin={isAdmin} onUserChanged={refreshMe} onUserPatch={patchUser} onOpenClub={openClub} />} />
           <Route path={PATHS.events} element={<EventsPage user={user} onUserChanged={refreshMe} setPage={goPage} />} />
+          <Route path={PATHS.seasonPass} element={<SeasonPass onUserChanged={refreshMe} onOpenProfile={() => openPlayer(user.id)} />} />
           <Route path={PATHS.predictions} element={<Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />} />
           <Route path={PATHS.club} element={<ClubRoute myTeamId={user.teamId} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
           <Route path={PATHS.playerProfile} element={<PlayerRoute me={user} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />} />

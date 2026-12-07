@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Mail, Play, X, Crown, TrendingUp, ShieldCheck, MessageCircle, UserPlus, Target, Sparkles, Globe, Gift } from "lucide-react";
+import { Dumbbell, Users, Trophy, User, LogOut, Menu, ShoppingCart, ChevronRight, Mail, Play, X, Crown, TrendingUp, ShieldCheck, MessageCircle, UserPlus, Target, Sparkles, Globe, Gift, Award } from "lucide-react";
 import { api } from "../lib/api";
 import backgroundApp from "../img_background/background_app.webp";
 import logoImg from "../img_background/logo.webp";
@@ -9,6 +9,16 @@ import { useCountUp, DUR } from "../lib/motion";
 import { EventsBanner } from "../features/events/EventBanners.jsx";
 import { NotificationBell } from "../features/notifications/NotificationBell.jsx";
 import { pathFor } from "./routes.js";
+import homeBg from "../img_background/homepage_background.webp";
+
+// Home page backdrop: a seamless vertical tile (the art, then its left-right
+// mirror, crossfaded at both joins) under a light wash so cards stay in front.
+const HOME_BG = {
+  backgroundImage: `linear-gradient(rgba(246,247,243,0.35), rgba(246,247,243,0.35)), url(${homeBg})`,
+  backgroundSize: "max(100%, 1100px) auto", // phones get a larger crop, not a tiny pattern
+  backgroundRepeat: "repeat-y",
+  backgroundPosition: "top center",
+};
 
 /* ---------------------------------------------------------
    SHELL (sidebar + topbar)
@@ -134,6 +144,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
       { id: "competitions", label: t("nav.competitions"), icon: Trophy },
       { id: "team", label: t("nav.team"), icon: Users },
       { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "seasonPass", label: t("nav.seasonPass"), icon: Award },
       { id: "profile", label: t("nav.profile"), icon: User },
       { id: "friends", label: t("nav.friends"), icon: UserPlus },
     ],
@@ -145,6 +156,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
       { id: "competitions", label: t("nav.competitions"), icon: Trophy },
       { id: "team", label: t("nav.team"), icon: Users },
       { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "seasonPass", label: t("nav.seasonPass"), icon: Award },
       { id: "profile", label: t("nav.profile"), icon: User },
       { id: "friends", label: t("nav.friends"), icon: UserPlus },
       { id: "manage", label: t("nav.manage"), icon: ShieldCheck },
@@ -157,6 +169,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
       { id: "competitions", label: t("nav.competitions"), icon: Trophy },
       { id: "team", label: t("nav.team"), icon: Users },
       { id: "events", label: t("nav.events"), icon: Sparkles },
+      { id: "seasonPass", label: t("nav.seasonPass"), icon: Award },
       { id: "profile", label: t("nav.profile"), icon: User },
       { id: "friends", label: t("nav.friends"), icon: UserPlus },
       { id: "admin", label: t("nav.admin"), icon: Crown },
@@ -304,7 +317,7 @@ export function Shell({ role, page, routeKey = page, setPage, children, team, us
         </div>
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col" style={page === "dashboard" ? HOME_BG : undefined}>
         <header
           className="sticky top-0 z-30 flex items-center gap-3 px-4 md:px-8 py-2.5 md:py-3"
           style={{

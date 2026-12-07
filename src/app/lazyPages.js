@@ -42,3 +42,5 @@ export const Training = React.lazy(() => import("../features/training/TrainingPa
 export const Shop = React.lazy(() => import("../features/shop/ShopPage.jsx"));
 
 export const Competitions = React.lazy(() => import("../features/competitions/CompetitionsPage.jsx"));
+
+export const SeasonPass = React.lazy(() => import("../features/seasonPass/SeasonPassPage.jsx"));

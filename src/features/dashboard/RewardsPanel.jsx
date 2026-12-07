@@ -3,6 +3,8 @@ import { ArrowUpRight, Medal } from "lucide-react";
 import { api } from "../../lib/api";
 import { C, font, mono, Card, ErrorNote, ModalShell, fmtCompact, RESOURCE_ICON, ResourceIcon, LEVELUP_ART, MvpLigaTrophy, TeamLink } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import SeasonPassBadge from "../seasonPass/SeasonPassBadge.jsx";
+import xpIcon from "../../img_background/xp_icon.webp";
 
 /* ---------------------------------------------------------
    DASHBOARD — club feed (posts + comments + reactions + club
@@ -45,7 +47,7 @@ function LevelUpModal({ reward, onClose }) {
 
 export function RewardsPanel({ onUserChanged, onOpenMatch, onOpenClub }) {
   const { t } = useI18n();
-  const [data, setData] = useState({ matchRewards: [], levelUpRewards: [], seasonRewards: [] });
+  const [data, setData] = useState({ matchRewards: [], levelUpRewards: [], seasonRewards: [], seasonPassRewards: [] });
   const [busy, setBusy] = useState(null);
   const [levelUp, setLevelUp] = useState(null);
   const [error, setError] = useState("");
@@ -73,8 +75,19 @@ export function RewardsPanel({ onUserChanged, onOpenMatch, onOpenClub }) {
     catch (e) { setError(e.message); } finally { setBusy(null); }
   };
 
-  const { matchRewards, levelUpRewards, seasonRewards = [] } = data;
-  const total = matchRewards.length + levelUpRewards.length + seasonRewards.length;
+  // Levels left uncollected in an ended Season Pass — collected all at once.
+  const collectPass = async (passId) => {
+    setBusy(`p:${passId}`); setError("");
+    try { await api.claimSeasonPass(passId, "all"); load(); onUserChanged?.(); }
+    catch (e) { setError(e.message); } finally { setBusy(null); }
+  };
+
+  const { matchRewards, levelUpRewards, seasonRewards = [], seasonPassRewards = [] } = data;
+  const total = matchRewards.length + levelUpRewards.length + seasonRewards.length + seasonPassRewards.length;
+
+  // Nothing to collect: no panel at all. It stays while the level-up card of
+  // the last collect (or an error) is still on screen.
+  if (total === 0 && !levelUp && !error) return null;
 
   return (
     <Card>
@@ -83,9 +96,28 @@ export function RewardsPanel({ onUserChanged, onOpenMatch, onOpenClub }) {
         {total > 0 && <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: C.amber, color: C.ink, ...mono }}>{total}</span>}
       </div>
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
-      {total === 0 && <span className="text-sm" style={{ color: C.slate, ...font }}>{t("rw.nothing")}</span>}
 
       <div className="flex flex-col gap-3">
+        {seasonPassRewards.map(r => (
+          <div key={r.passId} className="rounded-xl p-4 flex gap-3" style={{ background: "linear-gradient(135deg, #2A0E12, #0B1420)", border: `1px solid ${C.amber}` }}>
+            <SeasonPassBadge season={r.seasonNumber} width={52} className="self-start" style={{ filter: r.completed ? "none" : "grayscale(0.8) brightness(0.8)" }} />
+            <div className="min-w-0 flex-1">
+              <span className="text-xs font-bold uppercase tracking-widest" style={{ color: C.amber, ...font }}>{t("rw.seasonPass", { n: r.seasonNumber })}</span>
+              <div className="text-sm font-semibold mb-2" style={{ color: C.chalk, ...font }}>{t("rw.seasonPassLevels", { n: r.levels })}</div>
+              <div className="flex items-center gap-4 mb-3 flex-wrap">
+                {r.cash > 0 && <span className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: C.chalk, ...mono }}><ResourceIcon cell={RESOURCE_ICON.CASH} size={15} /> +{fmtCompact(r.cash)}</span>}
+                {r.tokens > 0 && <span className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: C.chalk, ...mono }}><ResourceIcon cell={RESOURCE_ICON.TOKENS} size={15} /> +{r.tokens} {t("rw.token")}</span>}
+                {r.energy > 0 && <span className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: C.chalk, ...mono }}><ResourceIcon cell={RESOURCE_ICON.ENERGY} size={15} /> +{r.energy}</span>}
+                {r.xp > 0 && <span className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: C.chalk, ...mono }}><img src={xpIcon} alt="" style={{ width: 14, height: 15 }} /> +{fmtCompact(r.xp)} XP</span>}
+              </div>
+              <button onClick={() => collectPass(r.passId)} disabled={busy === `p:${r.passId}`}
+                className="w-full py-2 rounded-lg text-xs font-bold uppercase tracking-wide disabled:opacity-50" style={{ background: C.amber, color: C.ink, ...font }}>
+                {busy === `p:${r.passId}` ? "…" : t("rw.collectAll")}
+              </button>
+            </div>
+          </div>
+        ))}
+
         {seasonRewards.map(r => (
           <div key={r.id} className="rounded-xl p-4 flex gap-3" style={{ background: "linear-gradient(135deg, #2A2410, #0B1420)", border: `1px solid ${C.amber}` }}>
             <span className="fl-trophy-float shrink-0 inline-flex"><MvpLigaTrophy tier={r.rank} width={52} /></span>

@@ -20,6 +20,7 @@ export const PATHS = {
   competitionsLeague: "/competitions/:leagueId",
   team: "/team",
   events: "/events",
+  seasonPass: "/season-pass",
   profile: "/profile",
   friends: "/friends",
   chat: "/messages",
