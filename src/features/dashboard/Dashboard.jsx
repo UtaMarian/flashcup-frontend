@@ -14,6 +14,7 @@ import { DashboardEvents } from "../events/EventBanners.jsx";
 import HomeHero from "./HomeHero.jsx";
 import UpcomingMatchesCard from "./UpcomingMatches.jsx";
 import ProgressCard from "./ProgressCard.jsx";
+import { GlobalPolls } from "../polls/GlobalPolls.jsx";
 
 /** Game-wide admin announcement — a distinct amber card at the top of every
  *  player's dashboard feed, regardless of club. */
@@ -105,6 +106,7 @@ export function Dashboard({ team, teamLoading, user,progression, setPage, onTeam
       <div className="flex flex-col gap-6">
         <SectionTitle title={t("nav.dashboard")} />
         <AnnouncementsList announcements={announcements} />
+        <GlobalPolls />
         <DashboardEvents setPage={setPage} />
         <TransferOffersFeed onResolved={onTeamChanged} />
         <TeamPicker onSigned={onTeamChanged} />
@@ -132,6 +134,7 @@ export function Dashboard({ team, teamLoading, user,progression, setPage, onTeam
         {/* FEED — the club wall */}
         <div className="flex flex-col gap-4 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:row-span-2">
           <AnnouncementsList announcements={announcements} />
+          <GlobalPolls />
           <TransferOffersFeed onResolved={onTeamChanged} />
 
           <h2 className="text-lg font-bold uppercase tracking-wide -mb-1" style={{ color: C.ink, ...font }}>{t("dash.feed", { team: team.name })}</h2>

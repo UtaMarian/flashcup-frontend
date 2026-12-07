@@ -3,7 +3,8 @@ import { X, MessageCircle, ThumbsUp, ThumbsDown, Trash2, Send } from "lucide-rea
 import { api } from "../../lib/api";
 import backgroundLogin from "../../img_background/background_login.webp";
 import backgroundApp from "../../img_background/background_app.webp";
-import { C, font, mono, initials, fmtDate, Pill, Card, ErrorNote, postFont, TROPHY_META } from "../../ui.jsx";
+import { C, font, mono, initials, fmtDate, Pill, Card, ErrorNote, postFont, TROPHY_META, trophyScopeLabel } from "../../ui.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 import { useI18n } from "../../i18n.jsx";
 
 /** Deterministic per-post pick between the two app background images — same post always gets the same one. */
@@ -35,7 +36,13 @@ export function TrophyBanner({ post }) {
         {t(`trophy.${type}.desc`) !== `trophy.${type}.desc` && (
           <div className="text-xs mt-1" style={{ color: C.mist, ...font }}>{t(`trophy.${type}.desc`)}</div>
         )}
-        <div className="text-[11px] mt-2" style={{ color: C.mist, ...mono }}>{fmtDate(post.createdAt)}</div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <span className="text-[11px]" style={{ color: C.mist, ...mono }}>{fmtDate(post.createdAt)}</span>
+          {post.trophy?.id && (
+            <ShareButton variant="dark" type="trophy" id={post.trophy.id}
+              text={t("share.text.trophy", { name: trophyScopeLabel(post.trophy, t) })} />
+          )}
+        </div>
       </div>
     </div>
   );

@@ -5,6 +5,8 @@ import {
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import SeasonPassBadge, { SEASON_PASS_RATIO } from "../seasonPass/SeasonPassBadge.jsx";
+import { Share2 } from "lucide-react";
+import { ShareDialog } from "../share/ShareButton.jsx";
 
 /*
  * TROPHY CABINET — a real display case instead of a grid of cards.
@@ -61,6 +63,7 @@ export function trophyPiece(tr, t) {
     sub: tr.seasonNumber != null ? `S${tr.seasonNumber}` : null,
     flag: tr.countryCode && FLAGGED.has(tr.competitionType) ? tr.countryCode : null,
     club,
+    share: tr.id ? { type: "trophy", id: tr.id, text: t("share.text.trophy", { name: trophyScopeLabel(tr, t) }) } : null,
     title: `${trophyScopeLabel(tr, t)}${club ? ` (${club.name})` : ""} — ${t("pp.trophyHover", { n: tr.seasonNumber, date: fmtDateShort(tr.awardedAt) })}${place ? ` · ${place}` : ""}`,
   };
 }
@@ -119,14 +122,35 @@ function useWidth() {
 }
 
 function Slot({ piece, h, width, index }) {
+  const { t } = useI18n();
+  const [sharing, setSharing] = useState(false);
   const artH = Math.round(h * piece.scale);
+  const share = piece.share;
+  const open = () => setSharing(true);
   return (
-    <div className="tc-slot" style={{ width }} title={piece.title}>
+    <div
+      className={`tc-slot${share ? " tc-shareable" : ""}`}
+      style={{ width }}
+      title={share ? `${piece.title} — ${t("share.tapToShare")}` : piece.title}
+      {...(share ? {
+        role: "button",
+        tabIndex: 0,
+        onClick: open,
+        onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } },
+      } : {})}
+    >
       <div className="tc-spot" style={{ animationDelay: `${index * 90}ms` }} />
+      {share && <span className="tc-share" aria-hidden="true"><Share2 size={13} /></span>}
       <div className="tc-piece" style={{ animationDelay: `${120 + index * 90}ms` }}>
         <div className="tc-art fl-trophy">{piece.art(artH)}</div>
         <div className="tc-reflect" aria-hidden="true"><div className="tc-reflect-inner">{piece.art(artH)}</div></div>
       </div>
+      {/* React events bubble out of the modal's portal: keep them from re-opening it via the slot. */}
+      {sharing && (
+        <span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+          <ShareDialog type={share.type} id={share.id} text={share.text} onClose={() => setSharing(false)} />
+        </span>
+      )}
     </div>
   );
 }

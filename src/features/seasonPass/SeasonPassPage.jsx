@@ -8,6 +8,7 @@ import { playSound } from "../../lib/sound";
 import { C, ResourceIcon, RESOURCE_ICON, fmtCompact, fmtDateShort, Skeleton, ModalShell, ErrorNote } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import SeasonPassBadge from "./SeasonPassBadge.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 import ballArt from "../../img_background/soccer_ball.webp";
 import grassArt from "../../img_background/grass.webp";
 import passPointsIcon from "../../img_background/pass_points.webp";
@@ -119,7 +120,7 @@ function useWidth() {
 
 /* ---------------- hero ---------------- */
 
-function Hero({ pass, rules, busy, onCollectAll }) {
+function Hero({ pass, rules, busy, onCollectAll, userId }) {
   const { t } = useI18n();
   const max = rules.ppPerLevel * rules.levelCount;
   const done = pass.points >= max;
@@ -153,6 +154,13 @@ function Hero({ pass, rules, busy, onCollectAll }) {
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full ps-2.5 pe-3 py-1 text-sm"
               style={{ color: "rgba(245,247,242,0.92)", background: "rgba(63,165,106,0.2)", border: "1px solid rgba(63,165,106,0.5)", ...TEXT }}>
               <Clock size={13} /> <WithPP text={t("sp.today", { n: pass.today })} size={16} />
+            </div>
+          )}
+
+          {userId && pass.level > 0 && (
+            <div className="mt-3">
+              <ShareButton type="pass" id={userId} variant="dark" label={t("share.passButton")}
+                text={done ? t("share.text.passDone", { n: pass.seasonNumber }) : t("share.text.pass", { level: pass.level })} />
             </div>
           )}
 
@@ -406,7 +414,7 @@ function Recent({ recent }) {
 /* ---------------- collect modal ---------------- */
 
 /** Modal after a collect: what was paid, and the distinction when the pass is complete. */
-export function ClaimModal({ result, onClose, onOpenProfile }) {
+export function ClaimModal({ result, onClose, onOpenProfile, userId }) {
   const { t } = useI18n();
   const final = result.final;
   return (
@@ -425,6 +433,12 @@ export function ClaimModal({ result, onClose, onOpenProfile }) {
           <div className="my-5 flex justify-center"><RewardChips reward={result.reward} size={40} fontSize={38} gap="gap-4" /></div>
         </div>
         <div className="px-6 pb-6 flex flex-col gap-2">
+          {final && userId && (
+            <div className="flex justify-center mb-1">
+              <ShareButton type="pass" id={userId} variant="dark" label={t("share.passButton")}
+                text={t("share.text.passDone", { n: result.seasonNumber })} />
+            </div>
+          )}
           {final && onOpenProfile && (
             <button onClick={onOpenProfile} className="w-full pt-2.5 pb-1.5 rounded-lg uppercase" style={{ background: "transparent", color: C.amber, border: `1px solid ${C.amber}`, ...DISPLAY, fontSize: 22 }}>
               {t("sp.seeCabinet")}
@@ -439,7 +453,7 @@ export function ClaimModal({ result, onClose, onOpenProfile }) {
 
 /* ---------------- page ---------------- */
 
-export default function SeasonPassPage({ onUserChanged, onOpenProfile }) {
+export default function SeasonPassPage({ userId, onUserChanged, onOpenProfile }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -496,7 +510,7 @@ export default function SeasonPassPage({ onUserChanged, onOpenProfile }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Hero pass={pass} rules={rules} busy={busy === "all"} onCollectAll={() => claim("all")} />
+      <Hero pass={pass} rules={rules} busy={busy === "all"} onCollectAll={() => claim("all")} userId={userId} />
 
       {pass.status !== "ACTIVE" && (
         <div className="rounded-xl px-4 py-3" style={{ background: "#FFF6E6", border: `1px solid ${C.amber}`, color: C.ink, ...TEXT, fontSize: 15 }}>
@@ -516,7 +530,7 @@ export default function SeasonPassPage({ onUserChanged, onOpenProfile }) {
       </div>
 
       {result && (
-        <ClaimModal result={result} onClose={() => setResult(null)}
+        <ClaimModal result={result} userId={userId} onClose={() => setResult(null)}
           onOpenProfile={onOpenProfile ? () => { setResult(null); onOpenProfile(); } : null} />
       )}
     </div>

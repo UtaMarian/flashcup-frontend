@@ -116,8 +116,8 @@ function SquadTable({ squad, lineup, onOpenPlayer }) {
 }
 
 /** Club season history (cards + trophies won each season) — see SeasonHistory.jsx. */
-export function SeasonHistoryTable({ seasonRecords, trophies }) {
-  return <TeamSeasonHistory seasonRecords={seasonRecords} trophies={trophies} />;
+export function SeasonHistoryTable({ seasonRecords, trophies, teamName }) {
+  return <TeamSeasonHistory seasonRecords={seasonRecords} trophies={trophies} teamName={teamName} />;
 }
 
 /* ---------------------------------------------------------
@@ -218,7 +218,7 @@ export function TeamProfileView({ data, onOpenPlayer, onOpenCompetitions }) {
       {tab === "istoric" && (
         <Card>
           <SectionTitle title={t("pp.seasonHistory")} />
-          <SeasonHistoryTable seasonRecords={seasonRecords} trophies={trophies} />
+          <SeasonHistoryTable seasonRecords={seasonRecords} trophies={trophies} teamName={team.name} />
         </Card>
       )}
       </TabSwap>

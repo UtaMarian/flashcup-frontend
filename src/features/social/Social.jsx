@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  MessageCircle, Send, Trash2, UserPlus, UserX, Check, X, Clock, ChevronLeft, Gift, Copy,
+  MessageCircle, Send, Trash2, UserPlus, UserX, Check, X, Clock, ChevronLeft, Gift, Copy, Link2, UserCheck, MailCheck, Info, Image as ImageIcon,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import {
@@ -8,6 +8,7 @@ import {
   ErrorNote, initials, FlagIcon, PositionBadge, fmtDateShort,
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { useShare, ShareNetworks, ShareHint, ShareDialog } from "../share/ShareButton.jsx";
 
 /* --------------------------------------------------------------------------
    Small helpers
@@ -446,29 +447,117 @@ function StatBox({ label, value, accent }) {
   );
 }
 
-function InvitePanel({ onOpenPlayer }) {
+/** The invite link (with a link preview card), the networks, and the card itself. */
+function InviteShare({ code, focusKey = null }) {
   const { t } = useI18n();
+  const share = useShare({ type: "invite", id: code, text: t("inv.shareText") });
+  const [preview, setPreview] = useState(false);
+  const boxRef = useRef(null);
+  const [glow, setGlow] = useState(false);
+
+  // Opened from the weekly invite notification: bring the share buttons into view and pulse them.
+  useEffect(() => {
+    if (!focusKey || !boxRef.current) return undefined;
+    boxRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    setGlow(true);
+    const id = setTimeout(() => setGlow(false), 2400);
+    return () => clearTimeout(id);
+  }, [focusKey]);
+
+  return (
+    <div ref={boxRef} className={`mt-4 flex flex-col gap-3 rounded-xl transition-shadow duration-500`}
+      style={glow ? { outline: `3px solid ${C.amber}`, outlineOffset: 8, boxShadow: "0 0 28px 8px rgba(242,169,0,0.35)" } : undefined}>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          readOnly
+          value={share.url}
+          onFocus={(e) => e.target.select()}
+          className="flex-1 rounded-lg px-3 py-2 text-sm min-w-0"
+          style={{ border: `1px solid ${C.line}`, color: C.ink, background: "#F7F8F6", ...mono }}
+        />
+        <button
+          onClick={share.copy}
+          className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wide"
+          style={{ background: share.copied ? C.turf : C.amber, color: share.copied ? "#fff" : C.ink, ...font }}
+        >
+          {share.copied ? <><Check size={14} /> {t("inv.copied")}</> : <><Copy size={14} /> {t("inv.copy")}</>}
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]" style={{ color: C.slate, ...font }}>
+        <span>{t("inv.code")}: <b className="text-sm tracking-widest" style={{ color: C.ink, ...mono }}>{code}</b></span>
+        <button onClick={() => setPreview(true)} className="inline-flex items-center gap-1 font-bold uppercase tracking-wide hover:underline" style={{ color: C.turf }}>
+          <ImageIcon size={13} /> {t("inv.seeCard")}
+        </button>
+      </div>
+
+      <div className="text-xs font-bold uppercase tracking-widest mt-1" style={{ color: C.slate, ...font }}>{t("inv.shareOn")}</div>
+      <ShareNetworks share={share} tone="light" />
+      <ShareHint share={share} tone="light" />
+
+      {preview && <ShareDialog type="invite" id={code} text={t("inv.shareText")} onClose={() => setPreview(false)} />}
+    </div>
+  );
+}
+
+/** "How it works" — the referral rules in plain words, for the player. */
+function InviteHowTo({ vars }) {
+  const { t } = useI18n();
+  const steps = [
+    { icon: Link2, title: t("inv.how.s1"), body: t("inv.how.s1b", vars) },
+    { icon: UserCheck, title: t("inv.how.s2"), body: t("inv.how.s2b", vars) },
+    { icon: MailCheck, title: t("inv.how.s3"), body: t("inv.how.s3b", vars) },
+  ];
+  const tips = ["inv.tip.anyShare", "inv.tip.instagram", "inv.tip.discord", "inv.tip.oauth", "inv.tip.rules"];
+  return (
+    <Card>
+      <div className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: C.slate, ...font }}>{t("inv.how.title")}</div>
+      <ol className="grid sm:grid-cols-3 gap-3">
+        {steps.map((s, i) => {
+          const Icon = s.icon;
+          return (
+            <li key={i} className="relative rounded-xl p-3.5 flex flex-col gap-2" style={{ background: "#F7F8F6", border: `1px solid ${C.line}` }}>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: C.ink, color: C.amber, ...mono }}>{i + 1}</span>
+                <Icon size={16} color={C.turf} />
+                <span className="text-sm font-bold" style={{ color: C.ink, ...font }}>{s.title}</span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: C.slate, ...font }}>{s.body}</p>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-4 rounded-xl p-3.5" style={{ background: "#FFF9EE", border: `1px solid #F3DDB0` }}>
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest mb-2" style={{ color: C.amberDeep, ...font }}>
+          <Info size={14} /> {t("inv.tip.title")}
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {tips.map(k => (
+            <li key={k} className="text-xs leading-relaxed flex gap-2" style={{ color: C.ink, ...font }}>
+              <span style={{ color: C.amberDeep }}>•</span><span>{t(k, vars)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+function InvitePanel({ onOpenPlayer, focusKey = null }) {
+  const { t, lang } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     api.getReferralInfo().then(setData).catch((e) => setError(e.message));
   }, []);
 
-  const link = data ? `${window.location.origin}${data.path}` : "";
-  const fmt = (n) => Number(n || 0).toLocaleString("ro-RO");
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard blocked — the input is selectable as a fallback */ }
-  };
+  const fmt = (n) => Number(n || 0).toLocaleString(lang);
 
   if (error) return <Card><ErrorNote>{error}</ErrorNote></Card>;
   if (!data) return <Card><Loader label={t("common.loading")} /></Card>;
+
+  const vars = { n: data.rewardTokens, c: fmt(data.rewardCash), code: data.code };
 
   return (
     <div className="flex flex-col gap-5">
@@ -478,29 +567,14 @@ function InvitePanel({ onOpenPlayer }) {
             <Gift size={20} color={C.turf} />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{t("inv.headline", { n: data.rewardTokens, c: fmt(data.rewardCash) })}</div>
-            <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("inv.explainer", { n: data.rewardTokens, c: fmt(data.rewardCash) })}</p>
+            <div className="text-sm font-bold" style={{ color: C.ink, ...font }}>{t("inv.headline", vars)}</div>
+            <p className="text-xs mt-1" style={{ color: C.slate, ...font }}>{t("inv.explainer", vars)}</p>
           </div>
         </div>
-
-        <div className="mt-4 flex flex-col sm:flex-row gap-2">
-          <input
-            readOnly
-            value={link}
-            onFocus={(e) => e.target.select()}
-            className="flex-1 rounded-lg px-3 py-2 text-sm min-w-0"
-            style={{ border: `1px solid ${C.line}`, color: C.ink, background: "#F7F8F6", ...mono }}
-          />
-          <button
-            onClick={copy}
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wide"
-            style={{ background: copied ? C.turf : C.amber, color: copied ? "#fff" : C.ink, ...font }}
-          >
-            {copied ? <><Check size={14} /> {t("inv.copied")}</> : <><Copy size={14} /> {t("inv.copy")}</>}
-          </button>
-        </div>
-        <div className="mt-2 text-[11px]" style={{ color: C.slate, ...font }}>{t("inv.code")}: <span style={mono}>{data.code}</span></div>
+        <InviteShare code={data.code} focusKey={focusKey} />
       </Card>
+
+      <InviteHowTo vars={vars} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatBox label={t("inv.joined")} value={data.totals.joined} />
@@ -537,9 +611,11 @@ function InvitePanel({ onOpenPlayer }) {
 /* --------------------------------------------------------------------------
    SOCIAL PAGE — shell with Messages / Friends / Invite tabs
 -------------------------------------------------------------------------- */
-export default function SocialPage({ me, entry = "chat", peerId = null, onOpenPlayer, onOpenClub, onActivity }) {
+const entryTab = (entry) => (entry === "friends" || entry === "invite" ? entry : "messages");
+
+export default function SocialPage({ me, entry = "chat", entryKey = null, peerId = null, onOpenPlayer, onOpenClub, onActivity }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState(entry === "friends" ? "friends" : "messages");
+  const [tab, setTab] = useState(entryTab(entry));
 
   const [conversations, setConversations] = useState([]);
   const [convLoading, setConvLoading] = useState(true);
@@ -565,8 +641,8 @@ export default function SocialPage({ me, entry = "chat", peerId = null, onOpenPl
 
   useEffect(() => { loadConversations(); loadFriends(); }, [loadConversations, loadFriends]);
 
-  // React to the entry point (topbar chat icon vs sidebar "Prieteni").
-  useEffect(() => { setTab(entry === "friends" ? "friends" : "messages"); }, [entry]);
+  // React to the entry point (topbar chat icon vs sidebar "Prieteni" vs the invite notification).
+  useEffect(() => { setTab(entryTab(entry)); }, [entry, entryKey]);
 
   // Open a specific conversation when asked (from a profile "message" button).
   // `peerId` may be a string id or a `{ id, at }` object (the `at` nonce lets
@@ -658,7 +734,7 @@ export default function SocialPage({ me, entry = "chat", peerId = null, onOpenPl
         />
       )}
 
-      {tab === "invite" && <InvitePanel onOpenPlayer={onOpenPlayer} />}
+      {tab === "invite" && <InvitePanel onOpenPlayer={onOpenPlayer} focusKey={entryKey} />}
       </TabSwap>
     </div>
   );

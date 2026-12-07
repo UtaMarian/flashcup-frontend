@@ -52,7 +52,10 @@ function SocialRoute({ entry, ...props }) {
   const location = useLocation();
   // `at` makes the same peer re-open the conversation when picked again.
   const peerId = useMemo(() => (userId ? { id: userId, at: location.key } : null), [userId, location.key]);
-  return <SocialPage {...props} entry={entry} peerId={peerId} />;
+  // ?tab=invite (the weekly invite notification) opens the Invite tab.
+  const tab = new URLSearchParams(location.search).get("tab");
+  const openInvite = entry === "friends" && tab === "invite";
+  return <SocialPage {...props} entry={openInvite ? "invite" : entry} entryKey={openInvite ? location.key : null} peerId={peerId} />;
 }
 
 export function Main({ user, setUser, progression, setProgression, onLogout }) {
@@ -173,7 +176,7 @@ export function Main({ user, setUser, progression, setProgression, onLogout }) {
           <Route path={PATHS.match} element={<PlayerMatches team={team} onOpenMatch={openStadium} onOpenClub={openClub} />} />
           <Route path={PATHS.stadium} element={<StadiumRoute user={user} isAdmin={isAdmin} onUserChanged={refreshMe} onUserPatch={patchUser} onOpenClub={openClub} />} />
           <Route path={PATHS.events} element={<EventsPage user={user} onUserChanged={refreshMe} setPage={goPage} />} />
-          <Route path={PATHS.seasonPass} element={<SeasonPass onUserChanged={refreshMe} onOpenProfile={() => openPlayer(user.id)} />} />
+          <Route path={PATHS.seasonPass} element={<SeasonPass userId={user.id} onUserChanged={refreshMe} onOpenProfile={() => openPlayer(user.id)} />} />
           <Route path={PATHS.predictions} element={<Predictions onUserChanged={refreshMe} onOpenMatch={openStadium} onOpenClub={openClub} />} />
           <Route path={PATHS.club} element={<ClubRoute myTeamId={user.teamId} onOpenPlayer={openPlayer} onOpenCompetitions={openCompetitions} />} />
           <Route path={PATHS.playerProfile} element={<PlayerRoute me={user} onOpenClub={openClub} onMessage={openChat} onUserChanged={refreshMe} />} />

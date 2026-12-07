@@ -4,6 +4,7 @@ import backgroundLogin from "../../img_background/background_login.webp";
 import logoImg from "../../img_background/logo.webp";
 import { C, font, mono, PrimaryButton, ErrorNote, SuccessNote } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
+import { LanguagePicker } from "./LanguagePicker.jsx";
 
 /* ---------------------------------------------------------
    VERIFY EMAIL — email/password accounts land here until they
@@ -58,6 +59,7 @@ export function VerifyEmail({ user, initialDevCode, onVerified, onLogout }) {
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}>
+      <div className="fixed top-2 right-3 lg:right-4 z-40"><LanguagePicker /></div>
       <div className="w-full max-w-md" style={{ background: C.ink, padding: 16, borderRadius: 12 }}>
         <div className="flex flex-col items-center gap-2 mb-5">
           <img src={logoImg} alt="Flash Cup" className="w-14 h-14 rounded-xl object-contain" style={{ boxShadow: "0 4px 16px rgba(0,0,0,0.45)" }} />

@@ -20,6 +20,15 @@ export function captureRefFromUrl() {
   } catch { /* ignore */ }
 }
 
+/** A code typed by hand at sign-up — kept like a link's, so OAuth sign-ups get it too. */
+export function setPendingRef(code) {
+  try {
+    const v = String(code || "").trim().slice(0, 40);
+    if (v) localStorage.setItem("fl_ref", v);
+    else localStorage.removeItem("fl_ref");
+  } catch { /* ignore */ }
+}
+
 export function clearPendingRef() {
   try { localStorage.removeItem("fl_ref"); } catch { /* ignore */ }
 }

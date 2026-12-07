@@ -1,6 +1,6 @@
 import {
   RiDashboardLine, RiTrophyLine, RiShieldLine, RiFootballLine, RiCalendarLine, RiSparklingLine,
-  RiGroupLine, RiInboxLine, RiMegaphoneLine, RiFileList3Line, RiSettings4Line, RiArchiveLine, RiRobot2Line, RiStackLine, RiAwardLine,
+  RiGroupLine, RiInboxLine, RiMegaphoneLine, RiFileList3Line, RiSettings4Line, RiArchiveLine, RiRobot2Line, RiStackLine, RiAwardLine, RiUserSharedLine, RiChatPollLine,
 } from "@remixicon/react";
 
 /*
@@ -30,8 +30,10 @@ export const ADMIN_NAV = [
     items: [
       { id: "users", icon: RiGroupLine, labelKey: "adm.tab.users" },
       { id: "bots", icon: RiRobot2Line, labelKey: "adm.tab.bots" },
+      { id: "referrals", icon: RiUserSharedLine, labelKey: "adm.page.referrals" },
       { id: "forms", icon: RiInboxLine, labelKey: "nav.forms" },
       { id: "announcements", icon: RiMegaphoneLine, labelKey: "adm.tab.announcements" },
+      { id: "polls", icon: RiChatPollLine, labelKey: "adm.page.polls" },
     ],
   },
   {

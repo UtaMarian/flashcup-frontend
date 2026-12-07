@@ -122,7 +122,7 @@ export function MyTeamView({ team, loading, onOpenPlayer, onOpenCompetitions }) 
         <Card>
           <SectionTitle title={t("pp.seasonHistory")} />
           {profile
-            ? <React.Suspense fallback={<SkeletonRows rows={4} />}><SeasonHistoryTable seasonRecords={profile.seasonRecords || []} trophies={profile.trophies || []} /></React.Suspense>
+            ? <React.Suspense fallback={<SkeletonRows rows={4} />}><SeasonHistoryTable seasonRecords={profile.seasonRecords || []} trophies={profile.trophies || []} teamName={team.name} /></React.Suspense>
             : <SkeletonRows rows={4} />}
         </Card>
       )}

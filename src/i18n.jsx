@@ -4,9 +4,11 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
    Flash Cup — lightweight i18n
    ------------------------------------------------------------
    - `t(key, vars)` looks up the active language, then falls
-     back to Romanian, then to the key itself.
+     back to English, then Romanian (the most complete table),
+     then to the key itself.
    - `{name}` placeholders in a string are filled from `vars`.
-   - The choice is stored in localStorage ("fl_lang").
+   - The choice is stored in localStorage ("fl_lang"); a first
+     visit (nothing stored) starts in English.
    Only the app "chrome" (navigation, account menu, support &
    changelog pages) is translated so far; in-page copy that
    isn't wired to `t()` yet stays Romanian for every language.
@@ -24,7 +26,12 @@ export const LANGS = [
   { code: "tr", label: "Türkçe", flag: "tr" },
 ];
 export const LANG_CODES = LANGS.map((l) => l.code);
-const DEFAULT_LANG = "ro";
+// First visit (no stored choice) opens in English; the player switches from
+// the login page or the account menu. Missing keys fall back to English, then
+// Romanian, which every string is written in first.
+const DEFAULT_LANG = "en";
+const FALLBACK_LANGS = ["en", "ro"];
+const fallbackTable = () => Object.assign({}, ...FALLBACK_LANGS.slice().reverse().map((c) => ({ ...T[c], ...SCREENS[c] })));
 
 /* ---------- string tables ---------- */
 const T = {
@@ -82,7 +89,10 @@ const T = {
     "shell.dailyGiftReady": "Cadou zilnic disponibil — revendică-l în Magazin",
     "shell.friendRequestsBadge": "{n} cereri de prietenie", "shell.uncollectedBadge": "De colectat la Predicții: {cash} bani + {tokens} tokeni",
     "notif.title": "Notificări", "notif.titleUnread": "Notificări ({n} necitite)", "notif.markAll": "Marchează toate ca citite", "notif.empty": "Nu ai notificări încă.", "notif.loading": "Se încarcă…", "notif.error": "Nu am putut încărca notificările.", "notif.more": "Mai vechi",
+    "gpoll.eyebrow": "Sondaj general", "gpoll.open": "Deschis", "gpoll.closed": "Închis", "gpoll.closes": "Se închide {when}", "gpoll.once": "Poți vota o singură dată.", "gpoll.submit": "Trimite votul", "gpoll.yourVote": "Votul tău", "gpoll.votes": "{n} voturi", "gpoll.voteOne": "1 vot", "gpoll.thanks": "Mulțumim! Votul tău a fost înregistrat.", "gpoll.voted": "Ai votat deja", "gpoll.missed": "Nu ai votat în acest sondaj", "gpoll.error": "Votul nu a putut fi trimis.",
+    "notif.invite.v0.title": "Adu-ți prietenii în Flash Cup 🎁", "notif.invite.v0.body": "Pentru fiecare prieten care intră prin linkul tău și își confirmă emailul primești {n} tokens și {c} cash. Trimite invitația acum!", "notif.invite.v1.title": "Echipa ta are nevoie de întăriri ⚽", "notif.invite.v1.body": "Invită-ți prietenii pe WhatsApp, Instagram sau Discord. Primești {n} tokens și {c} cash pentru fiecare prieten confirmat.", "notif.invite.v2.title": "Fotbalul e mai bun cu prietenii 🏆", "notif.invite.v2.body": "Trimite-le linkul tău de invitație: ei își fac fotbalistul gratuit, tu primești {n} tokens și {c} cash.",
     "share.button": "Distribuie", "share.title": "Distribuie", "share.close": "Închide", "share.copy": "Copiază", "share.copied": "Copiat", "share.download": "Descarcă imaginea", "share.more": "Mai multe", "share.previewAlt": "Previzualizare card", "share.previewLoading": "Se generează cardul…", "share.previewError": "Previzualizarea nu e disponibilă.", "share.refHint": "Cine intră în joc prin linkul tău îți aduce o recompensă de invitație.", "share.defaultText": "Joacă Flash Cup cu mine ⚽", "share.text.match": "{home} – {away} pe Flash Cup ⚽", "share.text.team": "Uite clubul {name} pe Flash Cup ⚽", "share.text.myTeam": "Hai în echipa mea, {name}, pe Flash Cup ⚽", "share.text.player": "Uite cardul lui {name} pe Flash Cup ⚽", "share.text.me": "Uite-mi cardul de jucător pe Flash Cup ⚽",
+    "share.hint.discord": "Mesajul și linkul s-au copiat. Lipește-le (Ctrl+V) într-un canal sau mesaj pe Discord.", "share.hint.instagram": "Imaginea s-a descărcat și linkul s-a copiat. Postează imaginea în Instagram Story și adaugă linkul cu stickerul „Link”.", "share.hint.instagramPhone": "Alege Instagram din listă. Linkul e copiat: adaugă-l în Story cu stickerul „Link”.", "share.tapToShare": "apasă pentru a distribui", "share.seasonButton": "Distribuie sezonul", "share.passButton": "Distribuie progresul", "share.predictionButton": "Distribuie pronosticul", "share.text.trophy": "Am câștigat {name} în Flash Cup! 🏆", "share.text.champion": "{name} e campioană în {league}! 🏆 Flash Cup ⚽", "share.text.promoted": "{name} a promovat! ⬆️ Sezonul {n} pe Flash Cup ⚽", "share.text.season": "Sezonul {n} al clubului {name} pe Flash Cup ⚽", "share.text.pass": "Am ajuns la nivelul {level} în Season Pass pe Flash Cup ⚽", "share.text.passDone": "Am completat Season Pass-ul sezonului {n} pe Flash Cup! 🏆", "share.text.prediction": "Am ghicit {home} – {away} {score} pe Flash Cup! 🎯",
     "contact.eyebrow": "Suport",
     "contact.title": "Contact",
     "contact.intro": "Ai o întrebare, ai găsit o eroare sau vrei să ne transmiți o sugestie? Completează formularul de mai jos. Răspunsul ajunge pe adresa contului tău: {email}.",
@@ -170,7 +180,10 @@ const T = {
     "shell.dailyGiftReady": "Daily gift ready — claim it in the Shop",
     "shell.friendRequestsBadge": "{n} friend requests", "shell.uncollectedBadge": "To collect in Predictions: {cash} cash + {tokens} tokens",
     "notif.title": "Notifications", "notif.titleUnread": "Notifications ({n} unread)", "notif.markAll": "Mark all as read", "notif.empty": "No notifications yet.", "notif.loading": "Loading…", "notif.error": "Couldn't load notifications.", "notif.more": "Older",
+    "gpoll.eyebrow": "Community poll", "gpoll.open": "Open", "gpoll.closed": "Closed", "gpoll.closes": "Closes {when}", "gpoll.once": "You can vote only once.", "gpoll.submit": "Cast vote", "gpoll.yourVote": "Your vote", "gpoll.votes": "{n} votes", "gpoll.voteOne": "1 vote", "gpoll.thanks": "Thanks! Your vote is in.", "gpoll.voted": "You already voted", "gpoll.missed": "You didn't vote in this poll", "gpoll.error": "Your vote couldn't be sent.",
+    "notif.invite.v0.title": "Bring your friends to Flash Cup 🎁", "notif.invite.v0.body": "For every friend who joins through your link and confirms their email you get {n} tokens and {c} cash. Send your invite now!", "notif.invite.v1.title": "Your team needs reinforcements ⚽", "notif.invite.v1.body": "Invite your friends on WhatsApp, Instagram or Discord. You get {n} tokens and {c} cash for every confirmed friend.", "notif.invite.v2.title": "Football is better with friends 🏆", "notif.invite.v2.body": "Send them your invite link: they create their player for free, you get {n} tokens and {c} cash.",
     "share.button": "Share", "share.title": "Share", "share.close": "Close", "share.copy": "Copy", "share.copied": "Copied", "share.download": "Download image", "share.more": "More", "share.previewAlt": "Card preview", "share.previewLoading": "Generating the card…", "share.previewError": "Preview unavailable.", "share.refHint": "Anyone who joins through your link earns you an invite reward.", "share.defaultText": "Play Flash Cup with me ⚽", "share.text.match": "{home} – {away} on Flash Cup ⚽", "share.text.team": "Check out {name} on Flash Cup ⚽", "share.text.myTeam": "Join my team, {name}, on Flash Cup ⚽", "share.text.player": "Check out {name}'s card on Flash Cup ⚽", "share.text.me": "Check out my player card on Flash Cup ⚽",
+    "share.hint.discord": "The message and link are copied. Paste them (Ctrl+V) into a Discord channel or message.", "share.hint.instagram": "The image downloaded and the link is copied. Post the image to your Instagram Story and add the link with the “Link” sticker.", "share.hint.instagramPhone": "Pick Instagram from the list. The link is copied: add it to your Story with the “Link” sticker.", "share.tapToShare": "tap to share", "share.seasonButton": "Share season", "share.passButton": "Share progress", "share.predictionButton": "Share prediction", "share.text.trophy": "I won the {name} in Flash Cup! 🏆", "share.text.champion": "{name} are champions of {league}! 🏆 Flash Cup ⚽", "share.text.promoted": "{name} got promoted! ⬆️ Season {n} on Flash Cup ⚽", "share.text.season": "Season {n} of {name} on Flash Cup ⚽", "share.text.pass": "I reached level {level} of the Season Pass on Flash Cup ⚽", "share.text.passDone": "I completed the season {n} Season Pass on Flash Cup! 🏆", "share.text.prediction": "I called {home} – {away} {score} on Flash Cup! 🎯",
     "contact.eyebrow": "Support",
     "contact.title": "Contact",
     "contact.intro": "Have a question, found a bug, or want to share a suggestion? Fill in the form below. The reply goes to your account address: {email}.",
@@ -404,6 +417,7 @@ const SCREENS = {
     "auth.passwordMin": "Parolă (min. 8 caractere)", "auth.fieldPosition": "Poziție pe teren", "auth.choosePosition": "Alege poziția…",
     "auth.nationality": "Naționalitate", "auth.chooseTeam": "Alege echipa ta", "auth.loadingTeams": "Se încarcă echipele…",
     "auth.teamRequired": "Obligatoriu — te alături lotului acestei echipe.", "auth.registerBtn": "Creează cont", "auth.registerBusy": "Se creează…",
+    "auth.inviteCode": "Cod de invitație (opțional)", "auth.inviteCodeEg": "ex. K7M2QXA",
     "auth.loginFailed": "Autentificare eșuată.", "auth.registerFailed": "Înregistrare eșuată.",
     "auth.or": "sau", "auth.continueFacebook": "Continuă cu Facebook", "auth.oauthBusy": "Se conectează…", "auth.oauthFailed": "Autentificare eșuată.",
     "onb.title": "Finalizează-ți contul", "onb.subtitle": "Ți-ai creat contul cu Google/Facebook. Mai alege echipa și poziția ta pe teren ca să poți continua în aplicație.", "onb.submit": "Continuă în aplicație",
@@ -676,6 +690,7 @@ const SCREENS = {
     "inv.invitedList": "Prietenii invitați",
     "inv.noneYet": "Încă n-ai invitat pe nimeni. Trimite linkul de mai sus.",
     "inv.stPending": "În așteptare", "inv.stConfirmed": "Confirmat · +{n} tokens · +{c} cash",
+    "inv.shareText": "Hai cu mine în Flash Cup, jocul de fotbal online gratuit ⚽ Intră prin linkul meu:", "inv.seeCard": "Vezi cardul invitației", "inv.shareOn": "Trimite invitația pe", "inv.how.title": "Cum funcționează", "inv.how.s1": "Trimite invitația", "inv.how.s1b": "Distribuie linkul tău pe WhatsApp, Facebook, Instagram, Discord sau oriunde vrei. Prietenul poate folosi și codul {code}: îl scrie la înregistrare.", "inv.how.s2": "Prietenul își face cont", "inv.how.s2b": "Intră prin linkul tău și își creează fotbalistul, gratuit. Apare imediat mai jos, la „Prietenii invitați”, cu statusul „În așteptare”.", "inv.how.s3": "Își confirmă emailul", "inv.how.s3b": "Când își confirmă adresa de email, primești automat {n} tokens și {c} cash, iar statusul lui devine „Confirmat”.", "inv.tip.title": "Bine de știut", "inv.tip.anyShare": "Orice distribui din joc te ajută: meciuri, cluburi, carduri de jucător, trofee, sezoane, Season Pass sau pronosticuri câștigătoare. Toate linkurile conțin codul tău.", "inv.tip.instagram": "Instagram: pe telefon cardul se deschide direct în Instagram; pe calculator imaginea se descarcă. Linkul se copiază, ca să-l pui în Story cu stickerul „Link”.", "inv.tip.discord": "Discord: mesajul și linkul se copiază automat. Lipește-le în orice canal sau mesaj, iar Discord afișează cardul invitației.", "inv.tip.oauth": "Dacă prietenul intră cu Google sau Facebook, adresa lui e deja confirmată, deci primești recompensa pe loc.", "inv.tip.rules": "Nu există o limită: primești recompensa pentru fiecare prieten confirmat. Nu te poți invita singur, iar un cont poate fi invitat o singură dată.",
     "lu.title": "Prim 11 și tactică", "lu.saving": "Se salvează…", "lu.save": "Salvează", "lu.saved": "Aliniere salvată.", "lu.tactics": "Tactică", "lu.styleLabel": "Stil de joc",
     "lu.pitchTitle": "Primul 11", "lu.tacticsTitle": "Tactică și roluri", "lu.formation": "Formație", "lu.unsaved": "Nesalvat",
     "lu.dragHint": "Trage jucătorii din lot sau din rezerve pe teren. Click pe un post ca să alegi înlocuitorul sau să scoți jucătorul.",
@@ -796,6 +811,7 @@ const SCREENS = {
     "auth.passwordMin": "Password (min. 8 characters)", "auth.fieldPosition": "Position on the pitch", "auth.choosePosition": "Choose a position…",
     "auth.nationality": "Nationality", "auth.chooseTeam": "Choose your team", "auth.loadingTeams": "Loading teams…",
     "auth.teamRequired": "Required — you join this team's squad.", "auth.registerBtn": "Create account", "auth.registerBusy": "Creating…",
+    "auth.inviteCode": "Invite code (optional)", "auth.inviteCodeEg": "e.g. K7M2QXA",
     "auth.loginFailed": "Sign-in failed.", "auth.registerFailed": "Sign-up failed.",
     "auth.or": "or", "auth.continueFacebook": "Continue with Facebook", "auth.oauthBusy": "Connecting…", "auth.oauthFailed": "Sign-in failed.",
     "onb.title": "Finish your account", "onb.subtitle": "You signed up with Google/Facebook. Pick your team and on-field position to continue into the app.", "onb.submit": "Continue to the app",
@@ -1068,6 +1084,7 @@ const SCREENS = {
     "inv.invitedList": "Invited friends",
     "inv.noneYet": "You haven't invited anyone yet. Share the link above.",
     "inv.stPending": "Pending", "inv.stConfirmed": "Confirmed · +{n} tokens · +{c} cash",
+    "inv.shareText": "Come play Flash Cup with me, the free online football game ⚽ Join through my link:", "inv.seeCard": "See the invite card", "inv.shareOn": "Send the invite on", "inv.how.title": "How it works", "inv.how.s1": "Send the invite", "inv.how.s1b": "Share your link on WhatsApp, Facebook, Instagram, Discord or anywhere you like. Your friend can also use the code {code}: they type it in when signing up.", "inv.how.s2": "Your friend signs up", "inv.how.s2b": "They join through your link and create their player, for free. They show up right below, under “Invited friends”, as “Pending”.", "inv.how.s3": "They confirm their email", "inv.how.s3b": "Once they confirm their email address, you automatically get {n} tokens and {c} cash, and their status turns “Confirmed”.", "inv.tip.title": "Good to know", "inv.tip.anyShare": "Everything you share from the game counts: matches, clubs, player cards, trophies, seasons, the Season Pass or winning predictions. Every link carries your code.", "inv.tip.instagram": "Instagram: on a phone the card opens straight in Instagram; on a computer the image downloads. The link is copied so you can add it to your Story with the “Link” sticker.", "inv.tip.discord": "Discord: the message and link are copied for you. Paste them into any channel or message and Discord shows the invite card.", "inv.tip.oauth": "If your friend signs up with Google or Facebook, their email is already confirmed, so you get the reward right away.", "inv.tip.rules": "There's no limit: you get the reward for every confirmed friend. You can't invite yourself, and an account can only be invited once.",
     "lu.title": "Starting XI & tactics", "lu.saving": "Saving…", "lu.save": "Save", "lu.saved": "Lineup saved.", "lu.tactics": "Tactics", "lu.styleLabel": "Playing style",
     "lu.pitchTitle": "Starting XI", "lu.tacticsTitle": "Tactics & roles", "lu.formation": "Formation", "lu.unsaved": "Unsaved",
     "lu.dragHint": "Drag players from the squad or the bench onto the pitch. Click a position to pick a replacement or take the player off.",
@@ -1172,7 +1189,7 @@ export function I18nProvider({ children }) {
 
   const value = useMemo(() => {
     const table = { ...(T[lang] || {}), ...(SCREENS[lang] || {}) };
-    const base = { ...T[DEFAULT_LANG], ...SCREENS[DEFAULT_LANG] };
+    const base = fallbackTable();
     const t = (key, vars) => {
       let s = table[key] ?? base[key] ?? key;
       if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`));
@@ -1192,7 +1209,7 @@ export function useI18n() {
   const ctx = useContext(I18nContext);
   if (ctx) return ctx;
   // Safe fallback if a component renders outside the provider.
-  const base = { ...T[DEFAULT_LANG], ...SCREENS[DEFAULT_LANG] };
+  const base = fallbackTable();
   return {
     lang: DEFAULT_LANG,
     setLang: () => {},
@@ -1201,6 +1218,6 @@ export function useI18n() {
       if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`));
       return s;
     },
-    changelog: CL.ro,
+    changelog: CL.en || CL.ro,
   };
 }

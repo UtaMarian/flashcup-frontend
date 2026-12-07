@@ -8,6 +8,7 @@ import {
 } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
 import { BacklogCard } from "./BacklogCard.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 
 function isCupType(type) {
   return type && type !== "LIGA";
@@ -522,7 +523,13 @@ function PredictionRow({ match, busy, pulse, clearing, receipt, onPick, onCancel
         <div className="flex flex-col items-start">{teamName(away)}</div>
       </td>
       <td className={`${cell} text-center`} style={border}>
-        {hasSuper ? (
+        {played && mine?.outcome === "WON" ? (
+          <span className="inline-flex items-center gap-1.5">
+            {hasSuper && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "#F6E1DF", color: C.red, ...font }}>×{mine.superMultiplier}</span>}
+            <ShareButton iconOnly type="prediction" id={mine.id} label={t("share.predictionButton")}
+              text={t("share.text.prediction", { home: home?.name || "?", away: away?.name || "?", score: `${match.homeGoals}-${match.awayGoals}` })} />
+          </span>
+        ) : hasSuper ? (
           <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "#F6E1DF", color: C.red, ...font }}>×{mine.superMultiplier}</span>
         ) : canSuper ? (
           <button

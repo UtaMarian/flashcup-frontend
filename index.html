@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ro">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,28 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0B1420" />
     <title>Flash Cup</title>
+    <!--
+      Link previews for the site itself (WhatsApp, Facebook, Discord, X…).
+      Matches, clubs, players, trophies and invites have their own cards,
+      served by the API at /api/share/:type/:id.
+    -->
+    <meta name="description" content="Free online football game. Grow your player from scratch, play live matches with your team and lift trophies." />
+    <meta property="og:site_name" content="Flash Cup" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ro_RO" />
+    <meta property="og:url" content="https://flashcup.live/" />
+    <meta property="og:title" content="Flash Cup — online football game" />
+    <meta property="og:description" content="Train. Compete. Lift the trophy. Grow your player from scratch, play live matches with your team and win trophies." />
+    <meta property="og:image" content="https://flashcup.live/og/og-share.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Flash Cup — Train. Compete. Lift the trophy." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flash Cup — online football game" />
+    <meta name="twitter:description" content="Train. Compete. Lift the trophy." />
+    <meta name="twitter:image" content="https://flashcup.live/og/og-share.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Bebas+Neue&family=Oswald:wght@400;500;600&family=Teko:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -22,7 +44,7 @@
     <link rel="stylesheet" href="/loader/loader.css" />
   </head>
   <body class="fl-loading">
-    <div id="fl-loader" role="status" aria-live="polite" aria-label="Flash Cup se încarcă">
+    <div id="fl-loader" role="status" aria-live="polite" aria-label="Flash Cup is loading">
       <div class="fl-bg"></div>
       <div class="fl-streak"></div>
       <div class="fl-flood l"></div>
@@ -36,7 +58,7 @@
           <div class="fl-shine"></div>
         </div>
         <div class="fl-word" aria-hidden="true"><span>FLASH</span><span>CUP</span></div>
-        <div class="fl-tagline">Antrenează · Joacă · <b>Cucerește</b></div>
+        <div class="fl-tagline">Train · Play · <b>Conquer</b></div>
         <div class="fl-pitchbar" aria-hidden="true">
           <div class="fl-goal l"></div>
           <div class="fl-strip"><div class="fl-fill"></div></div>
@@ -46,12 +68,12 @@
           </div>
         </div>
         <div class="fl-scoreline">
-          <div class="fl-status">Aprindem nocturna…</div>
+          <div class="fl-status">Switching on the floodlights…</div>
           <div class="fl-clock"><span class="fl-live"></span><span class="fl-minute">0'</span><small>MIN</small></div>
         </div>
-        <div class="fl-tip"><span class="tag">Sfat</span><p></p></div>
+        <div class="fl-tip"><span class="tag">Tip</span><p></p></div>
       </div>
-      <div class="fl-burst"><i></i><b>GOL!</b></div>
+      <div class="fl-burst"><i></i><b>GOAL!</b></div>
       <canvas class="fl-confetti"></canvas>
     </div>
     <script>
@@ -59,6 +81,17 @@
         var root = document.getElementById('fl-loader');
         if (!root) return;
         var $ = function (s) { return root.querySelector(s); };
+        // Language: English unless the player chose Romanian (same key as src/i18n.jsx).
+        var RO = false;
+        try { RO = localStorage.getItem('fl_lang') === 'ro'; } catch (e) {}
+        if (RO) {
+          document.documentElement.lang = 'ro';
+          root.setAttribute('aria-label', 'Flash Cup se încarcă');
+          $('.fl-tagline').innerHTML = 'Antrenează · Joacă · <b>Cucerește</b>';
+          $('.fl-status').textContent = 'Aprindem nocturna…';
+          $('.fl-tip .tag').textContent = 'Sfat';
+          $('.fl-burst b').textContent = 'GOL!';
+        }
         var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
         // Full show (intro + GOL!) only on the first open in this tab; a reload just fades out when ready.
         var quick = false;
@@ -94,12 +127,16 @@
         })();
         var spin = $('.fl-spin'), ball = $('.fl-ball'), statusEl = $('.fl-status'), minuteEl = $('.fl-minute'), tipEl = $('.fl-tip p');
 
-        var STAGES = [
+        var STAGES = RO ? [
           [0.00, 'Aprindem nocturna…'], [0.12, 'Tundem gazonul…'], [0.24, 'Deschidem vestiarul…'],
           [0.36, 'Încălzim jucătorii…'], [0.48, 'Reîncărcăm energia…'], [0.60, 'Galeria pregătește coregrafia…'],
           [0.72, 'Lustruim trofeele din vitrină…'], [0.84, 'Arbitrul verifică VAR-ul…'], [0.95, 'Fluierul de start!']
+        ] : [
+          [0.00, 'Switching on the floodlights…'], [0.12, 'Mowing the pitch…'], [0.24, 'Opening the dressing room…'],
+          [0.36, 'Warming up the players…'], [0.48, 'Recharging energy…'], [0.60, 'The fans are preparing the tifo…'],
+          [0.72, 'Polishing the trophies…'], [0.84, 'The referee is checking VAR…'], [0.95, 'Kick-off!']
         ];
-        var TIPS = [
+        var TIPS = RO ? [
           'Fiecare sesiune de antrenament costă energie, care se reface cu +1 la câteva minute.',
           'Intră în stadion în timpul meciului și fă o coregrafie a galeriei pentru influență.',
           'Meciurile se simulează automat la ora de start — le urmărești minut cu minut.',
@@ -107,6 +144,14 @@
           'Pariază pe rezultate la Predicții și câștigă tokeni.',
           'Urmărește evenimentele pe timp limitat: XP dublu, roata norocului, super-pariu.',
           'Trofeele cucerite cu echipa ajung în vitrina clubului tău.'
+        ] : [
+          'Every training session costs energy, which refills by +1 every few minutes.',
+          'Enter the stadium during a match and lead a fan choreography for influence.',
+          'Matches are simulated automatically at kick-off — follow them minute by minute.',
+          'Don’t forget the daily gift in the Shop!',
+          'Bet on results in Predictions and win tokens.',
+          'Follow limited-time events: double XP, the lucky wheel, the super bet.',
+          'Trophies you win with your team go into your club’s trophy cabinet.'
         ];
         var tipIdx = Math.floor(Math.random() * TIPS.length);
         tipEl.textContent = TIPS[tipIdx];

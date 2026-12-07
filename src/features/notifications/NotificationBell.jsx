@@ -27,6 +27,21 @@ function timeAgo(iso, lang) {
   return new Date(iso).toLocaleDateString(lang, { day: "numeric", month: "short" });
 }
 
+/**
+ * Server-sent text is stored in Romanian; notifications whose tag carries
+ * enough to rebuild them are shown in the player's language instead.
+ * Weekly invite nudge: `invite-weekly:<week>:<variant>:<tokens>:<cash>`.
+ */
+function localize(n, t, lang) {
+  const m = /^invite-weekly:[^:]+:(\d+):(\d+):(\d+)$/.exec(n.tag || "");
+  if (!m) return n;
+  const key = `notif.invite.v${m[1]}`;
+  const vars = { n: Number(m[2]).toLocaleString(lang), c: Number(m[3]).toLocaleString(lang) };
+  const title = t(`${key}.title`, vars);
+  if (title === `${key}.title`) return n;
+  return { ...n, title, body: t(`${key}.body`, vars) };
+}
+
 export function NotificationBell() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -161,7 +176,8 @@ export function NotificationBell() {
                   <div className="text-xs" style={{ color: C.mist, ...font }}>{t("notif.empty")}</div>
                 </div>
               )}
-              {items?.map(n => {
+              {items?.map(raw => {
+                const n = localize(raw, t, lang);
                 const isUnread = !n.readAt;
                 return (
                   <button

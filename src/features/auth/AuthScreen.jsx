@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react";
-import { Lock, Mail, Eye, EyeOff } from "lucide-react";
+import { Lock, Mail, Eye, EyeOff, Gift } from "lucide-react";
 import { api, setToken } from "../../lib/api";
 import { googleEnabled, facebookEnabled, renderGoogleButton, facebookLogin } from "../../lib/oauth";
 import backgroundLogin from "../../img_background/background_login.webp";
 import logoImg from "../../img_background/logo.webp";
 import { C, font, mono, VALID_POSITIONS, normalizeTeam, Badge, PrimaryButton, ErrorNote, SuccessNote, COUNTRIES, flagEmoji } from "../../ui.jsx";
 import { useI18n } from "../../i18n.jsx";
-import { pendingRef } from "./referral.js";
+import { LanguagePicker } from "./LanguagePicker.jsx";
+import { pendingRef, setPendingRef } from "./referral.js";
 import { useShowcase, TopInfluence, TodayMatches, TrophyShelf, LockedModal, LoginAmbience } from "./LoginShowcase.jsx";
 
 export function AuthScreen({ onAuthed }) {
@@ -19,6 +20,8 @@ export function AuthScreen({ onAuthed }) {
 
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [regForm, setRegForm] = useState({ firstName: "", lastName: "", email: "", password: "", teamId: "", position: "", nationality: "" });
+  // Invite code: prefilled from an invite link (?ref=), or typed from a shared card.
+  const [inviteCode, setInviteCode] = useState(() => pendingRef() || "");
   const [currentSeason, setCurrentSeason] = useState(null);
 
   // Login-page showcase (top influence, today's matches, trophies). Every item
@@ -118,7 +121,7 @@ export function AuthScreen({ onAuthed }) {
   const doRegister = async () => {
     setError(""); setBusy(true);
     try {
-      const { token, user, devCode } = await api.register({ ...regForm, nationality: regForm.nationality || undefined, ref: pendingRef() });
+      const { token, user, devCode } = await api.register({ ...regForm, nationality: regForm.nationality || undefined, ref: inviteCode.trim() || undefined });
       setToken(token);
       onAuthed({ token, user, devCode });
     } catch (e) {
@@ -135,6 +138,7 @@ export function AuthScreen({ onAuthed }) {
         backgroundPosition: "center",
         backgroundAttachment: "fixed",
       }}>
+      <div className="fixed top-2 right-3 lg:right-4 z-40"><LanguagePicker /></div>
       <LoginAmbience />
       <div className="relative z-10 min-h-screen w-full max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-10 px-4 sm:px-6 lg:px-10 py-5 lg:py-10">
 
@@ -162,7 +166,7 @@ export function AuthScreen({ onAuthed }) {
       </div>
 
       {/* MOBILE, above the form: headline + a compact trophy strip only */}
-      <div className="lg:hidden w-full max-w-md mx-auto flex flex-col gap-3">
+      <div className="lg:hidden w-full max-w-md mx-auto flex flex-col gap-3 pt-8">
         <div className="text-center">
           <div className="text-[11px] uppercase tracking-[0.3em]" style={{ color: C.amber, ...font, fontWeight: 700 }}>{currentSeason ? t("auth.seasonN", { n: currentSeason.number }) : "\u00a0"}</div>
           <h1 className="text-2xl font-bold leading-tight" style={{ color: C.chalk, ...font }}>
@@ -285,6 +289,23 @@ export function AuthScreen({ onAuthed }) {
                   {teams.length === 0 && <span className="text-xs col-span-2" style={{ color: C.mist, ...font }}>{t("auth.loadingTeams")}</span>}
                 </div>
                 <p className="text-[11px] mt-1.5" style={{ color: C.mist, ...font }}>{t("auth.teamRequired")}</p>
+              </div>
+
+              <div>
+                <label className="text-xs uppercase tracking-widest mb-1.5 block" style={{ color: C.mist, ...font }}>{t("auth.inviteCode")}</label>
+                <div className="flex items-center gap-2 px-3.5 py-3 rounded-lg" style={{ background: "rgba(255,255,255,0.06)" }}>
+                  <Gift size={16} color={C.mist} />
+                  <input
+                    value={inviteCode}
+                    onChange={e => { setInviteCode(e.target.value); setPendingRef(e.target.value); }}
+                    placeholder={t("auth.inviteCodeEg")}
+                    maxLength={40}
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    className="bg-transparent outline-hidden w-full text-sm"
+                    style={{ color: C.chalk, ...mono }}
+                  />
+                </div>
               </div>
 
               <PrimaryButton full disabled={busy || !regForm.teamId || !regForm.position || !regForm.email || regForm.password.length < 8} onClick={doRegister}>

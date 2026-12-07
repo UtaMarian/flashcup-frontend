@@ -16,6 +16,7 @@ import {
 import { useI18n } from "../../i18n.jsx";
 import { ratingColor } from "../../lib/matchRatings";
 import { TrophyArt } from "./TrophyCabinet.jsx";
+import { ShareButton } from "../share/ShareButton.jsx";
 
 const PERSONAL = new Set(["MVP_LIGA", "GHETA_AUR"]);
 const PAGE = 10;
@@ -327,7 +328,7 @@ function SeasonTable({ items, cols, header, renderRow, renderDetail, rowKey, hig
 // Desktop adds MJ, points, goals and a separate outcome column.
 const TEAM_COLS = "grid-cols-[36px_minmax(0,1fr)_34px_auto_16px] sm:grid-cols-[40px_minmax(0,1.6fr)_44px_40px_44px_64px_minmax(72px,0.8fr)_minmax(80px,1fr)_16px]";
 
-export function TeamSeasonHistory({ seasonRecords = [], trophies = [] }) {
+export function TeamSeasonHistory({ seasonRecords = [], trophies = [], teamName = "" }) {
   const { t } = useI18n();
   if (!seasonRecords.length) return <Empty>{t("pp.noSeasons")}</Empty>;
 
@@ -384,8 +385,17 @@ export function TeamSeasonHistory({ seasonRecords = [], trophies = [] }) {
         }}
         renderDetail={r => {
           const played = r.wins != null ? r.wins + r.draws + r.losses : null;
+          const shareKey = r.finalPosition === 1 ? "share.text.champion"
+            : r.movement === "PROMOTED" ? "share.text.promoted" : "share.text.season";
           return <>
-            <OutcomeChips record={r} />
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <OutcomeChips record={r} />
+              {r.finalPosition != null && (
+                <ShareButton type="season" id={r.id} className="ml-auto"
+                  label={t("share.seasonButton")}
+                  text={t(shareKey, { name: teamName, league: r.leagueName, n: r.seasonNumber })} />
+              )}
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <Stat icon={<Shirt size={16} />} label={t("sh.mp")} value={played ?? "—"} />
               <Stat icon={<Target size={16} />} label={t("sh.pts")} value={r.points ?? "—"} />

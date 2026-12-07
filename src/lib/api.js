@@ -146,6 +146,14 @@ export const api = {
   updateAnnouncement: (id, patch) => request(`/announcements/${id}`, { method: "PATCH", body: patch }),
   deleteAnnouncement: (id) => request(`/announcements/${id}`, { method: "DELETE" }),
 
+  // general polls (admin-made, on every player's feed; one vote each)
+  listPolls: () => request("/polls"),
+  votePoll: (id, optionId) => request(`/polls/${id}/vote`, { method: "POST", body: { optionId } }),
+  listPollsAdmin: () => request("/polls/all"),
+  createPoll: (payload) => request("/polls", { method: "POST", body: payload }),
+  updatePoll: (id, patch) => request(`/polls/${id}`, { method: "PATCH", body: patch }),
+  deletePoll: (id) => request(`/polls/${id}`, { method: "DELETE" }),
+
   // leagues
   listLeagues: (slim = false) => request(`/leagues${slim ? "?slim=1" : ""}`, { auth: false }),
   createLeague: (payload) => request("/leagues", { method: "POST", body: payload }),
@@ -263,6 +271,10 @@ export const api = {
   saveSeasonPassTemplate: (levels) => request("/admin/season-pass/template", { method: "PUT", body: { levels } }),
   resetSeasonPassTemplate: () => request("/admin/season-pass/template", { method: "DELETE" }),
   launchSeasonPass: () => request("/admin/season-pass/launch", { method: "POST" }),
+
+  // admin — invites (referral stats + weekly nudge)
+  adminReferrals: () => request("/admin/referrals"),
+  adminSendInviteReminder: () => request("/admin/referrals/remind", { method: "POST" }),
 
   // admin — game settings
   getGameSettings: () => request("/admin/settings"),
